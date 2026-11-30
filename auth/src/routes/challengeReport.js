@@ -2,11 +2,16 @@ const { Router } = require('express')
 const authenticate = require('../middleware/auth')
 const { requireRole, requireReportAccess } = require('../middleware/role')
 const { supabaseAdmin } = require('../services/supabase')
-const { wrapSWR, del: cacheDel } = require('../services/memoryCache')
+const { wrapSWR, wrap: cacheWrap, del: cacheDel } = require('../services/memoryCache')
 const { ghlFetch } = require('../services/ghlClient')
 const { LOCATIONS } = require('../config/ghlLocations')
 const { resolveScopedSlugs } = require('../services/locationScope')
-const { isChallengePurchase, pageReachedBeforeStart, toRow, summarize } = require('../lib/challengeReport')
+const { CLUBS } = require('../config/clubs')
+const { abcConfigured, abcGet } = require('../lib/abcSearch')
+const {
+  isChallengePurchase, pageReachedBeforeStart, toRow, summarize,
+  POS_ITEMS, posPurchases, posToRow, dedupeRows,
+} = require('../lib/challengeReport')
 
 // ---------------------------------------------------------------------------
 // /reports/challenge — who bought a Transformation Challenge entry.
@@ -16,6 +21,10 @@ const { isChallengePurchase, pageReachedBeforeStart, toRow, summarize } = requir
 // is a transaction named after its link. Read live (cached a few minutes)
 // rather than synced: the volume is tiny and it is only on during the season.
 // Phone numbers are not on a transaction; they come from ghl_contacts_v2.
+//
+// Entries rung up at the front desk on ABC POS (items with UPC KSChallenge /
+// CChallenge / AIChallenge) come from the synced POS lines
+// (inventory_transaction_items); the buyer's name/phone/email from ABC.
 //
 // Seasonal: challenge_report_settings (migration 263). Admin turns it on and
 // off and sets the season dates; while off, nothing is returned.
@@ -77,6 +86,69 @@ async function loadContacts(purchases) {
   return byId
 }
 
+// ---- ABC POS ----
+
+// Every challenge POS line since the season start (a day early, so the Pacific
+// day check in posPurchases decides the edge). Matched by UPC or exact name.
+async function loadPosLines(season) {
+  const since = new Date(`${season.season_start}T00:00:00Z`)
+  since.setUTCDate(since.getUTCDate() - 1)
+  const select = 'id, upc, name, quantity, subtotal, unit_price, club_number, ' +
+    'inventory_transactions!inner(transaction_id, transaction_at, member_id, is_return)'
+  const byId = new Map()
+  for (const [col, values] of [['upc', POS_ITEMS.map(i => i.upc)], ['name', POS_ITEMS.map(i => i.name)]]) {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabaseAdmin
+        .from('inventory_transaction_items')
+        .select(select)
+        .in(col, values)
+        .gte('inventory_transactions.transaction_at', since.toISOString())
+        .order('id')
+        .range(from, from + 999)
+      if (error) throw error
+      for (const l of data || []) byId.set(l.id, l)
+      if (!data || data.length < 1000) break
+    }
+  }
+  return [...byId.values()]
+}
+
+const MEMBER_TTL_MS = 6 * 60 * 60 * 1000
+
+// { firstName, lastName, email, phone } for an ABC member, or null.
+async function abcMember(clubNumber, memberId) {
+  if (!memberId || !abcConfigured()) return null
+  return cacheWrap(`challenge-report:abc-member:${clubNumber}:${memberId}`, MEMBER_TTL_MS, async () => {
+    try {
+      const data = await abcGet(`/${clubNumber}/members/${memberId}`)
+      const p = (data.members || [])[0]?.personal || {}
+      return {
+        firstName: p.firstName || '',
+        lastName: p.lastName || '',
+        email: p.email || '',
+        phone: p.primaryPhone || p.mobilePhone || '',
+      }
+    } catch (err) {
+      console.warn(`[challengeReport] ABC member ${memberId}@${clubNumber}: ${err.message}`)
+      return null
+    }
+  })
+}
+
+async function buildPosRows(season) {
+  const clubByNumber = new Map(CLUBS.map(c => [String(c.clubNumber), { slug: c.slug, name: c.name }]))
+  const purchases = posPurchases(await loadPosLines(season), season)
+    .filter(p => clubByNumber.has(String(p.line.club_number)))
+  const rows = []
+  for (let i = 0; i < purchases.length; i += 5) {
+    const batch = purchases.slice(i, i + 5)
+    const members = await Promise.all(batch.map(p =>
+      abcMember(p.line.club_number, p.line.inventory_transactions.member_id)))
+    batch.forEach((p, j) => rows.push(posToRow(p, clubByNumber.get(String(p.line.club_number)), members[j])))
+  }
+  return rows
+}
+
 async function buildRows(season) {
   const perClub = await Promise.all(LOCATIONS.map(async loc => {
     try {
@@ -89,10 +161,18 @@ async function buildRows(season) {
   }))
   const purchases = perClub.flatMap(c => c.txns.map(txn => ({ txn, loc: c.loc })))
   const contacts = await loadContacts(purchases)
-  const rows = purchases
+  const onlineRows = purchases
     .map(p => toRow(p.txn, { slug: p.loc.slug, name: p.loc.name }, contacts.get(p.txn.contactId)))
-    .sort((a, b) => String(b.purchased_at).localeCompare(String(a.purchased_at)))
   const failedClubs = perClub.filter(c => c.error).map(c => c.loc.name)
+  let posRows = []
+  try {
+    posRows = await buildPosRows(season)
+  } catch (err) {
+    console.warn(`[challengeReport] POS: ${err.message}`)
+    failedClubs.push('ABC POS sales')
+  }
+  const rows = dedupeRows(onlineRows, posRows)
+    .sort((a, b) => String(b.purchased_at).localeCompare(String(a.purchased_at)))
   return { rows, failedClubs, fetchedAt: new Date().toISOString() }
 }
 

@@ -89,3 +89,80 @@ test('summary counts tiers and clubs', () => {
   assert.equal(s.tiers.all_in.count, 0)
   assert.equal(s.clubs.length, 2)
 })
+
+// ---- ABC POS sales ----
+const { posItemFor, posPurchases, posToRow, dedupeRows } = require('./challengeReport')
+
+function line(over = {}, txnOver = {}) {
+  return {
+    id: 'l1',
+    upc: 'CChallenge',
+    name: 'Challenger - Transformation Challenge',
+    quantity: 1,
+    subtotal: 57,
+    unit_price: 57,
+    club_number: '1000',
+    ...over,
+    inventory_transactions: {
+      transaction_id: 'x1',
+      transaction_at: '2026-11-20T19:00:00Z',
+      member_id: 'm1',
+      is_return: false,
+      ...txnOver,
+    },
+  }
+}
+
+test('POS item matches by UPC, then by exact name', () => {
+  assert.equal(posItemFor({ upc: 'KSChallenge' }).tier, 'kick_start')
+  assert.equal(posItemFor({ upc: 'cchallenge ' }).tier, 'challenger')
+  assert.equal(posItemFor({ upc: 'AIChallenge' }).tier, 'all_in')
+  assert.equal(posItemFor({ upc: 'other', name: 'All In - Transformation Challenge' }).tier, 'all_in')
+  assert.equal(posItemFor({ upc: '123', name: 'Protein Bar' }), null)
+  assert.equal(posItemFor({ upc: '', name: 'Challenge Shirt' }), null)
+})
+
+test('POS purchases are in-season only and returns cancel a purchase', () => {
+  assert.equal(posPurchases([line()], SEASON).length, 1)
+  assert.equal(posPurchases([line({ upc: 'X', name: 'Water' })], SEASON).length, 0)
+  assert.equal(posPurchases([line({}, { transaction_at: '2026-10-31T19:00:00Z' })], SEASON).length, 0)
+  const bought = line()
+  const returned = line({ id: 'l2' }, { transaction_id: 'x2', transaction_at: '2026-11-21T19:00:00Z', is_return: true })
+  assert.equal(posPurchases([returned, bought], SEASON).length, 0)
+  // A return by someone else does not cancel this member's entry.
+  const otherReturn = line({ id: 'l3' }, { transaction_at: '2026-11-21T19:00:00Z', is_return: true, member_id: 'm2' })
+  assert.equal(posPurchases([bought, otherReturn], SEASON).length, 1)
+  // Quantity 2 is two entries with distinct ids.
+  const two = posPurchases([line({ quantity: 2, subtotal: 114 })], SEASON)
+  assert.equal(two.length, 2)
+  const club = { slug: 'salem', name: 'Salem' }
+  const ids = two.map(p => posToRow(p, club, null).id)
+  assert.notEqual(ids[0], ids[1])
+  assert.equal(posToRow(two[0], club, null).amount, 57)
+})
+
+test('POS row uses the ABC member, falls back for walk-ins', () => {
+  const [p] = posPurchases([line()], SEASON)
+  const club = { slug: 'salem', name: 'Salem' }
+  const row = posToRow(p, club, { firstName: 'JANE', lastName: 'doe', email: 'Jane@Example.com', phone: '5035550100' })
+  assert.equal(row.name, 'Jane Doe')
+  assert.equal(row.email, 'jane@example.com')
+  assert.equal(row.tier, 'challenger')
+  assert.equal(row.source, 'pos')
+  assert.equal(row.club_slug, 'salem')
+  const [walkIn] = posPurchases([line({}, { member_id: null })], SEASON)
+  assert.equal(posToRow(walkIn, club, null).name, 'Walk-in (no member)')
+})
+
+test('a POS row duplicating an online entry is dropped', () => {
+  const club = { slug: 'clackamas', name: 'Clackamas' }
+  const online = [toRow(txn(), club, { phone: '+1 (503) 555-0100' })]
+  const [p] = posPurchases([line()], SEASON)
+  const dupByEmail = posToRow(p, club, { email: 'jane@example.com' })
+  const dupByPhone = posToRow(p, club, { phone: '503-555-0100' })
+  const otherClub = posToRow(p, { slug: 'salem', name: 'Salem' }, { email: 'jane@example.com' })
+  const someoneElse = posToRow(p, club, { email: 'sam@example.com' })
+  const out = dedupeRows(online, [dupByEmail, dupByPhone, otherClub, someoneElse])
+  assert.equal(out.length, 3)
+  assert.equal(out[0].source, 'online')
+})
