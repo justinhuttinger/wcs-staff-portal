@@ -56,8 +56,7 @@ function Progress({ percent }) {
 // ---------------------------------------------------------------------------
 // New hire: training modules, then trainer sign-offs (observation).
 //
-// Skipped sign-offs count as NOT trained. Operandio calls an observation 100%
-// complete when the trainer skips; this tab does not.
+// A sign-off is finished when it is trained OR skipped; skips are still shown.
 // ---------------------------------------------------------------------------
 
 const STAGE = {
@@ -87,8 +86,8 @@ function SignoffCell({ a }) {
   const total = a.modules_total || 0
   return (
     <span className="text-xs tabular-nums">
-      <span className="font-semibold text-text-primary">{a.modules_done || 0}/{total || '?'}</span>
-      <span className="text-text-muted"> trained</span>
+      <span className="font-semibold text-text-primary">{(a.modules_done || 0) + (a.modules_skipped || 0)}/{total || '?'}</span>
+      <span className="text-text-muted"> done</span>
       {a.modules_skipped > 0 && <span className="text-amber-700"> · {a.modules_skipped} skipped</span>}
     </span>
   )
@@ -195,8 +194,8 @@ function NewHire({ data, search, setSearch }) {
       <StatBlock cols={6}>
         <StatCell label="New Hires" value={t?.people ?? 0} sub="Assigned onboarding" />
         <StatCell label="Modules In Progress" value={(t?.online_not_started ?? 0) + (t?.online_in_progress ?? 0)} sub={`${pctText(t?.percent_online_complete)} finished modules`} />
-        <StatCell label="Waiting on Observation" value={t?.waiting_observation ?? 0} sub="Modules done, no sign-offs" />
-        <StatCell label="Observation In Progress" value={t?.observation_in_progress ?? 0} sub="Some sign-offs trained" />
+        <StatCell label="Waiting on Observation" value={t?.waiting_observation ?? 0} sub="Modules done, no sign-offs yet" />
+        <StatCell label="Observation In Progress" value={t?.observation_in_progress ?? 0} sub="Some sign-offs done" />
         <StatCell label="Fully Trained" value={t?.complete ?? 0} sub={`${pctText(t?.percent_fully_trained)} of new hires`} />
         <StatCell label="Overdue" value={t?.overdue ?? 0} sub="Either course past due" />
       </StatBlock>
@@ -213,7 +212,7 @@ function NewHire({ data, search, setSearch }) {
           className="px-3 py-1.5 text-sm rounded-lg border border-border bg-surface min-w-[200px]"
         />
         <p className="text-[11px] text-text-muted">
-          Overdue first, then earliest stage. Skipped sign-offs count as not trained. Click a row for sign-offs.
+          Overdue first, then earliest stage. Skipped sign-offs count as done. Click a row for sign-offs.
         </p>
       </div>
       {filtered.length === 0 ? (

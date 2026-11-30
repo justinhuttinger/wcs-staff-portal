@@ -32,13 +32,13 @@ const STATUSES = ['complete', 'overdue', 'in_progress', 'not_started']
 function assignmentStatus(row, now = Date.now()) {
   const st = (row && row.status) || {}
 
-  // Observation courses: Operandio marks the course complete (100%) even when
-  // the trainer SKIPPED sign-offs. Skipped means not trained, so the course is
-  // only complete when every module was actually trained.
+  // Observation courses: a sign-off is finished when the trainer either
+  // trained it or SKIPPED it (Justin, 2026-11-30: skipping means "they already
+  // know this"). Complete once every module is one or the other. Skips are
+  // still counted separately so the report can show them.
   if (row && row.course && row.course.type === 'observation') {
     const m = moduleCounts(row)
-    const trained = m.total > 0 && m.done >= m.total
-    if (trained) return 'complete'
+    if (m.total > 0 && m.done + m.skipped >= m.total) return 'complete'
     const due = row.dueAt ? Date.parse(row.dueAt) : null
     if (Number.isFinite(due) && due < now) return 'overdue'
     return m.done > 0 || m.skipped > 0 ? 'in_progress' : 'not_started'
@@ -167,7 +167,7 @@ function latest(rows, courseId) {
  *
  * The online course gates the stage: someone observed before finishing the
  * videos is still "online in progress", and the sign-off count shows the rest.
- * Waiting on observation = online done and no sign-off trained yet, whether or
+ * Waiting on observation = online done and no sign-off finished yet, whether or
  * not the observation course has been assigned (`observation_assigned` says).
  */
 function newHireStage(rows, courses = NEW_HIRE_COURSES) {
@@ -176,7 +176,8 @@ function newHireStage(rows, courses = NEW_HIRE_COURSES) {
   if (!online && !obs) return null
 
   const onlineDone = online?.status === 'complete'
-  const signoffsDone = obs?.modules_done || 0
+  // Trained or skipped: both finish a sign-off.
+  const signoffsDone = (obs?.modules_done || 0) + (obs?.modules_skipped || 0)
   let stage
   if (!onlineDone) {
     const started = online && ((online.modules_done || 0) > 0 || Number(online.percent_complete) > 0)

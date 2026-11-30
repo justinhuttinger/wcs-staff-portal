@@ -149,15 +149,20 @@ const obsRow = (mods, over = {}) => ({
 })
 const mod = (skipped, done = true) => ({ module: { id: 'm', name: 'Sign-Off' }, completedAt: done ? '2026-09-14T00:00:00Z' : null, skipped })
 
-test('skipped sign-offs do not count as trained', () => {
+test('skipped sign-offs count as done, and are still counted separately', () => {
   const r = obsRow([mod(false), mod(true), mod(true), mod(false), mod(true), mod(true), mod(true)])
   assert.deepEqual({ ...moduleCounts(r), list: undefined }, { total: 7, done: 2, skipped: 5, list: undefined })
-  assert.equal(assignmentStatus(r, NOW), 'in_progress')
+  assert.equal(assignmentStatus(r, NOW), 'complete')
 })
 
-test('observation is complete only when every sign-off is trained', () => {
-  const r = obsRow(Array.from({ length: 7 }, () => mod(false)))
-  assert.equal(assignmentStatus(r, NOW), 'complete')
+test('all skipped is complete; all trained is complete', () => {
+  assert.equal(assignmentStatus(obsRow(Array.from({ length: 7 }, () => mod(true))), NOW), 'complete')
+  assert.equal(assignmentStatus(obsRow(Array.from({ length: 7 }, () => mod(false))), NOW), 'complete')
+})
+
+test('observation with sign-offs left is in progress', () => {
+  const r = obsRow([mod(false), mod(true)], { status: { completedAt: null, percentComplete: 29, modules: [mod(false), mod(true)] } })
+  assert.equal(assignmentStatus(r, NOW), 'in_progress')
 })
 
 test('observation with skips past its due date is overdue', () => {
@@ -181,8 +186,8 @@ test('pipeline stages', () => {
   const waiting = newHireStage([stored(online, { status: 'complete' })])
   assert.equal(waiting.stage, 'waiting_observation')
   assert.equal(waiting.observation_assigned, false)
-  // Skips only: still waiting, nobody has been trained.
-  assert.equal(newHireStage([stored(online, { status: 'complete' }), stored(observation, { status: 'in_progress', modules_skipped: 5 })]).stage, 'waiting_observation')
+  // Skips finish sign-offs too.
+  assert.equal(newHireStage([stored(online, { status: 'complete' }), stored(observation, { status: 'in_progress', modules_skipped: 5 })]).stage, 'observation_in_progress')
   assert.equal(newHireStage([stored(online, { status: 'complete' }), stored(observation, { status: 'in_progress', modules_done: 2 })]).stage, 'observation_in_progress')
   assert.equal(newHireStage([stored(online, { status: 'complete' }), stored(observation, { status: 'complete', modules_done: 7 })]).stage, 'complete')
 })
