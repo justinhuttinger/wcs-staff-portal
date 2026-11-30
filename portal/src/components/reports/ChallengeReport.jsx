@@ -131,8 +131,8 @@ export default function ChallengeReport({ locationSlug }) {
   }
 
   function exportRows(list, label) {
-    const header = ['Name', 'Plan', 'Phone', 'Email', 'Club', 'Paid', 'Purchased']
-    const body = list.map(r => [r.name, r.tier_label, fmtPhone(r.phone), r.email, r.club_name, r.amount, fmtDate(r.purchased_at)])
+    const header = ['Name', 'Plan', 'Phone', 'Email', 'Club', 'Paid', 'Purchased', 'Source']
+    const body = list.map(r => [r.name, r.tier_label, fmtPhone(r.phone), r.email, r.club_name, r.amount, fmtDate(r.purchased_at), r.source === 'pos' ? 'ABC POS' : 'Online'])
     const day = new Date().toISOString().slice(0, 10)
     exportCSV([header, ...body], `challenge-${label}-${day}`)
   }
@@ -283,6 +283,11 @@ export default function ChallengeReport({ locationSlug }) {
                     <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold border ${TIER_STYLE[r.tier] || TIER_STYLE.other}`}>
                       {r.tier_label}
                     </span>
+                    {r.source === 'pos' && (
+                      <span className="ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide bg-bg border border-border text-text-muted" title="Rung up at the front desk on ABC POS">
+                        POS
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-2 text-text-primary whitespace-nowrap">
                     {r.phone ? <a href={`tel:${r.phone}`} className="hover:text-wcs-red">{fmtPhone(r.phone)}</a> : <span className="text-text-muted">—</span>}
