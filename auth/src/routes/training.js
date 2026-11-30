@@ -278,7 +278,12 @@ router.get('/new-hire', requireReportAccess('manager', ['training']), async (req
       || order.indexOf(a.stage) - order.indexOf(b.stage)
       || String(a.full_name).localeCompare(String(b.full_name)))
 
+    const { data: state } = await supabaseAdmin
+      .from('operandio_training_sync_state').select('*').eq('id', 'singleton').maybeSingle()
+
     res.json({
+      synced_at: state?.last_success_at || null,
+      sync_error: state?.last_error || null,
       courses: NEW_HIRE_COURSES,
       totals: rollUpNewHire(entries),
       by_location: byLocation,
