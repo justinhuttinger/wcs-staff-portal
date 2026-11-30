@@ -2193,6 +2193,10 @@ export async function getTrainingCourses(params = {}, options = {}) {
   return api('/reports/training/courses' + complianceQs(params), options)
 }
 
+export async function getTrainingNewHire(params = {}, options = {}) {
+  return api('/reports/training/new-hire' + complianceQs(params), options)
+}
+
 // Task-level detail for a single job instance (drill-down)
 export async function getOperandioJobInstance(params = {}, options = {}) {
   const cleaned = {}

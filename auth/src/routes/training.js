@@ -23,7 +23,9 @@ const { requireReportAccess, requireRole } = require('../middleware/role')
 const { supabaseAdmin } = require('../services/supabase')
 const { resolveScopedSlugs } = require('../services/locationScope')
 const { fetchAll } = require('../lib/supabaseFetchAll')
-const { rollUp, STATUSES } = require('../lib/trainingStatus')
+const {
+  rollUp, STATUSES, NEW_HIRE_COURSES, newHireStage, rollUpNewHire,
+} = require('../lib/trainingStatus')
 
 const router = Router()
 router.use(authenticate)
@@ -213,6 +215,79 @@ router.get('/courses', requireReportAccess('manager', ['training']), async (req,
     if (err.status) return res.status(err.status).json({ error: err.message })
     console.error('[reports/training] /courses error:', err.message)
     res.status(500).json({ error: 'Failed to build training course list' })
+  }
+})
+
+// GET /new-hire — the onboarding pipeline: online course, then trainer
+// sign-offs. Only people with at least one of the two courses appear; staff
+// hired before the pipeline existed are not "behind" on it.
+router.get('/new-hire', requireReportAccess('manager', ['training']), async (req, res) => {
+  try {
+    const { people, rows } = await load(req, { course_id: 'all', status: 'all' })
+    const byUser = new Map()
+    for (const a of rows) {
+      if (!byUser.has(a.user_id)) byUser.set(a.user_id, [])
+      byUser.get(a.user_id).push(a)
+    }
+
+    const pick = a => a && ({
+      id: a.id,
+      status: a.status,
+      assigned_at: a.assigned_at,
+      due_at: a.due_at,
+      completed_at: a.completed_at,
+      percent_complete: a.percent_complete,
+      modules_total: a.modules_total,
+      modules_done: a.modules_done,
+      modules_skipped: a.modules_skipped,
+      modules: a.modules || [],
+    })
+
+    const entries = []
+    for (const p of people) {
+      const e = newHireStage(byUser.get(p.user_id) || [])
+      if (!e) continue
+      entries.push({
+        user_id: p.user_id,
+        full_name: p.full_name,
+        locations: p.location_slugs || [],
+        stage: e.stage,
+        overdue: e.overdue,
+        online_assigned: e.online_assigned,
+        observation_assigned: e.observation_assigned,
+        online: pick(e.online),
+        observation: pick(e.observation),
+      })
+    }
+
+    // Same rule as /summary: a person at several clubs counts at each.
+    const clubs = new Map()
+    for (const e of entries) {
+      for (const slug of e.locations) {
+        if (!clubs.has(slug)) clubs.set(slug, [])
+        clubs.get(slug).push(e)
+      }
+    }
+    const byLocation = [...clubs.entries()]
+      .map(([slug, list]) => ({ location_slug: slug, ...rollUpNewHire(list) }))
+      .sort((a, b) => a.location_slug.localeCompare(b.location_slug))
+
+    // Needs action first: overdue, then earliest stage, then name.
+    const order = ['online_not_started', 'online_in_progress', 'waiting_observation', 'observation_in_progress', 'complete']
+    entries.sort((a, b) => (b.overdue - a.overdue)
+      || order.indexOf(a.stage) - order.indexOf(b.stage)
+      || String(a.full_name).localeCompare(String(b.full_name)))
+
+    res.json({
+      courses: NEW_HIRE_COURSES,
+      totals: rollUpNewHire(entries),
+      by_location: byLocation,
+      people: entries,
+    })
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message })
+    console.error('[reports/training] /new-hire error:', err.message)
+    res.status(500).json({ error: 'Failed to build new hire training report' })
   }
 })
 

@@ -121,21 +121,68 @@ async function fetchTrainingCourses() {
   return data.trainingCourses?.list || []
 }
 
-/** One user's training assignments, with progress. */
+// Shared selection for an assignment. `status.modules` carries per-module
+// completedAt + skipped, which is the only honest progress signal for an
+// observation course (see migration 268).
+const ASSIGNMENT_BODY = `
+  status {
+    completedAt
+    percentComplete
+    score { percent }
+    modules { module { id name } completedAt skipped }
+  }
+  course { id name type inactive numberOfModules }
+`
+const ASSIGNMENT_FIELDS = `id dueAt ${ASSIGNMENT_BODY}`
+
+/**
+ * One user's training assignments, with progress.
+ *
+ * OBSERVATION COURSES ARE NOT IN HERE. usersTrainingCourses returns only
+ * type 'training' assignments -- verified 2026-11-30 against a user with a live
+ * "New Hire Observation" assignment that this query omits. Those come from
+ * fetchObservationAssignmentRefs + fetchUserTrainingCourse below.
+ */
 async function fetchUserTrainingCourses(userId) {
   const data = await graphql(`query($u: ID!) {
-    usersTrainingCourses(user: $u) {
-      id
-      dueAt
-      status {
-        completedAt
-        percentComplete
-        score { percent }
-      }
-      course { id name type inactive }
-    }
+    usersTrainingCourses(user: $u) { ${ASSIGNMENT_FIELDS} }
   }`, { u: userId })
   return data.usersTrainingCourses || []
+}
+
+/**
+ * Every observation assignment in the org, as { id, userId } pairs.
+ *
+ * userTrainingAssessments (no arguments) returns one record per person per
+ * observation module, each pointing at its assignment via userTraining.id.
+ * Operandio creates the first module's record when the course is assigned, so
+ * an untouched observation assignment is still found here.
+ */
+async function fetchObservationAssignmentRefs() {
+  const data = await graphql(`query {
+    userTrainingAssessments { id user { id } userTraining { id dueAt } }
+  }`)
+  const seen = new Map()
+  for (const r of data.userTrainingAssessments || []) {
+    const id = r.userTraining?.id
+    const userId = r.user?.id
+    if (id && userId && !seen.has(id)) seen.set(id, { id, userId, dueAt: r.userTraining.dueAt || null })
+  }
+  return [...seen.values()]
+}
+
+/**
+ * A single assignment by id, completed or not. Works for observation courses.
+ *
+ * The detail type (UserTrainingCourseDetail) has NO dueAt field, so the caller
+ * passes the due date from the assessment ref and it is put back on the row.
+ */
+async function fetchUserTrainingCourse(id, userId, dueAt = null) {
+  const data = await graphql(`query($id: ID!, $f: UserTrainingCourseFilterInput!) {
+    usersTrainingCourse(id: $id, filter: $f) { id ${ASSIGNMENT_BODY} }
+  }`, { id, f: { user: userId, withCompleted: true } })
+  const a = data.usersTrainingCourse
+  return a ? { ...a, dueAt } : null
 }
 
 /**
@@ -420,6 +467,7 @@ module.exports = {
   fetchShiftsOverlapping, SHIFT_LOOKBACK_HOURS,
   fetchJobStepDetail,
   fetchUsers, fetchTrainingCourses, fetchUserTrainingCourses, assignedAtFromId,
+  fetchObservationAssignmentRefs, fetchUserTrainingCourse,
   listKnowledgeArticles, createKnowledgeArticle, updateKnowledgeArticle,
   fetchKnowledgeContent, deleteKnowledge,
 }

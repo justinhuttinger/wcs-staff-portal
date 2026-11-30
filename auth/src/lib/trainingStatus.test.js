@@ -133,3 +133,73 @@ test('a timestamp outside a sane range decodes to null', () => {
   assert.equal(assignedAtFromId('00000000' + '0'.repeat(16)), null, '1970 accepted')
   assert.equal(assignedAtFromId('ffffffff' + '0'.repeat(16)), null, 'year 2106 accepted')
 })
+
+// ---------------------------------------------------------------------------
+// Observation courses and the new hire pipeline (migration 268).
+// ---------------------------------------------------------------------------
+
+const { moduleCounts, newHireStage, rollUpNewHire, NEW_HIRE_COURSES } = require('./trainingStatus')
+
+const obsRow = (mods, over = {}) => ({
+  dueAt: '2026-09-20T12:00:00Z',
+  course: { type: 'observation', numberOfModules: 7 },
+  // Operandio reports 100% complete even when sign-offs were skipped.
+  status: { completedAt: '2026-09-14T00:00:00Z', percentComplete: 100, modules: mods },
+  ...over,
+})
+const mod = (skipped, done = true) => ({ module: { id: 'm', name: 'Sign-Off' }, completedAt: done ? '2026-09-14T00:00:00Z' : null, skipped })
+
+test('skipped sign-offs do not count as trained', () => {
+  const r = obsRow([mod(false), mod(true), mod(true), mod(false), mod(true), mod(true), mod(true)])
+  assert.deepEqual({ ...moduleCounts(r), list: undefined }, { total: 7, done: 2, skipped: 5, list: undefined })
+  assert.equal(assignmentStatus(r, NOW), 'in_progress')
+})
+
+test('observation is complete only when every sign-off is trained', () => {
+  const r = obsRow(Array.from({ length: 7 }, () => mod(false)))
+  assert.equal(assignmentStatus(r, NOW), 'complete')
+})
+
+test('observation with skips past its due date is overdue', () => {
+  const r = obsRow([mod(true)], { dueAt: '2026-09-01T00:00:00Z' })
+  assert.equal(assignmentStatus(r, NOW), 'overdue')
+})
+
+test('untouched observation is not started', () => {
+  const r = obsRow([], { status: { completedAt: null, percentComplete: 0, modules: [] } })
+  assert.equal(assignmentStatus(r, NOW), 'not_started')
+})
+
+const stored = (course_id, over = {}) => ({ id: course_id + (over.id || ''), course_id, status: 'not_started', modules_done: 0, ...over })
+
+test('pipeline stages', () => {
+  const { online, observation } = NEW_HIRE_COURSES
+  assert.equal(newHireStage([]), null)
+  assert.equal(newHireStage([stored(online)]).stage, 'online_not_started')
+  assert.equal(newHireStage([stored(online, { status: 'in_progress', modules_done: 3 })]).stage, 'online_in_progress')
+  // Online done, no observation assigned yet: still waiting on observation.
+  const waiting = newHireStage([stored(online, { status: 'complete' })])
+  assert.equal(waiting.stage, 'waiting_observation')
+  assert.equal(waiting.observation_assigned, false)
+  // Skips only: still waiting, nobody has been trained.
+  assert.equal(newHireStage([stored(online, { status: 'complete' }), stored(observation, { status: 'in_progress', modules_skipped: 5 })]).stage, 'waiting_observation')
+  assert.equal(newHireStage([stored(online, { status: 'complete' }), stored(observation, { status: 'in_progress', modules_done: 2 })]).stage, 'observation_in_progress')
+  assert.equal(newHireStage([stored(online, { status: 'complete' }), stored(observation, { status: 'complete', modules_done: 7 })]).stage, 'complete')
+})
+
+test('pipeline roll-up percentages', () => {
+  const { online, observation } = NEW_HIRE_COURSES
+  const entries = [
+    newHireStage([stored(online, { status: 'complete' }), stored(observation, { status: 'complete', modules_done: 7 })]),
+    newHireStage([stored(online, { status: 'complete' })]),
+    newHireStage([stored(online, { status: 'overdue' })]),
+    newHireStage([stored(online)]),
+  ]
+  const r = rollUpNewHire(entries)
+  assert.equal(r.people, 4)
+  assert.equal(r.complete, 1)
+  assert.equal(r.waiting_observation, 1)
+  assert.equal(r.overdue, 1)
+  assert.equal(r.percent_online_complete, 50)
+  assert.equal(r.percent_fully_trained, 25)
+})
