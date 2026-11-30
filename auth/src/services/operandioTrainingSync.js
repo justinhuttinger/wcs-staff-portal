@@ -64,12 +64,11 @@ function assignmentRow(a, userId, now, nowMs) {
     // Not an API field. Decoded from the id; see lib/operandioApi.
     assigned_at: assignedAtFromId(a.id),
     due_at: a.dueAt || null,
-    // Operandio stamps an observation course complete even with skipped
-    // sign-offs; only carry the date when it is complete by our rule.
+    // Only carry the date when it is complete by our rule (trained or skipped).
     completed_at: status === 'complete' ? (st.completedAt || null) : null,
-    // For observations, trained sign-offs over total (skips are not progress).
+    // For observations, finished (trained + skipped) sign-offs over total.
     percent_complete: isObservation
-      ? (m.total > 0 ? Math.round((m.done / m.total) * 100) : 0)
+      ? (m.total > 0 ? Math.round(((m.done + m.skipped) / m.total) * 100) : 0)
       : (st.percentComplete ?? null),
     score_percent: st.score?.percent ?? null,
     status,
