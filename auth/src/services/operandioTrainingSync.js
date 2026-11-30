@@ -24,8 +24,9 @@ const { supabaseAdmin } = require('./supabase')
 const { ALL_SLUGS } = require('../utils/locationSlug')
 const {
   fetchUsers, fetchTrainingCourses, fetchUserTrainingCourses, assignedAtFromId,
+  fetchObservationAssignmentRefs, fetchUserTrainingCourse,
 } = require('../lib/operandioApi')
-const { assignmentStatus } = require('../lib/trainingStatus')
+const { assignmentStatus, moduleCounts } = require('../lib/trainingStatus')
 
 let running = false
 
@@ -50,6 +51,9 @@ function staffRow(user, now) {
 
 function assignmentRow(a, userId, now, nowMs) {
   const st = a.status || {}
+  const status = assignmentStatus(a, nowMs)
+  const m = moduleCounts(a)
+  const isObservation = a.course?.type === 'observation'
   return {
     id: a.id,
     user_id: userId,
@@ -60,10 +64,19 @@ function assignmentRow(a, userId, now, nowMs) {
     // Not an API field. Decoded from the id; see lib/operandioApi.
     assigned_at: assignedAtFromId(a.id),
     due_at: a.dueAt || null,
-    completed_at: st.completedAt || null,
-    percent_complete: st.percentComplete ?? null,
+    // Operandio stamps an observation course complete even with skipped
+    // sign-offs; only carry the date when it is complete by our rule.
+    completed_at: status === 'complete' ? (st.completedAt || null) : null,
+    // For observations, trained sign-offs over total (skips are not progress).
+    percent_complete: isObservation
+      ? (m.total > 0 ? Math.round((m.done / m.total) * 100) : 0)
+      : (st.percentComplete ?? null),
     score_percent: st.score?.percent ?? null,
-    status: assignmentStatus(a, nowMs),
+    status,
+    modules_total: m.total || null,
+    modules_done: m.done,
+    modules_skipped: m.skipped,
+    modules: m.list,
     synced_at: now,
   }
 }
@@ -142,10 +155,33 @@ async function runSync() {
       const assignments = await fetchUserTrainingCourses(u.id)
       for (const a of assignments) rows.push(assignmentRow(a, u.id, now, nowMs))
     }
+
+    // Observation courses never appear in usersTrainingCourses, so they are
+    // found through their assessment records and fetched one by one. A failed
+    // fetch must not let prune delete that assignment, so any failure here
+    // skips pruning for the run.
+    let observationFailures = 0
+    const seenIds = new Set(rows.map(r => r.id))
+    const knownUsers = new Set(users.map(u => u.id))
+    const refs = await fetchObservationAssignmentRefs()
+    for (const ref of refs) {
+      if (seenIds.has(ref.id) || !knownUsers.has(ref.userId)) continue
+      try {
+        const a = await fetchUserTrainingCourse(ref.id, ref.userId, ref.dueAt)
+        if (a) {
+          rows.push(assignmentRow(a, ref.userId, now, nowMs))
+          seenIds.add(ref.id)
+        }
+      } catch (e) {
+        observationFailures += 1
+        console.warn(`[OperandioTraining] observation ${ref.id} fetch failed: ${e.message}`)
+      }
+    }
+
     if (rows.length) {
       await upsertChunks('operandio_training_assignments', rows, 'id')
     }
-    const pruned = await pruneMissing(rows.map(r => r.id))
+    const pruned = observationFailures > 0 ? 0 : await pruneMissing(rows.map(r => r.id))
 
     await supabaseAdmin.from('operandio_training_sync_state').upsert({
       id: 'singleton',
@@ -156,7 +192,10 @@ async function runSync() {
       assignments_synced: rows.length,
     }, { onConflict: 'id' })
 
-    return { staff: users.length, assignments: rows.length, courses: courses.length, pruned }
+    return {
+      staff: users.length, assignments: rows.length, courses: courses.length,
+      observations: refs.length, observation_failures: observationFailures, pruned,
+    }
   } catch (err) {
     await supabaseAdmin.from('operandio_training_sync_state').upsert({
       id: 'singleton',
