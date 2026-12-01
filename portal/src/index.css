@@ -116,12 +116,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* WCSDisplay = licensed Prohibition Oblique (Fort Foundry, 2026-12-01), served
+   from the website theme so the licensed file never lands in this PUBLIC repo.
+   The local file is the old 66-character trial, kept only as an offline
+   fallback. Bump ?v= when the theme's display.woff2 changes (it is cached
+   for a year). */
 @font-face {
   font-family: 'WCSDisplay';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url('/fonts/wcs-display.woff2') format('woff2');
+  src: url('https://westcoaststrength.com/wp-content/themes/wcs-custom/assets/fonts/display.woff2?v=2') format('woff2'),
+       url('/fonts/wcs-display.woff2') format('woff2');
 }
 
 /* ---------------------------------------------------------------------------
