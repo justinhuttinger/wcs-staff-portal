@@ -83,7 +83,7 @@ async function aggregateLocation(locationSlug, bounds) {
   const clubNumber = locationSlug ? SLUG_CLUB_MAP[locationSlug] : null
   let abcQuery = supabaseAdmin
     .from('abc_members')
-    .select('id, club_number, first_name, last_name, mobile_phone, primary_phone, sales_person_name, email, membership_type, sign_date, since_date')
+    .select('id, club_number, first_name, last_name, mobile_phone, primary_phone, sales_person_name, email, membership_type, sign_date, since_date, create_timestamp, agreement_entry_source')
     .eq('is_active', true)
     .not('sign_date', 'is', null)
   if (bounds.startDate) abcQuery = abcQuery.gte('sign_date', bounds.startDate)
