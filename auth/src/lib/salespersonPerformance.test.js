@@ -893,3 +893,11 @@ test('paymentMix still counts every method, insurance included', () => {
   assert.deepEqual(out.rows[0].paymentMix, { EFT: 1, Statement: 1 })
   assert.equal(out.rows[0].achKnownUnits, 1)
 })
+
+test('kioskSameDayIds: ABC profile created on the join day counts, even with no kiosk visit (not online joins)', () => {
+  const walkIn = sold({ id: 'w', email: 'w@example.com', first_name: 'Walk', last_name: 'In', create_timestamp: `${sold().since_date} 11:14:48.189000`, agreement_entry_source: 'DataTrak EAE' })
+  const online = sold({ id: 'o', email: 'o@example.com', first_name: 'On', last_name: 'Line', create_timestamp: `${sold().since_date} 09:00:00`, agreement_entry_source: 'Web' })
+  const oldProfile = sold({ id: 'x', email: 'x@example.com', first_name: 'Old', last_name: 'Prof', create_timestamp: '2025-01-02 10:00:00', agreement_entry_source: 'DataTrak EAE' })
+  const ids = kioskSameDayIds([walkIn, online, oldProfile], [])
+  assert.deepEqual([...ids], ['w'])
+})

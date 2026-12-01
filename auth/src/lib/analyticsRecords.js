@@ -656,7 +656,7 @@ const SETS = {
     async load({ start, end, clubNumbers, person, filter, exclude }) {
       const q = lazySupabase()
         .from('abc_members')
-        .select('id, first_name, last_name, membership_type, agreement_term, agreement_number, sign_date, since_date, next_due_amount, agreement_payment_method, sales_person_name, email, mobile_phone, primary_phone, club_number')
+        .select('id, first_name, last_name, membership_type, agreement_term, agreement_number, sign_date, since_date, next_due_amount, agreement_payment_method, sales_person_name, email, mobile_phone, primary_phone, club_number, create_timestamp, agreement_entry_source')
         .not('since_date', 'is', null)
         .gte('since_date', start)
         .lte('since_date', end)

@@ -194,6 +194,12 @@ function daysToSign(tour, joinerIndex) {
  * kiosk is the person walking in; the ABC join is them buying. Same day, same
  * club, same person is a same-day sale.
  *
+ * ALSO a same-day sale (Justin 2026-12-01): the member's ABC profile was
+ * created the same day their membership started, i.e. a brand-new person who
+ * walked in and joined that day without doing the kiosk. Online joins
+ * (agreement_entry_source 'Web') are left out: the website creates the
+ * profile the moment they buy, with no one in the club.
+ *
  * Counted over the report's OWN members, so the figure is always a subset of
  * the memberships beside it and every report agrees with the leaderboard.
  *
@@ -202,6 +208,13 @@ function daysToSign(tour, joinerIndex) {
  * @param visits   kiosk rows: club_number, received_at, contact_email,
  *                 contact_phone, contact_name
  */
+// ABC create_timestamp is club local time ("2026-11-30 11:14:48"), so its
+// date part is the day the profile was made.
+function profileCreatedOnJoinDay(m) {
+  if (!m.create_timestamp || /^web$/i.test(String(m.agreement_entry_source || '').trim())) return false
+  return String(m.create_timestamp).slice(0, 10) === String(m.since_date).slice(0, 10)
+}
+
 function kioskSameDayIds(members, visits) {
   const byClubDay = new Map()
   for (const v of visits || []) {
@@ -218,9 +231,9 @@ function kioskSameDayIds(members, visits) {
     if (nm) slot.names.add(nm)
   }
   const out = new Set()
-  if (byClubDay.size === 0) return out
   for (const m of members || []) {
     if (!m.id || !m.since_date) continue
+    if (profileCreatedOnJoinDay(m)) { out.add(m.id); continue }
     const slot = byClubDay.get(`${m.club_number}|${String(m.since_date).slice(0, 10)}`)
     if (!slot) continue
     const em = (m.email || '').trim().toLowerCase()

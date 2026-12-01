@@ -24,7 +24,7 @@ const MEMBER_FIELDS = [
   'agreement_entry_source', 'gender', 'birth_date', 'payment_frequency',
   'agreement_payment_method', 'agreement_term', 'is_primary_member',
   'next_due_amount', 'down_payment', 'email', 'primary_phone', 'mobile_phone',
-  'first_name', 'last_name',
+  'first_name', 'last_name', 'create_timestamp',
 ].join(', ')
 
 async function loadMembers(clubNumbers, start, end) {

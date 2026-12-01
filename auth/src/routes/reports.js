@@ -214,7 +214,7 @@ router.get('/membership', async (req, res) => {
     // fewer sales than Club Health for the same month.
     let abcQuery = supabaseAdmin
       .from('abc_members')
-      .select('id, member_id, first_name, last_name, email, mobile_phone, primary_phone, membership_type, since_date, sign_date, sales_person_name, club_number, is_active')
+      .select('id, member_id, first_name, last_name, email, mobile_phone, primary_phone, membership_type, since_date, sign_date, sales_person_name, club_number, is_active, create_timestamp, agreement_entry_source')
       .not('since_date', 'is', null)
     if (start_date) abcQuery = abcQuery.gte('since_date', start_date)
     if (end_date) abcQuery = abcQuery.lte('since_date', end_date)
@@ -769,7 +769,7 @@ router.get('/club-health', async (req, res) => {
     // re-signed or already cancelled, and the two reports disagreed.
     let abcQuery = supabaseAdmin
       .from('abc_members')
-      .select('id, club_number, first_name, last_name, mobile_phone, primary_phone, sales_person_name, email, membership_type, agreement_number, sign_date, since_date, next_due_amount, agreement_payment_method')
+      .select('id, club_number, first_name, last_name, mobile_phone, primary_phone, sales_person_name, email, membership_type, agreement_number, sign_date, since_date, next_due_amount, agreement_payment_method, create_timestamp, agreement_entry_source')
       .not('since_date', 'is', null)
     if (start_date) abcQuery = abcQuery.gte('since_date', start_date)
     if (end_date) abcQuery = abcQuery.lte('since_date', end_date)
