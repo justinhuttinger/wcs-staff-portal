@@ -75,20 +75,50 @@ function sliceCanvas(canvas, ratio, clubRight, run, borderPx) {
  * @param el    the By Club table's card element
  * @param opts  { title, subtitle, filename, orientation: 'landscape' | 'portrait' }
  */
+/**
+ * Shrink the card to the table's natural width for the length of the capture.
+ *
+ * WHY: the table is w-full, so on a wide monitor it stretches to the window
+ * (1600px+), and nearly all of that extra width is cell padding. Fitting that
+ * onto an 11" page shrank the text to ~5pt. At its natural width the same
+ * table is roughly half as wide, so the PDF text comes out about twice as big.
+ * Returns a function that puts the card back.
+ */
+function fitToContent(el) {
+  const table = el.querySelector('table')
+  const saved = { width: el.style.width, maxWidth: el.style.maxWidth, tableWidth: table?.style.width }
+  if (table) table.style.width = 'max-content'
+  const cs = getComputedStyle(el)
+  const border = (parseFloat(cs.borderLeftWidth) || 0) + (parseFloat(cs.borderRightWidth) || 0)
+  const natural = (table ? table.offsetWidth : el.scrollWidth) + border
+  el.style.maxWidth = 'none'
+  el.style.width = `${natural}px`
+  if (table) table.style.width = '100%'
+  return () => {
+    el.style.width = saved.width
+    el.style.maxWidth = saved.maxWidth
+    if (table) table.style.width = saved.tableWidth
+  }
+}
+
 export async function exportTablePdf(el, { title, subtitle, filename, orientation = 'landscape' }) {
-  // The card scrolls sideways on a narrow window; capture all of it, not the
-  // visible slice.
-  // offset* includes the card's border; scroll* does not, and clipped it.
-  const width = Math.max(el.scrollWidth, el.offsetWidth)
-  const height = Math.max(el.scrollHeight, el.offsetHeight)
-  const edges = orientation === 'portrait' ? columnEdges(el) : null
-  const canvas = await toCanvas(el, {
-    pixelRatio: 2,
-    backgroundColor: '#ffffff',
-    width,
-    height,
-    style: { overflow: 'visible', width: `${width}px`, maxWidth: 'none' },
-  })
+  const restore = fitToContent(el)
+  let canvas, width, edges
+  try {
+    // offset* includes the card's border; scroll* does not, and clipped it.
+    width = Math.max(el.scrollWidth, el.offsetWidth)
+    const height = Math.max(el.scrollHeight, el.offsetHeight)
+    edges = orientation === 'portrait' ? columnEdges(el) : null
+    canvas = await toCanvas(el, {
+      pixelRatio: 2,
+      backgroundColor: '#ffffff',
+      width,
+      height,
+      style: { overflow: 'visible', width: `${width}px`, maxWidth: 'none' },
+    })
+  } finally {
+    restore()
+  }
 
   let images = [canvas]
   if (edges && edges.length > 2) {
@@ -100,7 +130,10 @@ export async function exportTablePdf(el, { title, subtitle, filename, orientatio
   const doc = new jsPDF({ orientation, unit: 'pt', format: 'letter' })
   const W = doc.internal.pageSize.getWidth()
   const H = doc.internal.pageSize.getHeight()
-  const M = 32
+  const M = 24
+  // Never blow a narrow table (one or two clubs' worth of columns) up past
+  // print size: at most 1pt per on-screen px, i.e. 12px text prints at 12pt.
+  const maxScale = 1 / (canvas.width / width)
 
   images.forEach((img, i) => {
     if (i > 0) doc.addPage()
@@ -114,7 +147,7 @@ export async function exportTablePdf(el, { title, subtitle, filename, orientatio
     const top = M + 32
     const maxW = W - 2 * M
     const maxH = H - top - M
-    const scale = Math.min(maxW / img.width, maxH / img.height)
+    const scale = Math.min(maxW / img.width, maxH / img.height, maxScale)
     // PNG keeps the small change text sharp; FAST compression keeps the file
     // a few hundred KB instead of several MB.
     doc.addImage(img, 'PNG', M, top, img.width * scale, img.height * scale, undefined, 'FAST')
