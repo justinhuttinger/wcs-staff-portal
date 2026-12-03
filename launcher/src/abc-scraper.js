@@ -1099,7 +1099,9 @@ function filterEmployees(list, query) {
   const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean)
   const out = []
   for (const e of list || []) {
-    if (!e || !e.id || e.id === 'Select One' || e.selectable === false) continue
+    // ABC sends selectable:false on every employee (its dialog ignores it),
+    // so only the 'Select One' placeholder is dropped.
+    if (!e || !e.id || e.id === 'Select One') continue
     const name = String(e.name || '').toLowerCase()
     if (words.every(w => name.includes(w))) out.push(e)
     if (out.length >= 50) break

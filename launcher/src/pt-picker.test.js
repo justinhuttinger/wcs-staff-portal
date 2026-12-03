@@ -76,21 +76,23 @@ test('picker opens for a new service, not for an existing one', () => {
   assert.equal(ptPickerShouldOpen('abc123', true), true)
 })
 
+// The shape ABC really sends: selectable is false on every row, and names
+// carry a double space between first and last.
 const EMPLOYEES = [
-  { id: 'Select One', name: 'Select One', selectable: true },
-  { id: 'e1', name: 'Alex Trainer', selectable: true },
-  { id: 'e2', name: 'Alexis Brown', selectable: true },
-  { id: 'e3', name: 'Sam Trainer', selectable: true },
-  { id: 'e4', name: 'Old Trainer', selectable: false },
+  { id: 'Select One', name: 'Select One', selectable: false },
+  { id: 'e1', name: 'Alex  Trainer', selectable: false },
+  { id: 'e2', name: 'Alexis  Brown', selectable: false },
+  { id: 'e3', name: 'Sam  Trainer', selectable: false },
 ]
 
-test('employee search drops Select One and unselectable rows', () => {
+test('employee search keeps everyone but Select One (ABC sends selectable:false on all)', () => {
   assert.deepEqual(filterEmployees(EMPLOYEES, '').map(e => e.id), ['e1', 'e2', 'e3'])
 })
 
 test('employee search matches every word, any case', () => {
   assert.deepEqual(filterEmployees(EMPLOYEES, 'al tra').map(e => e.id), ['e1'])
   assert.deepEqual(filterEmployees(EMPLOYEES, 'TRAINER').map(e => e.id), ['e1', 'e3'])
+  assert.deepEqual(filterEmployees(EMPLOYEES, 'alex trainer').map(e => e.id), ['e1'])
   assert.deepEqual(filterEmployees(EMPLOYEES, 'nobody'), [])
 })
 
