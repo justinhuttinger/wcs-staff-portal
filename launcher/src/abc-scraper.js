@@ -1630,9 +1630,12 @@ function updatePtPicker() {
       })
     }
     state.error = ''
-    const auth = win.parent && win.parent.authorizeAction
-    if (typeof auth !== 'function') { run(); return }
-    auth.call(win.parent, { securityFunction: 'mem_edit_club_account_billing', authorized: '1' }, run, win.page && win.page.beanName)
+    // ABC asks the server whether this employee has the club account
+    // permission and, if not, shows its manager override box. Never call
+    // this without that check.
+    const host = win.parent
+    if (!host || typeof host.authorizeActionByName !== 'function') { fail('ABC\'s permission check is not available.'); return }
+    host.authorizeActionByName('mem_edit_club_account_billing', run, win.page && win.page.beanName)
   }
 
   // No member on the service: ABC needs club account charges allowed first.
