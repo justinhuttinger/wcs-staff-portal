@@ -2413,12 +2413,12 @@ window.addEventListener('DOMContentLoaded', () => {
     setInterval(updateClubHomeMemo, 1000)
     // Electronic Agreement Entry: plan picker + plan-locked billing
     setInterval(() => {
-      try { updatePlanPicker() } catch (err) { console.error('[WCS Scraper] plan picker failed', err) }
-      try { updateAgreementBilling() } catch (err) { console.error('[WCS Scraper] agreement billing failed', err) }
       // Sell PT: Services tab button + recurring service picker
       try { updateSellPtButton() } catch (err) { console.error('[WCS Scraper] Sell PT button failed', err) }
       try { updatePtPicker() } catch (err) { console.error('[WCS Scraper] PT picker failed', err) }
       try { updatePtBillingGuide() } catch (err) { console.error('[WCS Scraper] PT billing guide failed', err) }
+      try { updatePlanPicker() } catch (err) { console.error('[WCS Scraper] plan picker failed', err) }
+      try { updateAgreementBilling() } catch (err) { console.error('[WCS Scraper] agreement billing failed', err) }
     }, 500)
   }
   console.log('[WCS Scraper] Loaded on:', window.location.href)
