@@ -12,9 +12,11 @@ const code = [
   grab(/function ptChoices\([\s\S]*?\r?\n}\r?\n/),
   grab(/function ptPickerShouldOpen\([\s\S]*?\r?\n}\r?\n/),
   grab(/function filterEmployees\([\s\S]*?\r?\n}\r?\n/),
+  grab(/function ptClubAccountOk\([\s\S]*?\r?\n}\r?\n/),
+  grab(/function ptSummaryRows\([\s\S]*?\r?\n}\r?\n/),
 ].join('\n')
-const { parsePtPlan, ptChoices, ptPickerShouldOpen, filterEmployees } =
-  new Function(code + 'return { parsePtPlan, ptChoices, ptPickerShouldOpen, filterEmployees }')()
+const { parsePtPlan, ptChoices, ptPickerShouldOpen, filterEmployees, ptClubAccountOk, ptSummaryRows } =
+  new Function(code + 'return { parsePtPlan, ptChoices, ptPickerShouldOpen, filterEmployees, ptClubAccountOk, ptSummaryRows }')()
 
 // Salem's live recurring service plan list, 2026-12-03.
 const SALEM = [
@@ -95,4 +97,20 @@ test('employee search matches every word, any case', () => {
 test('employee search caps at 50', () => {
   const many = Array.from({ length: 80 }, (_, i) => ({ id: 'x' + i, name: 'Coach ' + i, selectable: true }))
   assert.equal(filterEmployees(many, 'coach').length, 50)
+})
+
+test('club account must allow charges and the member must be filled', () => {
+  assert.equal(ptClubAccountOk('m1', ' Yes '), true)
+  assert.equal(ptClubAccountOk('m1', 'No'), false)
+  assert.equal(ptClubAccountOk('', 'Yes'), false)
+  assert.equal(ptClubAccountOk('m1', ''), false)
+})
+
+test('summary rows for each kind of plan', () => {
+  assert.deepEqual(ptSummaryRows(parsePtPlan('SINGLE 2XWEEK 6MONTH')),
+    [['kind', 'Type', 'Recurring'], ['type', 'Who', 'Single'], ['freq', 'How often', '2x a week'], ['term', 'Term', '6 months']])
+  assert.deepEqual(ptSummaryRows(parsePtPlan('PAID IN FULL 60')), [['kind', 'Type', 'Paid in Full'], ['id', 'Package', 'PAID IN FULL 60']])
+  assert.deepEqual(ptSummaryRows(parsePtPlan('GROUP TRAINING 1XWEEK')).map(r => r[0]), ['kind', 'type', 'freq'])
+  assert.deepEqual(ptSummaryRows(parsePtPlan('ONLINE TRAINING')).map(r => r[0]), ['kind', 'type'])
+  assert.deepEqual(ptSummaryRows(null), [])
 })
