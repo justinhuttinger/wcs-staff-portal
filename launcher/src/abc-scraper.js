@@ -120,6 +120,73 @@ function scrapeAll() {
   }
 }
 
+// --- Post-signup Next Steps trigger -----------------------------------------
+// Signing an agreement loads StandAloneAgreementPdfCommand.pml in #main. Then
+// ABC opens POS (PointOfSaleCommand3.pml, referrer = that PDF) with a pending
+// sale for the due-today amount. Paying it doesn't reload the page:
+// page.pendingPosTransactionActive turns false and #lastSaleReceiptNumber
+// gets a "<club>-n-n" receipt number.
+//
+// WCS ABC: the PDF only arms the popup; main opens it once that pending sale is
+// paid (signup-trigger.js). Portal app: the PDF opens it, as before.
+
+// POS sale state from the POS frame's `page` object + the last receipt text.
+function posSaleState(page, receiptText) {
+  const pendingId = (page && page.pendingTransactionId) ? String(page.pendingTransactionId) : ''
+  const active = !!(page && page.pendingPosTransactionActive === true)
+  const paid = !!pendingId && !active && /^\d+-\d+-\d+$/.test(String(receiptText || '').trim())
+  return { pendingId, active, paid }
+}
+
+// Due-today total on the agreement form (Payment Amounts first-month rows), or
+// null when it can't be read. Only an exact 0 lets the popup skip POS.
+function readDueToday(doc) {
+  if (!doc) return null
+  const inputs = [...doc.querySelectorAll('#agreementForm input[id^="pay"][id$="FIRST_MONTH_CODE"], #agreementForm input[name^="pay"][name$="FIRST_MONTH_CODE"]')]
+  if (!inputs.length) return null
+  let sum = 0
+  for (const el of inputs) {
+    const raw = String(el.value || '').replace(/[$,\s]/g, '')
+    if (!/^-?\d+(\.\d+)?$/.test(raw)) return null
+    sum += Number(raw)
+  }
+  return Math.round(sum * 100) / 100
+}
+
+let lastDueToday = null
+let afterSignedPdf = false
+const posSent = { pending: '', paid: '' }
+
+function trackDueToday() {
+  const doc = eaeDoc(/^\/eae\/[a-z]+\.spr$/i)
+  if (!doc) return
+  const due = readDueToday(doc)
+  if (due !== null) lastDueToday = due
+}
+
+function watchPosSale() {
+  if (!afterSignedPdf) return
+  let frame, doc
+  try {
+    frame = document.querySelector('#main')
+    doc = frame && frame.contentDocument
+  } catch (e) { return }
+  if (!doc || !/^\/PointOfSaleCommand3\.pml$/i.test(doc.location.pathname)) return
+  if (!/StandAloneAgreementPdfCommand/i.test(doc.referrer || '')) return
+  const receipt = doc.getElementById('lastSaleReceiptNumber')
+  const state = posSaleState(frame.contentWindow && frame.contentWindow.page, receipt && receipt.textContent)
+  if (!state.pendingId) return
+  if (state.active && posSent.pending !== state.pendingId) {
+    posSent.pending = state.pendingId
+    ipcRenderer.send('abc-pos-pending', { saleId: state.pendingId })
+  }
+  if (state.paid && posSent.paid !== state.pendingId) {
+    posSent.paid = state.pendingId
+    afterSignedPdf = false
+    ipcRenderer.send('abc-pos-paid', { saleId: state.pendingId, receipt: receipt.textContent.trim() })
+  }
+}
+
 // Watch #main iframe for confirmation page
 function watchMainFrame() {
   const mainFrame = document.querySelector('#main')
@@ -127,12 +194,27 @@ function watchMainFrame() {
   mainFrame._wcsWatching = true
   mainFrame.addEventListener('load', () => {
     try {
-      const url = mainFrame.contentDocument && mainFrame.contentDocument.location.href
+      const doc = mainFrame.contentDocument
+      const url = doc && doc.location.href
       if (url && url.includes('StandAloneAgreementPdfCommand.pml')) {
         scrapeAll() // Final scrape
         const staffName = scrapeStaffName()
-        ipcRenderer.send('abc-signup-detected', staffName ? { ...memberData, staffName } : { ...memberData })
+        const data = staffName ? { ...memberData, staffName } : { ...memberData }
+        if (IS_ABC_APP) {
+          ipcRenderer.send('abc-signup-armed', { ...data, dueToday: lastDueToday })
+          afterSignedPdf = true
+        } else {
+          ipcRenderer.send('abc-signup-detected', data)
+        }
+        lastDueToday = null
         memberData = {} // Reset for next signup
+      } else if (IS_ABC_APP && afterSignedPdf && doc) {
+        // $0 due today: ABC has no POS sale to wait for.
+        const page = mainFrame.contentWindow && mainFrame.contentWindow.page
+        const isPendingPos = /^\/PointOfSaleCommand3\.pml$/i.test(doc.location.pathname) &&
+          !!(page && page.pendingPosTransactionActive === true)
+        ipcRenderer.send('abc-main-page', { isPendingPos })
+        if (!/^\/PointOfSaleCommand3\.pml$/i.test(doc.location.pathname)) afterSignedPdf = false
       }
     } catch(e) {}
   })
@@ -1749,6 +1831,7 @@ window.addEventListener('DOMContentLoaded', () => {
     setInterval(() => {
       try { updatePlanPicker() } catch (err) { console.error('[WCS Scraper] plan picker failed', err) }
       try { updateAgreementBilling() } catch (err) { console.error('[WCS Scraper] agreement billing failed', err) }
+      try { trackDueToday(); watchPosSale() } catch (err) { console.error('[WCS Scraper] signup trigger failed', err) }
     }, 500)
   }
   console.log('[WCS Scraper] Loaded on:', window.location.href)

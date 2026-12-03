@@ -683,15 +683,43 @@ app.on('ready', async () => {
 
   ipcMain.on('abc-member-data', (e, data) => { latestMemberData = data })
 
-  ipcMain.on('abc-signup-detected', (e, data) => {
-    latestMemberData = { ...latestMemberData, ...data }
-    // WCS ABC: if the agreement had no salesperson, credit the ABC employee.
-    if (IS_ABC_ONLY && !latestMemberData.salesperson && latestMemberData.staffName) {
-      latestMemberData.salesperson = latestMemberData.staffName
-    }
-    log('SIGNUP DETECTED - calling showOverlay')
-    showOverlay(latestMemberData, mainWindow, tabManager)
+  // Post-signup Next Steps popup: once per sale (see signup-trigger.js).
+  const signupTrigger = require('./signup-trigger').setup({ app })
+  function signupMember(data) {
+    const member = { ...latestMemberData, ...data }
     latestMemberData = {}
+    // WCS ABC: if the agreement had no salesperson, credit the ABC employee.
+    if (IS_ABC_ONLY && !member.salesperson && member.staffName) member.salesperson = member.staffName
+    return member
+  }
+
+  // Portal app: the signed PDF opens it, once per member per day.
+  ipcMain.on('abc-signup-detected', (e, data) => {
+    const member = signupMember(data)
+    const key = signupTrigger.keyFor(member)
+    if (signupTrigger.firedRecently(key)) { log('[signup] PDF again, popup already shown'); return }
+    signupTrigger.markFired(key)
+    log('SIGNUP DETECTED - calling showOverlay')
+    showOverlay(member, mainWindow, tabManager)
+  })
+
+  // WCS ABC: the signed PDF arms it, the paid POS sale opens it.
+  ipcMain.on('abc-signup-armed', (e, data) => {
+    signupTrigger.arm(signupMember(data))
+    log('[signup] armed (due today ' + (data && data.dueToday) + ')')
+  })
+  ipcMain.on('abc-pos-pending', (e, { saleId } = {}) => {
+    signupTrigger.posPending(saleId)
+    log('[signup] POS sale pending ' + saleId)
+  })
+  ipcMain.on('abc-pos-paid', (e, { saleId } = {}) => {
+    const member = signupTrigger.paid(saleId)
+    log('[signup] POS sale paid ' + saleId + (member ? ' - showing Next Steps' : ' - nothing to show'))
+    if (member) showOverlay(member, mainWindow, tabManager)
+  })
+  ipcMain.on('abc-main-page', (e, { isPendingPos } = {}) => {
+    const member = signupTrigger.nextPage({ isPendingPos: !!isPendingPos })
+    if (member) { log('[signup] nothing due today - showing Next Steps'); showOverlay(member, mainWindow, tabManager) }
   })
 
   // "Book Day One" button on an ABC member profile. The staff member at the
