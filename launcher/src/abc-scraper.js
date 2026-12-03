@@ -1031,6 +1031,428 @@ function updateAgreementBilling() {
   // account charges ("club account cannot be $0").
 }
 
+// --- Sell PT: recurring service picker --------------------------------------
+// Member Services tab gets a "Sell PT" button (left of Print Summary) that opens
+// ABC's recurring service wizard, the same way ABC's own "+" does. On the
+// wizard, a stepped picker replaces the Plan dropdown, then asks for the
+// trainer (ABC "Service Employee") and commission employee and fills both in,
+// so staff don't touch ABC's own setup fields (Justin, 2026-12-03).
+//
+// Plan names (Salem 2026-12-03): "PAID IN FULL 60", "SINGLE 2XWEEK M2M",
+// "PARTNER 1XWEEK 3MONTH", "GROUP TRAINING 3XWEEK", "STUDIO X 1XWEEK",
+// "ONLINE TRAINING".
+const PT_TYPE_ORDER = ['Single', 'Partner', 'Group Training', 'Studio X']
+
+function parsePtPlan(name) {
+  const raw = String(name || '').replace(/\s+/g, ' ').trim()
+  const plan = { name: raw, kind: 'Recurring', type: '', freq: '', term: '', termMonths: null }
+  if (/^(PAID IN FULL|PIF)\b/i.test(raw)) {
+    plan.kind = 'PIF'
+    plan.type = 'PIF'
+    return plan
+  }
+  const m = /^(.*?)\s+(\d+)\s*X\s*WEEK(?:\s+(.*))?$/i.exec(raw)
+  const title = (s) => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/\bX\b/, 'X')
+  if (!m) {
+    plan.type = title(raw)
+    return plan
+  }
+  plan.type = title(m[1])
+  plan.freq = m[2] + 'x a week'
+  const term = (m[3] || '').trim()
+  if (/^M2M$/i.test(term)) { plan.term = 'Month to Month'; plan.termMonths = 0 }
+  else if (/^\d+\s*MONTHS?$/i.test(term)) {
+    plan.termMonths = parseInt(term, 10)
+    plan.term = plan.termMonths + (plan.termMonths === 1 ? ' month' : ' months')
+  } else if (term) plan.term = title(term)
+  return plan
+}
+
+// Choices left at a step, in selling order: PIF first; Single, Partner, Group,
+// Studio X, then any other type in ABC order; 1x < 2x < 3x; Month to Month,
+// then shortest term first.
+function ptChoices(plans, key) {
+  const seen = []
+  for (const p of plans) if (!seen.includes(p[key])) seen.push(p[key])
+  if (key === 'kind') return seen.sort((a, b) => (a !== 'PIF') - (b !== 'PIF'))
+  if (key === 'type') {
+    const rank = (t) => { const i = PT_TYPE_ORDER.indexOf(t); return i === -1 ? PT_TYPE_ORDER.length : i }
+    return seen.map((v, i) => ({ v, i })).sort((a, b) => (rank(a.v) - rank(b.v)) || (a.i - b.i)).map(x => x.v)
+  }
+  if (key === 'freq') return seen.sort((a, b) => (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0))
+  if (key === 'term') {
+    const months = (t) => { const p = plans.find(x => x.term === t); return p && p.termMonths != null ? p.termMonths : 999 }
+    return seen.sort((a, b) => months(a) - months(b))
+  }
+  return seen
+}
+
+// A new service (no plan yet) or one we just picked opens the picker. An
+// existing service only shows the compact bar: nothing changes unless staff
+// click Change.
+function ptPickerShouldOpen(planValue, justPicked) {
+  return justPicked || !planValue || planValue === 'None'
+}
+
+// Employee search: every word of the query must appear in the name.
+function filterEmployees(list, query) {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean)
+  const out = []
+  for (const e of list || []) {
+    if (!e || !e.id || e.id === 'Select One' || e.selectable === false) continue
+    const name = String(e.name || '').toLowerCase()
+    if (words.every(w => name.includes(w))) out.push(e)
+    if (out.length >= 50) break
+  }
+  return out
+}
+
+const PT_STEPS = [['kind', 'Type', 'PIF or recurring?'], ['type', 'Who', 'Who is training?'], ['freq', 'How often', 'How many times a week?'], ['term', 'Term', 'How long?']]
+const PT_KIND_LABELS = { PIF: 'Paid in Full', Recurring: 'Recurring' }
+const PT_KIND_SUBS = { PIF: 'One payment for a package', Recurring: 'Billed on a schedule' }
+const PT_JUST_PICKED = 'wcsPtJustPicked'
+
+const PT_PICKER_CSS = PLAN_PICKER_CSS +
+  '.search{width:100%;padding:12px 14px;border:1.5px solid #dcdce2;border-radius:10px;font:500 15px Roboto,Arial,sans-serif;color:#242128;outline:none;margin-bottom:10px;}' +
+  '.search:focus{border-color:#ff0000;box-shadow:0 0 0 3px rgba(255,0,0,.12);}' +
+  '.results{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;}' +
+  '.result{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1.5px solid #dcdce2;border-radius:10px;background:#fff;color:#242128;font:600 15px Roboto,Arial,sans-serif;text-align:left;cursor:pointer;}' +
+  '.result:hover,.result.hi{border-color:#ff0000;}' +
+  '.result.same{border-style:dashed;}' +
+  '.note{font-size:13px;color:#6b6b76;margin:6px 0 0;}' +
+  '.err{font-size:13px;color:#c00;margin:8px 0 0;font-weight:600;}' +
+  '.sum{display:flex;gap:28px;flex-wrap:wrap;}' +
+  '.sum .current{min-width:0;}' +
+  '.btns{display:flex;gap:8px;flex-wrap:wrap;}'
+
+function isRecurringServiceDoc(doc) {
+  return !!doc && /RecurringServiceCommand/i.test(doc.location.pathname) && !!doc.getElementById('planId')
+}
+
+function mainDoc() {
+  try {
+    const frame = document.querySelector('#main')
+    return frame && frame.contentDocument
+  } catch (e) { return null }
+}
+
+// ABC's DWR calls (the wizard frame's RecurringServiceRpc), as a promise.
+function ptRpc(win, name, ...args) {
+  return new Promise((resolve, reject) => {
+    const rpc = win && win.RecurringServiceRpc
+    if (!rpc || typeof rpc[name] !== 'function') { reject(new Error('ABC ' + name + ' is not available')); return }
+    try {
+      rpc[name](...args, { callback: resolve, errorHandler: (msg) => reject(new Error(String(msg || 'ABC error'))), timeout: 15000 })
+    } catch (e) { reject(e) }
+  })
+}
+
+function updateSellPtButton() {
+  const doc = mainDoc()
+  if (!doc || !doc.querySelector('.agreement-service-page')) return
+  const print = doc.getElementById('printSummaryButton')
+  if (!print || doc.querySelector('[data-wcs-sell-pt]')) return
+  const btn = doc.createElement('button')
+  btn.type = 'button'
+  btn.setAttribute('data-wcs-sell-pt', '')
+  btn.className = 'button-theme-bootstrap button-secondary button-medium margin-left-8px'
+  btn.textContent = 'Sell PT'
+  btn.title = 'Sell a personal training package or recurring service to this member'
+  btn.addEventListener('click', (e) => {
+    e.preventDefault()
+    const form = doc.forms.formWizard
+    const memberId = form && form.selectedMemberId && form.selectedMemberId.value
+    const changePage = doc.getElementById('changePageUrl')
+    const action = doc.getElementById('userAction')
+    if (!memberId || !changePage || !action) { console.log('[WCS Sell PT] member page fields not found'); return }
+    changePage.value = '/RecurringServiceCommand.pml?wizardFirstLoad=1&command=AgreementCommand&startingMemberId=' + encodeURIComponent(memberId)
+    action.value = 'refresh'
+    form.submit()
+  })
+  print.parentElement.insertBefore(btn, print)
+}
+
+function updatePtPicker() {
+  const doc = mainDoc()
+  if (!isRecurringServiceDoc(doc)) return
+  const win = doc.defaultView
+  const select = doc.getElementById('planId')
+  const planRow = select.closest('tr')
+  if (!planRow) return
+  if (doc.querySelector('[data-wcs-pt-picker]')) {
+    if (planRow.style.display !== 'none' && !planRow._wcsShowAbc) planRow.style.display = 'none'
+    return
+  }
+  const plans = [...select.options].filter(o => o.value && o.value !== 'None').map((o, i) => Object.assign(parsePtPlan(o.text), { id: o.value, idx: i }))
+  if (!plans.length) return
+
+  let store = null
+  try { store = win.sessionStorage } catch (e) {}
+  const justPicked = !!store && !!select.value && store.getItem(PT_JUST_PICKED) === select.value
+  const currentName = select.value && select.value !== 'None' ? select.options[select.selectedIndex].text.trim() : ''
+  const serviceName = () => { const v = (doc.getElementById('serviceEmployeeName') || {}).value; return v && v !== 'None' ? v : '' }
+  const commissionName = () => { const t = ((doc.getElementById('commission') || {}).textContent || '').trim(); return t && t !== 'None' ? t : '' }
+
+  ensureDisplayFont(doc)
+  const host = doc.createElement('div')
+  host.setAttribute('data-wcs-pt-picker', '')
+  host.style.cssText = 'margin:0 0 12px;'
+  const root = host.attachShadow({ mode: 'closed' })
+  root.innerHTML = '<style>' + PT_PICKER_CSS + '</style><div class="card"></div>'
+  const card = root.querySelector('.card')
+  // phase: plan | trainer | commission | done
+  const state = {
+    phase: ptPickerShouldOpen(select.value, false) ? 'plan' : justPicked ? 'trainer' : 'done',
+    picks: {}, trainer: null, error: '', employees: null,
+  }
+
+  function make(tag, cls, text) {
+    const e = doc.createElement(tag)
+    if (cls) e.className = cls
+    if (text != null) e.textContent = text
+    return e
+  }
+  function button(cls, text, onClick) {
+    const b = make('button', cls, text)
+    b.type = 'button'
+    b.addEventListener('click', onClick)
+    return b
+  }
+  function busy(text) {
+    card.className = 'card'
+    card.textContent = ''
+    const b = make('div', 'busy')
+    b.appendChild(make('span', 'spin'))
+    b.appendChild(doc.createTextNode(text))
+    card.appendChild(b)
+  }
+  function showAbcRow(show) {
+    planRow._wcsShowAbc = show
+    planRow.style.display = show ? '' : 'none'
+    host.style.display = show ? 'none' : ''
+  }
+  function header(title) {
+    const top = make('div', 'top')
+    top.appendChild(make('h3', 'title', title))
+    const links = make('div', 'links')
+    if (state.phase === 'plan' && currentName) links.appendChild(button('link', 'Keep current plan', () => { state.phase = 'done'; state.picks = {}; render() }))
+    if (state.phase !== 'plan') links.appendChild(button('link', 'Skip for now', () => { finish(); render() }))
+    links.appendChild(button('link', 'Use ABC fields', () => showAbcRow(true)))
+    top.appendChild(links)
+    card.appendChild(top)
+  }
+
+  function choosePlan(plan) {
+    busy('Loading ' + plan.name + '...')
+    try { if (store) store.setItem(PT_JUST_PICKED, plan.id) } catch (e) {}
+    select.value = plan.id
+    const changed = doc.getElementById('changedPlan')
+    if (changed) changed.value = '1'
+    if (typeof win.wizardRefreshForm === 'function') win.wizardRefreshForm()
+    else fireAbcChange(doc, select, false)
+  }
+
+  function finish() {
+    state.phase = 'done'
+    try { if (store) store.removeItem(PT_JUST_PICKED) } catch (e) {}
+  }
+
+  function loadEmployees() {
+    if (state.employees) return Promise.resolve(state.employees)
+    return ptRpc(win, 'getCommissionEmployees', 'All', '').then(list => { state.employees = list || []; return state.employees })
+  }
+
+  function setTrainer(emp) {
+    if (typeof win.setServiceEmployeeCallback !== 'function') throw new Error('ABC service employee field not found')
+    win.setServiceEmployeeCallback([emp.id], [emp.name])
+    state.trainer = emp
+  }
+
+  function setCommission(emp) {
+    busy('Saving commission...')
+    ptRpc(win, 'startSetCommissions')
+      .then(() => ptRpc(win, 'putCommissionEmployees', emp.id, '100', emp.name))
+      .then((res) => {
+        const message = res && res[0]
+        const label = res && res[1]
+        if (message) throw new Error(String(message))
+        const link = doc.getElementById('commission')
+        if (link && label != null) link.innerHTML = label // ABC's own label markup (its dialog does the same)
+        finish()
+        render()
+      })
+      .catch((err) => { state.error = 'Couldn\'t set the commission: ' + err.message + '. Use ABC\'s Commissions link instead.'; render() })
+  }
+
+  // Searchable employee list (trainer / commission).
+  function renderSearch(title, question, onPick, extra) {
+    header(title)
+    const steps = make('ol', 'steps')
+    const labels = [['Plan', currentName || '-'], ['Trainer', state.trainer ? state.trainer.name : serviceName()], ['Commission', commissionName()]]
+    const nowIdx = state.phase === 'trainer' ? 1 : 2
+    labels.forEach(([name, val], i) => {
+      const li = make('li', 'step' + (i === nowIdx ? ' now' : i < nowIdx ? ' done' : ''))
+      li.appendChild(make('span', 'dot', i < nowIdx ? '✓' : String(i + 1)))
+      const lab = make('span', 'slabel')
+      lab.appendChild(make('span', 'sname', name))
+      lab.appendChild(make('span', 'sval', i === nowIdx ? 'Choose below' : (val || '-')))
+      li.appendChild(lab)
+      if (i < nowIdx) {
+        li.title = 'Change ' + name.toLowerCase()
+        li.addEventListener('click', () => { state.error = ''; state.phase = i === 0 ? 'plan' : 'trainer'; render() })
+      }
+      steps.appendChild(li)
+    })
+    card.appendChild(steps)
+    const qrow = make('div', 'qrow')
+    qrow.appendChild(make('p', 'q', question))
+    card.appendChild(qrow)
+    if (extra) card.appendChild(extra)
+    const input = make('input', 'search')
+    input.type = 'search'
+    input.placeholder = 'Search by name'
+    input.autocomplete = 'off'
+    card.appendChild(input)
+    const results = make('div', 'results')
+    card.appendChild(results)
+    if (state.error) card.appendChild(make('p', 'err', state.error))
+    let hi = 0
+    let shown = []
+    function draw() {
+      results.textContent = ''
+      if (!state.employees) { results.appendChild(make('p', 'note', 'Loading staff...')); return }
+      shown = filterEmployees(state.employees, input.value)
+      if (!shown.length) { results.appendChild(make('p', 'note', 'No one matches "' + input.value + '".')); return }
+      hi = Math.min(hi, shown.length - 1)
+      shown.forEach((emp, i) => {
+        const r = button('result' + (i === hi ? ' hi' : ''), emp.name, () => onPick(emp))
+        results.appendChild(r)
+      })
+    }
+    input.addEventListener('input', () => { hi = 0; draw() })
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(hi + 1, shown.length - 1); draw() }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); hi = Math.max(hi - 1, 0); draw() }
+      else if (e.key === 'Enter') { e.preventDefault(); if (shown[hi]) onPick(shown[hi]) }
+      e.stopPropagation()
+    })
+    draw()
+    loadEmployees().then(draw).catch((err) => {
+      results.textContent = ''
+      results.appendChild(make('p', 'err', 'Couldn\'t load staff: ' + err.message + '. Use ABC\'s fields instead.'))
+    })
+    setTimeout(() => input.focus(), 0)
+  }
+
+  function renderPlan() {
+    header(currentName ? 'Change PT plan' : 'Sell PT')
+    let pool = plans
+    const auto = {}
+    let question = null
+    for (const [key, name, label] of PT_STEPS.concat([['id', 'Package', 'Pick the package']])) {
+      if (key in state.picks) { pool = pool.filter(p => p[key] === state.picks[key]); continue }
+      const options = ptChoices(pool, key).filter(v => v !== '')
+      if (options.length <= 1) { auto[key] = options[0]; continue }
+      question = { key, name: key === 'id' ? 'Package' : name, label: key === 'id' && pool[0] && pool[0].kind === 'PIF' ? 'Which package?' : label, options }
+      break
+    }
+    if (!question) {
+      if (pool.length) choosePlan(pool[0])
+      else { state.picks = {}; render() }
+      return
+    }
+    // PIF has no "who / how often / term": its steps are Type then Package.
+    const kind = state.picks.kind || auto.kind
+    const stepList = kind === 'PIF' ? [PT_STEPS[0], ['id', 'Package', '']] : PT_STEPS
+    const steps = make('ol', 'steps')
+    const qIndex = stepList.findIndex(s => s[0] === question.key)
+    stepList.forEach(([key, name], i) => {
+      const isNow = key === question.key
+      const isDone = qIndex === -1 || i < qIndex
+      const li = make('li', 'step' + (isNow ? ' now' : isDone ? ' done' : ''))
+      li.appendChild(make('span', 'dot', isDone ? '✓' : String(i + 1)))
+      const lab = make('span', 'slabel')
+      lab.appendChild(make('span', 'sname', name))
+      let val = ''
+      if (isDone) {
+        const v = key in state.picks ? state.picks[key] : auto[key]
+        val = key === 'kind' ? (PT_KIND_LABELS[v] || v) : (v || '-')
+      } else if (isNow) val = 'Choose below'
+      if (val) lab.appendChild(make('span', 'sval', val))
+      li.appendChild(lab)
+      if (isDone) {
+        li.title = 'Change ' + name.toLowerCase()
+        li.addEventListener('click', () => {
+          for (const [k] of stepList.slice(i)) delete state.picks[k]
+          delete state.picks.id
+          render()
+        })
+      }
+      steps.appendChild(li)
+    })
+    card.appendChild(steps)
+    const qrow = make('div', 'qrow')
+    qrow.appendChild(make('p', 'q', question.label))
+    card.appendChild(qrow)
+    const grid = make('div', 'grid')
+    for (const value of question.options) {
+      const tile = button('tile' + (question.key === 'id' ? ' wide' : ''), null, () => { state.picks[question.key] = value; render() })
+      let text = value
+      if (question.key === 'kind') text = PT_KIND_LABELS[value] || value
+      if (question.key === 'id') text = (plans.find(p => p.id === value) || {}).name || value
+      tile.appendChild(make('span', 'tname', text))
+      const sub = question.key === 'kind' ? PT_KIND_SUBS[value] : ''
+      if (sub) tile.appendChild(make('span', 'tsub', sub))
+      else tile.classList.add('plain')
+      grid.appendChild(tile)
+    }
+    card.appendChild(grid)
+  }
+
+  function renderDone() {
+    card.className = 'card compact'
+    const top = make('div', 'top')
+    const sum = make('div', 'sum')
+    for (const [label, val] of [['PT plan', currentName || 'None'], ['Trainer', serviceName() || 'None'], ['Commission', commissionName() || 'None']]) {
+      const cur = make('div', 'current')
+      cur.appendChild(make('span', 'clabel', label))
+      cur.appendChild(make('span', 'cname', val))
+      sum.appendChild(cur)
+    }
+    top.appendChild(sum)
+    const btns = make('div', 'btns')
+    btns.appendChild(button('btn', 'Change plan', () => { state.phase = 'plan'; state.picks = {}; render() }))
+    if (currentName) btns.appendChild(button('btn', 'Change trainer', () => { state.phase = 'trainer'; state.error = ''; render() }))
+    top.appendChild(btns)
+    card.appendChild(top)
+    if (state.error) card.appendChild(make('p', 'err', state.error))
+  }
+
+  function render() {
+    card.textContent = ''
+    card.className = 'card'
+    if (state.phase === 'plan') return renderPlan()
+    if (state.phase === 'trainer') {
+      return renderSearch('Who is the trainer?', 'Pick the trainer for these sessions', (emp) => {
+        try { setTrainer(emp); state.error = ''; state.phase = 'commission' } catch (err) { state.error = err.message }
+        render()
+      })
+    }
+    if (state.phase === 'commission') {
+      const same = state.trainer
+        ? button('result same', 'Same as trainer: ' + state.trainer.name, () => setCommission(state.trainer))
+        : null
+      return renderSearch('Who gets the commission?', same ? 'Same as the trainer, or search for someone else' : 'Search for the commission employee', setCommission, same)
+    }
+    return renderDone()
+  }
+
+  render()
+  const anchor = planRow.closest('table') || planRow
+  anchor.parentElement.insertBefore(host, anchor)
+  showAbcRow(false)
+}
+
 // --- Check-in alert cues ----------------------------------------------------
 // ABC's check-in feed (right-hand panel of the main shell) adds one
 // `.checkin-card[cilid]` per check-in, with a `.datatrak-alert <severity>` tag
@@ -1749,6 +2171,9 @@ window.addEventListener('DOMContentLoaded', () => {
     setInterval(() => {
       try { updatePlanPicker() } catch (err) { console.error('[WCS Scraper] plan picker failed', err) }
       try { updateAgreementBilling() } catch (err) { console.error('[WCS Scraper] agreement billing failed', err) }
+      // Sell PT: Services tab button + recurring service picker
+      try { updateSellPtButton() } catch (err) { console.error('[WCS Scraper] Sell PT button failed', err) }
+      try { updatePtPicker() } catch (err) { console.error('[WCS Scraper] PT picker failed', err) }
     }, 500)
   }
   console.log('[WCS Scraper] Loaded on:', window.location.href)
