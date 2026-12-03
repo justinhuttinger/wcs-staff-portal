@@ -1236,18 +1236,25 @@ function updatePtBillingGuide() {
   const win = doc.defaultView
   let store = null
   try { store = win.sessionStorage } catch (e) { return }
-  const tab = (n) => doc.querySelector('.sidebar-item-' + n)
-  const billingTab = tab(PT_BILLING_TAB)
-  if (!billingTab) return // not on a member page
+  // The member dashboard opens pages with gotoPage('Billing'); the other
+  // member pages have a sidebar that uses wizardChangeTab(5).
+  const openPage = (name, tabNo) => {
+    if (typeof win.gotoPage === 'function' && doc.querySelector('[onclick*="gotoPage(\'' + name + '\')"]')) { win.gotoPage(name); return true }
+    if (doc.querySelector('.sidebar-item-' + tabNo) && typeof win.wizardChangeTab === 'function') { win.wizardChangeTab(tabNo); return true }
+    return false
+  }
   const raw = store && store.getItem(PT_GO_BILLING)
   if (raw) {
     let go = {}
     try { go = JSON.parse(raw) || {} } catch (e) {}
-    if (!billingTab.classList.contains('active')) {
-      // Two tries, so a refused tab change can't loop the page.
-      if ((go.tries || 0) >= 2 || typeof win.wizardChangeTab !== 'function') { store.removeItem(PT_GO_BILLING); return }
-      store.setItem(PT_GO_BILLING, JSON.stringify({ id: go.id, tries: (go.tries || 0) + 1 }))
-      win.wizardChangeTab(PT_BILLING_TAB)
+    if (!doc.querySelector('[data-automation-id="clubAccountForm"]')) {
+      // Wait for a page change already asked for; two asks at most, so a
+      // refused change can't loop the page. Give up after 30 seconds.
+      const now = Date.now()
+      if (go.at && now - go.at < 8000) return
+      if ((go.tries || 0) >= 2 || (go.started && now - go.started > 30000)) { store.removeItem(PT_GO_BILLING); return }
+      if (!openPage('Billing', PT_BILLING_TAB)) return
+      store.setItem(PT_GO_BILLING, JSON.stringify({ id: go.id, tries: (go.tries || 0) + 1, at: now, started: go.started || now }))
       return
     }
     const form = doc.querySelector('[data-automation-id="clubAccountForm"]')
@@ -1281,7 +1288,7 @@ function updatePtBillingGuide() {
   btn.textContent = ok ? 'Back to Services' : 'Edit club account'
   btn.style.cssText = 'background:#ff0000;border:0;color:#fff;font:600 13px Roboto,Arial,sans-serif;padding:8px 14px;border-radius:6px;cursor:pointer;'
   btn.addEventListener('click', () => {
-    if (ok) { if (typeof win.wizardChangeTab === 'function') win.wizardChangeTab(4) }
+    if (ok) openPage('Services', 4)
     else if (typeof win.launchEditClubAccountDialog === 'function') win.launchEditClubAccountDialog()
   })
   note.appendChild(btn)
