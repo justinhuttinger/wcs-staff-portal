@@ -799,6 +799,7 @@ const PLAN_PICKER_CSS =
   '.cname{font-size:18px;font-weight:700;}' +
   '.btn{border:0;border-radius:8px;background:#231f20;color:#fff;padding:10px 18px;font:600 14px Roboto,Arial,sans-serif;cursor:pointer;}' +
   '.btn:hover{background:#000;}' +
+  '.btn.primary{background:#ff0000;}.btn.primary:hover{background:#cc0000;}' +
   '.card.compact{padding:18px 22px;}' +
   '.busy{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600;padding:10px 0;}' +
   '.spin{width:20px;height:20px;border-radius:50%;border:3px solid #eee;border-top-color:#ff0000;animation:spin .8s linear infinite;}' +
@@ -1125,6 +1126,28 @@ function ptSummaryRows(plan) {
   if (plan.term) rows.push(['term', 'Term', plan.term])
   return rows
 }
+
+// Which card / bank account to put on the club account, from ABC's
+// getEditClubAccountSetup.spr answer. Keeps the option already on the club
+// account if it is a real card or bank account; else the first card, else the
+// first bank account (EFT). null when the member has neither on file.
+function ptClubAccountPlan(setup) {
+  if (!setup) return null
+  const methods = setup.paymentMethods || []
+  const options = (setup.paymentOptions || []).filter(o => o && o.id && o.id !== 'None')
+  const current = options.find(o => o.id === setup.paymentOptionId)
+  const codes = current ? [current.abcCode] : ['CREDIT', 'EFT']
+  for (const code of codes) {
+    const method = methods.find(m => m.abcCode === code)
+    const option = current || options.find(o => o.abcCode === code)
+    if (method && option) return { methodId: method.id, optionId: option.id, label: method.name + ' ' + option.name }
+  }
+  return null
+}
+
+// What Turn on club charges saves: club charges allowed, billed via ABC, a
+// one-cent limit (Justin, 2026-12-03).
+const PT_CLUB_LIMIT = '0.01'
 
 const PT_STEPS = [['kind', 'Type', 'PIF or recurring?'], ['type', 'Who', 'Who is training?'], ['freq', 'How often', 'How many times a week?'], ['term', 'Term', 'How long?']]
 const PT_KIND_LABELS = { PIF: 'Paid in Full', Recurring: 'Recurring' }
@@ -1578,6 +1601,40 @@ function updatePtPicker() {
     else if (plan && serviceName() && commissionName()) card.appendChild(make('p', 'ready', 'All set. Click Next below to continue.'))
   }
 
+  // Turn on club charges: ABC's own permission check (a manager can approve),
+  // then the same save its Club Account dialog makes, with the card or bank
+  // account already on file, then reopen this wizard for the member.
+  function enableClubCharges(id) {
+    const fail = (msg) => { state.error = msg + ' Use Go to Billing instead.'; render() }
+    const run = () => {
+      busy('Turning on club charges...')
+      win.$.ajax({
+        type: 'POST', url: '/editMember/getEditClubAccountSetup.spr', data: { memberId: id }, dataType: 'json', cache: false, timeout: 15000,
+        success: (setup) => {
+          const plan = ptClubAccountPlan(setup)
+          if (!plan) { fail('There is no card or bank account on file for this member.'); return }
+          try {
+            win.AgreementRpc.updateMemberClubAccount(id, plan.methodId, plan.optionId, '1', '1', PT_CLUB_LIMIT, {
+              callback: (message) => {
+                if (message && String(message).trim()) { fail('ABC said: ' + message + '.'); return }
+                console.log('[WCS Sell PT] club charges on for', id, 'with', plan.label)
+                try { if (store) store.removeItem(PT_JUST_PICKED) } catch (e) {}
+                win.location.href = '/RecurringServiceCommand.pml?wizardFirstLoad=1&command=AgreementCommand&startingMemberId=' + encodeURIComponent(id)
+              },
+              errorHandler: (msg) => fail('Couldn\'t save the club account (' + (msg || 'ABC error') + ').'),
+              timeout: 15000,
+            })
+          } catch (err) { fail('Couldn\'t save the club account (' + err.message + ').') }
+        },
+        error: () => fail('Couldn\'t load the club account.'),
+      })
+    }
+    state.error = ''
+    const auth = win.parent && win.parent.authorizeAction
+    if (typeof auth !== 'function') { run(); return }
+    auth.call(win.parent, { securityFunction: 'mem_edit_club_account_billing', authorized: '1' }, run, win.page && win.page.beanName)
+  }
+
   // No member on the service: ABC needs club account charges allowed first.
   function renderBlocked() {
     header('Sell PT')
@@ -1586,8 +1643,14 @@ function updatePtPicker() {
     alert.appendChild(make('p', null, (memberName || 'This member') + ' can\'t be sold a recurring service until their club account allows charges. ' +
       'Go to their Billing page, click Edit on Club Account, set Allow Club Charge Privilege to Yes and save. Then go back to Services and click Sell PT again.'))
     const id = memberId || remembered.id
+    const btns = make('div', 'btns')
+    alert.appendChild(btns)
+    if (state.error) alert.appendChild(make('p', 'err', state.error))
+    if (id && win.AgreementRpc && typeof win.AgreementRpc.updateMemberClubAccount === 'function' && win.$) {
+      btns.appendChild(button('btn primary', 'Turn on club charges', () => enableClubCharges(id)))
+    }
     if (id && typeof win.goMemberPage === 'function') {
-      alert.appendChild(button('btn', 'Go to Billing', () => {
+      btns.appendChild(button('btn', 'Go to Billing', () => {
         try {
           if (store) {
             store.removeItem(PT_JUST_PICKED)

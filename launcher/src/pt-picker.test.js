@@ -14,9 +14,10 @@ const code = [
   grab(/function filterEmployees\([\s\S]*?\r?\n}\r?\n/),
   grab(/function ptClubAccountOk\([\s\S]*?\r?\n}\r?\n/),
   grab(/function ptSummaryRows\([\s\S]*?\r?\n}\r?\n/),
+  grab(/function ptClubAccountPlan\([\s\S]*?\r?\n}\r?\n/),
 ].join('\n')
-const { parsePtPlan, ptChoices, ptPickerShouldOpen, filterEmployees, ptClubAccountOk, ptSummaryRows } =
-  new Function(code + 'return { parsePtPlan, ptChoices, ptPickerShouldOpen, filterEmployees, ptClubAccountOk, ptSummaryRows }')()
+const { parsePtPlan, ptChoices, ptPickerShouldOpen, filterEmployees, ptClubAccountOk, ptSummaryRows, ptClubAccountPlan } =
+  new Function(code + 'return { parsePtPlan, ptChoices, ptPickerShouldOpen, filterEmployees, ptClubAccountOk, ptSummaryRows, ptClubAccountPlan }')()
 
 // Salem's live recurring service plan list, 2026-12-03.
 const SALEM = [
@@ -115,4 +116,16 @@ test('summary rows for each kind of plan', () => {
   assert.deepEqual(ptSummaryRows(parsePtPlan('GROUP TRAINING 1XWEEK')).map(r => r[0]), ['kind', 'type', 'freq'])
   assert.deepEqual(ptSummaryRows(parsePtPlan('ONLINE TRAINING')).map(r => r[0]), ['kind', 'type'])
   assert.deepEqual(ptSummaryRows(null), [])
+})
+
+test('club account plan: keeps the option on file, else card, else bank', () => {
+  const methods = [{ id: 'mCC', name: 'Credit Card', abcCode: 'CREDIT' }, { id: 'mEFT', name: 'EFT', abcCode: 'EFT' }]
+  const card = { id: 'oCC', name: 'Visa', abcCode: 'CREDIT' }
+  const bank = { id: 'oEFT', name: 'Checking', abcCode: 'EFT' }
+  assert.deepEqual(ptClubAccountPlan({ paymentMethods: methods, paymentOptions: [card, bank], paymentOptionId: 'oEFT' }),
+    { methodId: 'mEFT', optionId: 'oEFT', label: 'EFT Checking' })
+  assert.equal(ptClubAccountPlan({ paymentMethods: methods, paymentOptions: [bank, card] }).optionId, 'oCC')
+  assert.equal(ptClubAccountPlan({ paymentMethods: methods, paymentOptions: [bank], paymentOptionId: 'None' }).methodId, 'mEFT')
+  assert.equal(ptClubAccountPlan({ paymentMethods: methods, paymentOptions: [{ id: 'None', abcCode: null }] }), null)
+  assert.equal(ptClubAccountPlan(null), null)
 })
