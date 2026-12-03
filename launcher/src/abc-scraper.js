@@ -1125,8 +1125,13 @@ const PT_PICKER_CSS = PLAN_PICKER_CSS +
   '.sum .current{min-width:0;}' +
   '.btns{display:flex;gap:8px;flex-wrap:wrap;}'
 
+// The wizard opened from a member page keeps the member page's URL
+// (AgreementCommand.pml), so go by its own fields and bean, not the path.
 function isRecurringServiceDoc(doc) {
-  return !!doc && /RecurringServiceCommand/i.test(doc.location.pathname) && !!doc.getElementById('planId')
+  if (!doc || !doc.getElementById('planId') || !doc.getElementById('changedPlan')) return false
+  const page = doc.defaultView && doc.defaultView.page
+  return /RecurringServiceCommand/i.test(doc.location.pathname) ||
+    !!(page && (/RecurringService/i.test(page.beanName || '') || page.storeCommand === 'RecurringServiceCommand'))
 }
 
 function mainDoc() {
@@ -1158,6 +1163,10 @@ function updateSellPtButton() {
   btn.className = 'button-theme-bootstrap button-secondary button-medium margin-left-8px'
   btn.textContent = 'Sell PT'
   btn.title = 'Sell a personal training package or recurring service to this member'
+  // WCS red with white text (Justin), on ABC's own button shape.
+  btn.style.cssText = 'background:#ff0000;border-color:#ff0000;color:#fff;'
+  btn.addEventListener('mouseenter', () => { btn.style.background = '#cc0000'; btn.style.borderColor = '#cc0000' })
+  btn.addEventListener('mouseleave', () => { btn.style.background = '#ff0000'; btn.style.borderColor = '#ff0000' })
   btn.addEventListener('click', (e) => {
     e.preventDefault()
     const form = doc.forms.formWizard
