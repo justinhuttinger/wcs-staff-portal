@@ -881,6 +881,7 @@ const PLAN_PICKER_CSS =
   '.cname{font-size:18px;font-weight:700;}' +
   '.btn{border:0;border-radius:8px;background:#231f20;color:#fff;padding:10px 18px;font:600 14px Roboto,Arial,sans-serif;cursor:pointer;}' +
   '.btn:hover{background:#000;}' +
+  '.btn.primary{background:#ff0000;}.btn.primary:hover{background:#cc0000;}' +
   '.card.compact{padding:18px 22px;}' +
   '.busy{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600;padding:10px 0;}' +
   '.spin{width:20px;height:20px;border-radius:50%;border:3px solid #eee;border-top-color:#ff0000;animation:spin .8s linear infinite;}' +
@@ -1111,6 +1112,671 @@ function updateAgreementBilling() {
   // Club Account is left to ABC (not forced on, not hidden). Forcing it on
   // with "same as Primary ABC Billing" made ABC reject sales with no club
   // account charges ("club account cannot be $0").
+}
+
+// --- Sell PT: recurring service picker --------------------------------------
+// Member Services tab gets a "Sell PT" button (left of Print Summary) that opens
+// ABC's recurring service wizard, the same way ABC's own "+" does. On the
+// wizard, a stepped picker replaces the Plan dropdown, then asks for the
+// trainer (ABC "Service Employee") and commission employee and fills both in,
+// so staff don't touch ABC's own setup fields (Justin, 2026-12-03).
+//
+// Plan names (Salem 2026-12-03): "PAID IN FULL 60", "SINGLE 2XWEEK M2M",
+// "PARTNER 1XWEEK 3MONTH", "GROUP TRAINING 3XWEEK", "STUDIO X 1XWEEK",
+// "ONLINE TRAINING".
+const PT_TYPE_ORDER = ['Single', 'Partner', 'Group Training', 'Studio X']
+
+function parsePtPlan(name) {
+  const raw = String(name || '').replace(/\s+/g, ' ').trim()
+  const plan = { name: raw, kind: 'Recurring', type: '', freq: '', term: '', termMonths: null }
+  if (/^(PAID IN FULL|PIF)\b/i.test(raw)) {
+    plan.kind = 'PIF'
+    plan.type = 'PIF'
+    return plan
+  }
+  const m = /^(.*?)\s+(\d+)\s*X\s*WEEK(?:\s+(.*))?$/i.exec(raw)
+  const title = (s) => s.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()).replace(/\bX\b/, 'X')
+  if (!m) {
+    plan.type = title(raw)
+    return plan
+  }
+  plan.type = title(m[1])
+  plan.freq = m[2] + 'x a week'
+  const term = (m[3] || '').trim()
+  if (/^M2M$/i.test(term)) { plan.term = 'Month to Month'; plan.termMonths = 0 }
+  else if (/^\d+\s*MONTHS?$/i.test(term)) {
+    plan.termMonths = parseInt(term, 10)
+    plan.term = plan.termMonths + (plan.termMonths === 1 ? ' month' : ' months')
+  } else if (term) plan.term = title(term)
+  return plan
+}
+
+// Choices left at a step, in selling order: PIF first; Single, Partner, Group,
+// Studio X, then any other type in ABC order; 1x < 2x < 3x; Month to Month,
+// then shortest term first.
+function ptChoices(plans, key) {
+  const seen = []
+  for (const p of plans) if (!seen.includes(p[key])) seen.push(p[key])
+  if (key === 'kind') return seen.sort((a, b) => (a !== 'PIF') - (b !== 'PIF'))
+  if (key === 'type') {
+    const rank = (t) => { const i = PT_TYPE_ORDER.indexOf(t); return i === -1 ? PT_TYPE_ORDER.length : i }
+    return seen.map((v, i) => ({ v, i })).sort((a, b) => (rank(a.v) - rank(b.v)) || (a.i - b.i)).map(x => x.v)
+  }
+  if (key === 'freq') return seen.sort((a, b) => (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0))
+  if (key === 'term') {
+    const months = (t) => { const p = plans.find(x => x.term === t); return p && p.termMonths != null ? p.termMonths : 999 }
+    return seen.sort((a, b) => months(a) - months(b))
+  }
+  return seen
+}
+
+// A new service (no plan yet) or one we just picked opens the picker. An
+// existing service only shows the compact bar: nothing changes unless staff
+// click Change.
+function ptPickerShouldOpen(planValue, justPicked) {
+  return justPicked || !planValue || planValue === 'None'
+}
+
+// Employee search: every word of the query must appear in the name.
+function filterEmployees(list, query) {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean)
+  const out = []
+  for (const e of list || []) {
+    // ABC sends selectable:false on every employee (its dialog ignores it),
+    // so only the 'Select One' placeholder is dropped.
+    if (!e || !e.id || e.id === 'Select One') continue
+    const name = String(e.name || '').toLowerCase()
+    if (words.every(w => name.includes(w))) out.push(e)
+    if (out.length >= 50) break
+  }
+  return out
+}
+
+// ABC only fills the member on a recurring service when the member's club
+// account allows charges (Allow Club Charge Privilege = Yes).
+function ptClubAccountOk(memberId, privilegeText) {
+  return !!String(memberId || '').trim() && /^yes$/i.test(String(privilegeText || '').trim())
+}
+
+// The finished picker's summary rows: [stepKey, label, value]. Steps with no
+// value (a PIF has no frequency or term, Group Training has no term) are left out.
+function ptSummaryRows(plan) {
+  if (!plan || !plan.name) return []
+  if (plan.kind === 'PIF') return [['kind', 'Type', 'Paid in Full'], ['id', 'Package', plan.name]]
+  const rows = [['kind', 'Type', 'Recurring'], ['type', 'Who', plan.type]]
+  if (plan.freq) rows.push(['freq', 'How often', plan.freq])
+  if (plan.term) rows.push(['term', 'Term', plan.term])
+  return rows
+}
+
+// Which card / bank account to put on the club account, from ABC's
+// getEditClubAccountSetup.spr answer. Keeps the option already on the club
+// account if it is a real card or bank account; else the first card, else the
+// first bank account (EFT). null when the member has neither on file.
+function ptClubAccountPlan(setup) {
+  if (!setup) return null
+  const methods = setup.paymentMethods || []
+  const options = (setup.paymentOptions || []).filter(o => o && o.id && o.id !== 'None')
+  const current = options.find(o => o.id === setup.paymentOptionId)
+  const codes = current ? [current.abcCode] : ['CREDIT', 'EFT']
+  for (const code of codes) {
+    const method = methods.find(m => m.abcCode === code)
+    const option = current || options.find(o => o.abcCode === code)
+    if (method && option) return { methodId: method.id, optionId: option.id, label: method.name + ' ' + option.name }
+  }
+  return null
+}
+
+// What Turn on club charges saves: club charges allowed, billed via ABC, a
+// one-cent limit (Justin, 2026-12-03).
+const PT_CLUB_LIMIT = '0.01'
+
+const PT_STEPS = [['kind', 'Type', 'PIF or recurring?'], ['type', 'Who', 'Who is training?'], ['freq', 'How often', 'How many times a week?'], ['term', 'Term', 'How long?']]
+const PT_KIND_LABELS = { PIF: 'Paid in Full', Recurring: 'Recurring' }
+const PT_KIND_SUBS = { PIF: 'One payment for a package', Recurring: 'Billed on a schedule' }
+const PT_JUST_PICKED = 'wcsPtJustPicked'
+const PT_MEMBER = 'wcsPtMember'
+// Set by the blocked screen's Go to Billing: { id, tries }. The member page
+// then opens its Billing tab and points at the club account card.
+const PT_GO_BILLING = 'wcsPtGoBilling'
+const PT_BILLING_TAB = 5
+// Focus mode: on step 1 of the wizard only the picker shows (ABC's own setup
+// fields stay in the form, hidden); ABC's footer (Next / Cancel) stays.
+const PT_FOCUS_CSS = 'html.wcs-pt-focus .bodyContainer > :not([data-wcs-pt-picker]){display:none !important;}'
+
+const PT_PICKER_CSS = PLAN_PICKER_CSS +
+  '.search{width:100%;padding:12px 14px;border:1.5px solid #dcdce2;border-radius:10px;font:500 15px Roboto,Arial,sans-serif;color:#242128;outline:none;margin-bottom:10px;}' +
+  '.search:focus{border-color:#ff0000;box-shadow:0 0 0 3px rgba(255,0,0,.12);}' +
+  '.results{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;}' +
+  '.result{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1.5px solid #dcdce2;border-radius:10px;background:#fff;color:#242128;font:600 15px Roboto,Arial,sans-serif;text-align:left;cursor:pointer;}' +
+  '.result:hover,.result.hi{border-color:#ff0000;}' +
+  '.result.same{border-style:dashed;}' +
+  '.note{font-size:13px;color:#6b6b76;margin:6px 0 0;}' +
+  '.err{font-size:13px;color:#c00;margin:8px 0 0;font-weight:600;}' +
+  '.sum{display:flex;gap:28px;flex-wrap:wrap;}' +
+  '.sum .current{min-width:0;}' +
+  '.btns{display:flex;gap:8px;flex-wrap:wrap;}' +
+  '.who{margin:6px 0 0;font-size:15px;color:#6b6b76;}.who b{color:#242128;}' +
+  '.alert{margin:18px 0 0;padding:16px 18px;border-radius:10px;background:#fff1f1;border:1.5px solid #ff0000;}' +
+  '.alert h4{margin:0 0 6px;font-size:16px;color:#c00;}.alert p{margin:0 0 12px;font-size:14px;line-height:1.45;}' +
+  '.summary{display:flex;flex-direction:column;margin:18px 0 0;border:1.5px solid #e6e6ea;border-radius:10px;overflow:hidden;}' +
+  '.srow{display:flex;align-items:center;gap:16px;padding:12px 16px;border-top:1px solid #eeeef1;}.srow:first-child{border-top:0;}' +
+  '.slab{width:120px;flex:none;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a8a94;}' +
+  '.sv{flex:1;font-size:16px;font-weight:700;}.sv.none{color:#c00;font-weight:600;}' +
+  '.edit{background:none;border:0;color:#ff0000;font:600 13px Roboto,Arial,sans-serif;cursor:pointer;padding:4px 0;}.edit:hover{text-decoration:underline;}' +
+  '.ready{margin:14px 0 0;font-size:14px;font-weight:600;color:#1a7f37;}'
+
+// The wizard opened from a member page keeps the member page's URL
+// (AgreementCommand.pml), so go by its own fields and bean, not the path.
+function isRecurringServiceDoc(doc) {
+  if (!doc || !doc.getElementById('planId') || !doc.getElementById('changedPlan')) return false
+  const page = doc.defaultView && doc.defaultView.page
+  return /RecurringServiceCommand/i.test(doc.location.pathname) ||
+    !!(page && (/RecurringService/i.test(page.beanName || '') || page.storeCommand === 'RecurringServiceCommand'))
+}
+
+function mainDoc() {
+  try {
+    const frame = document.querySelector('#main')
+    return frame && frame.contentDocument
+  } catch (e) { return null }
+}
+
+// ABC's DWR calls (the wizard frame's RecurringServiceRpc), as a promise.
+function ptRpc(win, name, ...args) {
+  return new Promise((resolve, reject) => {
+    const rpc = win && win.RecurringServiceRpc
+    if (!rpc || typeof rpc[name] !== 'function') { reject(new Error('ABC ' + name + ' is not available')); return }
+    try {
+      rpc[name](...args, { callback: resolve, errorHandler: (msg) => reject(new Error(String(msg || 'ABC error'))), timeout: 15000 })
+    } catch (e) { reject(e) }
+  })
+}
+
+function updateSellPtButton() {
+  const doc = mainDoc()
+  if (!doc || !doc.querySelector('.agreement-service-page')) return
+  const print = doc.getElementById('printSummaryButton')
+  if (!print || doc.querySelector('[data-wcs-sell-pt]')) return
+  const btn = doc.createElement('button')
+  btn.type = 'button'
+  btn.setAttribute('data-wcs-sell-pt', '')
+  btn.className = 'button-theme-bootstrap button-secondary button-medium margin-left-8px'
+  btn.textContent = 'Sell PT'
+  btn.title = 'Sell a personal training package or recurring service to this member'
+  // WCS red with white text (Justin), on ABC's own button shape.
+  // ABC's button theme sets its own colours, so these must be !important.
+  const paint = (bg) => {
+    btn.style.setProperty('background', bg, 'important')
+    btn.style.setProperty('border-color', bg, 'important')
+    btn.style.setProperty('color', '#fff', 'important')
+  }
+  paint('#ff0000')
+  btn.addEventListener('mouseenter', () => paint('#cc0000'))
+  btn.addEventListener('mouseleave', () => paint('#ff0000'))
+  btn.addEventListener('click', (e) => {
+    e.preventDefault()
+    const form = doc.forms.formWizard
+    const memberId = form && form.selectedMemberId && form.selectedMemberId.value
+    const changePage = doc.getElementById('changePageUrl')
+    const action = doc.getElementById('userAction')
+    if (!memberId || !changePage || !action) { console.log('[WCS Sell PT] member page fields not found'); return }
+    // The wizard leaves the member blank when the club account can't be
+    // charged: remember who this was for, to say so by name.
+    const title = doc.querySelector('.member-detail__title, .breadcrumb-item.active')
+    try { doc.defaultView.sessionStorage.setItem(PT_MEMBER, JSON.stringify({ id: memberId, name: title ? title.textContent.replace(/\s+/g, ' ').trim() : '' })) } catch (err) {}
+    changePage.value = '/RecurringServiceCommand.pml?wizardFirstLoad=1&command=AgreementCommand&startingMemberId=' + encodeURIComponent(memberId)
+    action.value = 'refresh'
+    form.submit()
+  })
+  print.parentElement.insertBefore(btn, print)
+}
+
+// After Go to Billing: open the member's Billing tab, then outline the club
+// account card with a note and its Edit button. Once Allow Club Charge
+// Privilege reads Yes, the note offers the way back to Services.
+function updatePtBillingGuide() {
+  const doc = mainDoc()
+  if (!doc) return
+  const win = doc.defaultView
+  let store = null
+  try { store = win.sessionStorage } catch (e) { return }
+  // The member dashboard opens pages with gotoPage('Billing'); the other
+  // member pages have a sidebar that uses wizardChangeTab(5).
+  const openPage = (name, tabNo) => {
+    if (typeof win.gotoPage === 'function' && doc.querySelector('[onclick*="gotoPage(\'' + name + '\')"]')) { win.gotoPage(name); return true }
+    if (doc.querySelector('.sidebar-item-' + tabNo) && typeof win.wizardChangeTab === 'function') { win.wizardChangeTab(tabNo); return true }
+    return false
+  }
+  const raw = store && store.getItem(PT_GO_BILLING)
+  if (raw) {
+    let go = {}
+    try { go = JSON.parse(raw) || {} } catch (e) {}
+    if (!doc.querySelector('[data-automation-id="clubAccountForm"]')) {
+      // Wait for a page change already asked for; two asks at most, so a
+      // refused change can't loop the page. Give up after 30 seconds.
+      const now = Date.now()
+      if (go.at && now - go.at < 8000) return
+      if ((go.tries || 0) >= 2 || (go.started && now - go.started > 30000)) { store.removeItem(PT_GO_BILLING); return }
+      if (!openPage('Billing', PT_BILLING_TAB)) return
+      store.setItem(PT_GO_BILLING, JSON.stringify({ id: go.id, tries: (go.tries || 0) + 1, at: now, started: go.started || now }))
+      return
+    }
+    const form = doc.querySelector('[data-automation-id="clubAccountForm"]')
+    if (!form) return
+    store.removeItem(PT_GO_BILLING)
+    const cardEl = form.closest('.card') || form
+    cardEl.setAttribute('data-wcs-pt-billing', '')
+    cardEl.style.setProperty('outline', '3px solid #ff0000', 'important')
+    cardEl.style.setProperty('outline-offset', '2px')
+    const note = doc.createElement('div')
+    note.setAttribute('data-wcs-pt-billing-note', '')
+    note.style.cssText = 'margin:0 0 14px;padding:12px 14px;border-radius:8px;background:#fff1f1;border:1.5px solid #ff0000;font:14px/1.45 Roboto,Arial,sans-serif;color:#242128;'
+    form.insertBefore(note, form.firstChild)
+    cardEl.scrollIntoView({ block: 'center' })
+  }
+  const note = doc.querySelector('[data-wcs-pt-billing-note]')
+  if (!note) return
+  const value = doc.querySelector('[data-automation-id="clubAccountFormAllowCharge"]')
+  const ok = !!value && /^yes$/i.test(value.textContent.trim())
+  if (note.dataset.ok === String(ok)) return
+  note.dataset.ok = String(ok)
+  note.textContent = ''
+  const text = doc.createElement('div')
+  text.style.cssText = 'margin:0 0 10px;font-weight:600;'
+  text.textContent = ok
+    ? 'Club charges are on. Go back to Services and click Sell PT.'
+    : 'To sell PT: click Edit, set Allow Club Charge Privilege to Yes, and save.'
+  note.appendChild(text)
+  const btn = doc.createElement('button')
+  btn.type = 'button'
+  btn.textContent = ok ? 'Back to Services' : 'Edit club account'
+  btn.style.cssText = 'background:#ff0000;border:0;color:#fff;font:600 13px Roboto,Arial,sans-serif;padding:8px 14px;border-radius:6px;cursor:pointer;'
+  btn.addEventListener('click', () => {
+    if (ok) openPage('Services', 4)
+    else if (typeof win.launchEditClubAccountDialog === 'function') win.launchEditClubAccountDialog()
+  })
+  note.appendChild(btn)
+}
+
+function updatePtPicker() {
+  const doc = mainDoc()
+  if (!isRecurringServiceDoc(doc)) return
+  const win = doc.defaultView
+  const select = doc.getElementById('planId')
+  const planRow = select.closest('tr')
+  if (!planRow) return
+  if (doc.querySelector('[data-wcs-pt-picker]')) {
+    if (planRow.style.display !== 'none' && !planRow._wcsShowAbc) planRow.style.display = 'none'
+    return
+  }
+  const footer = doc.getElementById('pageFooter')
+  if (footer && !/Step 1 of/i.test(footer.textContent)) return
+  const plans = [...select.options].filter(o => o.value && o.value !== 'None').map((o, i) => Object.assign(parsePtPlan(o.text), { id: o.value, idx: i }))
+  if (!plans.length) return
+  const body = doc.querySelector('.bodyContainer')
+  if (!body) return
+
+  let store = null
+  try { store = win.sessionStorage } catch (e) {}
+  const justPicked = !!store && !!select.value && store.getItem(PT_JUST_PICKED) === select.value
+  const currentName = select.value && select.value !== 'None' ? select.options[select.selectedIndex].text.trim() : ''
+  const serviceName = () => { const v = (doc.getElementById('serviceEmployeeName') || {}).value; return v && v !== 'None' ? v : '' }
+  const commissionName = () => { const t = ((doc.getElementById('commission') || {}).textContent || '').trim(); return t && t !== 'None' ? t : '' }
+  let remembered = {}
+  try { remembered = JSON.parse((store && store.getItem(PT_MEMBER)) || '{}') || {} } catch (e) {}
+  const memberIdEl = doc.getElementById('memberId')
+  const memberId = (memberIdEl && memberIdEl.value) || ''
+  const memberName = (((doc.getElementById('memberName') || {}).value || '').replace(/\s+/g, ' ').trim()) || remembered.name || ''
+  const privCell = [...doc.querySelectorAll('label')].find(l => /^Allow Club Charge Privilege:?$/i.test(l.textContent.trim()))
+  const privText = privCell ? ((privCell.closest('td') || {}).nextElementSibling || {}).textContent : ''
+  const clubOk = ptClubAccountOk(memberId, privText)
+
+  ensureDisplayFont(doc)
+  const host = doc.createElement('div')
+  host.setAttribute('data-wcs-pt-picker', '')
+  host.style.cssText = 'display:block;max-width:1040px;margin:18px auto;padding:0 18px;'
+  const root = host.attachShadow({ mode: 'closed' })
+  root.innerHTML = '<style>' + PT_PICKER_CSS + '</style><div class="card"></div>'
+  const card = root.querySelector('.card')
+  // phase: plan | trainer | commission | done
+  const state = {
+    phase: ptPickerShouldOpen(select.value, false) ? 'plan' : justPicked ? 'trainer' : 'done',
+    picks: {}, trainer: null, error: '', employees: null,
+  }
+
+  function make(tag, cls, text) {
+    const e = doc.createElement(tag)
+    if (cls) e.className = cls
+    if (text != null) e.textContent = text
+    return e
+  }
+  function button(cls, text, onClick) {
+    const b = make('button', cls, text)
+    b.type = 'button'
+    b.addEventListener('click', onClick)
+    return b
+  }
+  function busy(text) {
+    card.className = 'card'
+    card.textContent = ''
+    const b = make('div', 'busy')
+    b.appendChild(make('span', 'spin'))
+    b.appendChild(doc.createTextNode(text))
+    card.appendChild(b)
+  }
+  function showAbcRow(show) {
+    planRow._wcsShowAbc = show
+    planRow.style.display = show ? '' : 'none'
+    host.style.display = show ? 'none' : ''
+    doc.documentElement.classList.toggle('wcs-pt-focus', !show)
+  }
+  function header(title) {
+    const top = make('div', 'top')
+    const head = make('div')
+    head.appendChild(make('h3', 'title', title))
+    const who = make('p', 'who')
+    who.appendChild(doc.createTextNode('Member: '))
+    who.appendChild(make('b', null, memberName || 'Unknown member'))
+    head.appendChild(who)
+    top.appendChild(head)
+    const links = make('div', 'links')
+    if (state.phase === 'plan' && currentName) links.appendChild(button('link', 'Keep current plan', () => { state.phase = 'done'; state.picks = {}; render() }))
+    if (state.phase !== 'plan') links.appendChild(button('link', 'Skip for now', () => { finish(); render() }))
+    links.appendChild(button('link', 'Use ABC fields', () => showAbcRow(true)))
+    top.appendChild(links)
+    card.appendChild(top)
+  }
+
+  function choosePlan(plan) {
+    busy('Loading ' + plan.name + '...')
+    try { if (store) store.setItem(PT_JUST_PICKED, plan.id) } catch (e) {}
+    select.value = plan.id
+    const changed = doc.getElementById('changedPlan')
+    if (changed) changed.value = '1'
+    if (typeof win.wizardRefreshForm === 'function') win.wizardRefreshForm()
+    else fireAbcChange(doc, select, false)
+  }
+
+  function finish() {
+    state.phase = 'done'
+    try { if (store) store.removeItem(PT_JUST_PICKED) } catch (e) {}
+  }
+
+  function loadEmployees() {
+    if (state.employees) return Promise.resolve(state.employees)
+    return ptRpc(win, 'getCommissionEmployees', 'All', '').then(list => { state.employees = list || []; return state.employees })
+  }
+
+  function setTrainer(emp) {
+    if (typeof win.setServiceEmployeeCallback !== 'function') throw new Error('ABC service employee field not found')
+    win.setServiceEmployeeCallback([emp.id], [emp.name])
+    state.trainer = emp
+  }
+
+  function setCommission(emp) {
+    busy('Saving commission...')
+    ptRpc(win, 'startSetCommissions')
+      .then(() => ptRpc(win, 'putCommissionEmployees', emp.id, '100', emp.name))
+      .then((res) => {
+        const message = res && res[0]
+        const label = res && res[1]
+        if (message) throw new Error(String(message))
+        const link = doc.getElementById('commission')
+        if (link && label != null) link.innerHTML = label // ABC's own label markup (its dialog does the same)
+        finish()
+        render()
+      })
+      .catch((err) => { state.error = 'Couldn\'t set the commission: ' + err.message + '. Use ABC\'s Commissions link instead.'; render() })
+  }
+
+  // Searchable employee list (trainer / commission).
+  function renderSearch(title, question, onPick, extra) {
+    header(title)
+    const steps = make('ol', 'steps')
+    const labels = [['Plan', currentName || '-'], ['Trainer', state.trainer ? state.trainer.name : serviceName()], ['Commission', commissionName()]]
+    const nowIdx = state.phase === 'trainer' ? 1 : 2
+    labels.forEach(([name, val], i) => {
+      const li = make('li', 'step' + (i === nowIdx ? ' now' : i < nowIdx ? ' done' : ''))
+      li.appendChild(make('span', 'dot', i < nowIdx ? '✓' : String(i + 1)))
+      const lab = make('span', 'slabel')
+      lab.appendChild(make('span', 'sname', name))
+      lab.appendChild(make('span', 'sval', i === nowIdx ? 'Choose below' : (val || '-')))
+      li.appendChild(lab)
+      if (i < nowIdx) {
+        li.title = 'Change ' + name.toLowerCase()
+        li.addEventListener('click', () => { state.error = ''; state.phase = i === 0 ? 'plan' : 'trainer'; render() })
+      }
+      steps.appendChild(li)
+    })
+    card.appendChild(steps)
+    const qrow = make('div', 'qrow')
+    qrow.appendChild(make('p', 'q', question))
+    card.appendChild(qrow)
+    if (extra) card.appendChild(extra)
+    const input = make('input', 'search')
+    input.type = 'search'
+    input.placeholder = 'Search by name'
+    input.autocomplete = 'off'
+    card.appendChild(input)
+    const results = make('div', 'results')
+    card.appendChild(results)
+    if (state.error) card.appendChild(make('p', 'err', state.error))
+    let hi = 0
+    let shown = []
+    function draw() {
+      results.textContent = ''
+      if (!state.employees) { results.appendChild(make('p', 'note', 'Loading staff...')); return }
+      shown = filterEmployees(state.employees, input.value)
+      if (!shown.length) { results.appendChild(make('p', 'note', 'No one matches "' + input.value + '".')); return }
+      hi = Math.min(hi, shown.length - 1)
+      shown.forEach((emp, i) => {
+        const r = button('result' + (i === hi ? ' hi' : ''), emp.name, () => onPick(emp))
+        results.appendChild(r)
+      })
+    }
+    input.addEventListener('input', () => { hi = 0; draw() })
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); hi = Math.min(hi + 1, shown.length - 1); draw() }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); hi = Math.max(hi - 1, 0); draw() }
+      else if (e.key === 'Enter') { e.preventDefault(); if (shown[hi]) onPick(shown[hi]) }
+      e.stopPropagation()
+    })
+    draw()
+    loadEmployees().then(draw).catch((err) => {
+      results.textContent = ''
+      results.appendChild(make('p', 'err', 'Couldn\'t load staff: ' + err.message + '. Use ABC\'s fields instead.'))
+    })
+    setTimeout(() => input.focus(), 0)
+  }
+
+  function renderPlan() {
+    header(currentName ? 'Change PT plan' : 'Sell PT')
+    let pool = plans
+    const auto = {}
+    let question = null
+    for (const [key, name, label] of PT_STEPS.concat([['id', 'Package', 'Pick the package']])) {
+      if (key in state.picks) { pool = pool.filter(p => p[key] === state.picks[key]); continue }
+      const options = ptChoices(pool, key).filter(v => v !== '')
+      if (options.length <= 1) { auto[key] = options[0]; continue }
+      question = { key, name: key === 'id' ? 'Package' : name, label: key === 'id' && pool[0] && pool[0].kind === 'PIF' ? 'Which package?' : label, options }
+      break
+    }
+    if (!question) {
+      if (pool.length) choosePlan(pool[0])
+      else { state.picks = {}; render() }
+      return
+    }
+    // PIF has no "who / how often / term": its steps are Type then Package.
+    const kind = state.picks.kind || auto.kind
+    const stepList = kind === 'PIF' ? [PT_STEPS[0], ['id', 'Package', '']] : PT_STEPS
+    const steps = make('ol', 'steps')
+    const qIndex = stepList.findIndex(s => s[0] === question.key)
+    stepList.forEach(([key, name], i) => {
+      const isNow = key === question.key
+      const isDone = qIndex === -1 || i < qIndex
+      const li = make('li', 'step' + (isNow ? ' now' : isDone ? ' done' : ''))
+      li.appendChild(make('span', 'dot', isDone ? '✓' : String(i + 1)))
+      const lab = make('span', 'slabel')
+      lab.appendChild(make('span', 'sname', name))
+      let val = ''
+      if (isDone) {
+        const v = key in state.picks ? state.picks[key] : auto[key]
+        val = key === 'kind' ? (PT_KIND_LABELS[v] || v) : (v || '-')
+      } else if (isNow) val = 'Choose below'
+      if (val) lab.appendChild(make('span', 'sval', val))
+      li.appendChild(lab)
+      if (isDone) {
+        li.title = 'Change ' + name.toLowerCase()
+        li.addEventListener('click', () => {
+          for (const [k] of stepList.slice(i)) delete state.picks[k]
+          delete state.picks.id
+          render()
+        })
+      }
+      steps.appendChild(li)
+    })
+    card.appendChild(steps)
+    const qrow = make('div', 'qrow')
+    qrow.appendChild(make('p', 'q', question.label))
+    card.appendChild(qrow)
+    const grid = make('div', 'grid')
+    for (const value of question.options) {
+      const tile = button('tile' + (question.key === 'id' ? ' wide' : ''), null, () => { state.picks[question.key] = value; render() })
+      let text = value
+      if (question.key === 'kind') text = PT_KIND_LABELS[value] || value
+      if (question.key === 'id') text = (plans.find(p => p.id === value) || {}).name || value
+      tile.appendChild(make('span', 'tname', text))
+      const sub = question.key === 'kind' ? PT_KIND_SUBS[value] : ''
+      if (sub) tile.appendChild(make('span', 'tsub', sub))
+      else tile.classList.add('plain')
+      grid.appendChild(tile)
+    }
+    card.appendChild(grid)
+  }
+
+  // Done: every step with an Edit, then staff click ABC's Next below.
+  function renderDone() {
+    header('Sell PT')
+    const plan = currentName ? parsePtPlan(currentName) : null
+    const box = make('div', 'summary')
+    const row = (label, value, onEdit) => {
+      const r = make('div', 'srow')
+      r.appendChild(make('span', 'slab', label))
+      r.appendChild(make('span', 'sv' + (value ? '' : ' none'), value || 'Not set'))
+      r.appendChild(button('edit', value ? 'Edit' : 'Set', onEdit))
+      box.appendChild(r)
+    }
+    const rows = ptSummaryRows(plan)
+    if (!rows.length) row('Plan', '', () => { state.phase = 'plan'; state.picks = {}; render() })
+    rows.forEach(([key, label, value], i) => row(label, value, () => {
+      // Re-ask from this step, keeping the picks before it.
+      state.picks = {}
+      for (const [k] of rows.slice(0, i)) state.picks[k] = plan[k]
+      state.phase = 'plan'
+      render()
+    }))
+    row('Trainer', serviceName(), () => { state.phase = 'trainer'; state.error = ''; render() })
+    row('Commission', commissionName(), () => { state.phase = 'commission'; state.error = ''; render() })
+    card.appendChild(box)
+    if (state.error) card.appendChild(make('p', 'err', state.error))
+    else if (plan && serviceName() && commissionName()) card.appendChild(make('p', 'ready', 'All set. Click Next below to continue.'))
+  }
+
+  // Turn on club charges: ABC's own permission check (a manager can approve),
+  // then the same save its Club Account dialog makes, with the card or bank
+  // account already on file, then reopen this wizard for the member.
+  function enableClubCharges(id) {
+    const fail = (msg) => { state.error = msg + ' Use Go to Billing instead.'; render() }
+    const run = () => {
+      busy('Turning on club charges...')
+      win.$.ajax({
+        type: 'POST', url: '/editMember/getEditClubAccountSetup.spr', data: { memberId: id }, dataType: 'json', cache: false, timeout: 15000,
+        success: (setup) => {
+          const plan = ptClubAccountPlan(setup)
+          if (!plan) { fail('There is no card or bank account on file for this member.'); return }
+          try {
+            win.AgreementRpc.updateMemberClubAccount(id, plan.methodId, plan.optionId, '1', '1', PT_CLUB_LIMIT, {
+              callback: (message) => {
+                if (message && String(message).trim()) { fail('ABC said: ' + message + '.'); return }
+                console.log('[WCS Sell PT] club charges on for', id, 'with', plan.label)
+                try { if (store) store.removeItem(PT_JUST_PICKED) } catch (e) {}
+                win.location.href = '/RecurringServiceCommand.pml?wizardFirstLoad=1&command=AgreementCommand&startingMemberId=' + encodeURIComponent(id)
+              },
+              errorHandler: (msg) => fail('Couldn\'t save the club account (' + (msg || 'ABC error') + ').'),
+              timeout: 15000,
+            })
+          } catch (err) { fail('Couldn\'t save the club account (' + err.message + ').') }
+        },
+        error: () => fail('Couldn\'t load the club account.'),
+      })
+    }
+    state.error = ''
+    // ABC asks the server whether this employee has the club account
+    // permission and, if not, shows its manager override box. Never call
+    // this without that check.
+    const host = win.parent
+    if (!host || typeof host.authorizeActionByName !== 'function') { fail('ABC\'s permission check is not available.'); return }
+    host.authorizeActionByName('mem_edit_club_account_billing', run, win.page && win.page.beanName)
+  }
+
+  // No member on the service: ABC needs club account charges allowed first.
+  function renderBlocked() {
+    header('Sell PT')
+    const alert = make('div', 'alert')
+    alert.appendChild(make('h4', null, 'Turn on club account charges first'))
+    alert.appendChild(make('p', null, (memberName || 'This member') + ' can\'t be sold a recurring service until their club account allows charges. ' +
+      'Go to their Billing page, click Edit on Club Account, set Allow Club Charge Privilege to Yes and save. Then go back to Services and click Sell PT again.'))
+    const id = memberId || remembered.id
+    const btns = make('div', 'btns')
+    alert.appendChild(btns)
+    if (state.error) alert.appendChild(make('p', 'err', state.error))
+    if (id && win.AgreementRpc && typeof win.AgreementRpc.updateMemberClubAccount === 'function' && win.$) {
+      btns.appendChild(button('btn primary', 'Turn on club charges', () => enableClubCharges(id)))
+    }
+    if (id && typeof win.goMemberPage === 'function') {
+      btns.appendChild(button('btn', 'Go to Billing', () => {
+        try {
+          if (store) {
+            store.removeItem(PT_JUST_PICKED)
+            store.setItem(PT_GO_BILLING, JSON.stringify({ id, tries: 0 }))
+          }
+        } catch (e) {}
+        win.goMemberPage(id, 'RecurringServiceCommand')
+      }))
+    }
+    card.appendChild(alert)
+  }
+
+  function render() {
+    card.textContent = ''
+    card.className = 'card'
+    if (!clubOk) return renderBlocked()
+    if (state.phase === 'plan') return renderPlan()
+    if (state.phase === 'trainer') {
+      return renderSearch('Who is the trainer?', 'Pick the trainer for these sessions', (emp) => {
+        try { setTrainer(emp); state.error = ''; state.phase = 'commission' } catch (err) { state.error = err.message }
+        render()
+      })
+    }
+    if (state.phase === 'commission') {
+      const same = state.trainer
+        ? button('result same', 'Same as trainer: ' + state.trainer.name, () => setCommission(state.trainer))
+        : null
+      return renderSearch('Who gets the commission?', same ? 'Same as the trainer, or search for someone else' : 'Search for the commission employee', setCommission, same)
+    }
+    return renderDone()
+  }
+
+  if (!doc.getElementById('wcs-pt-focus-css')) {
+    const st = doc.createElement('style')
+    st.id = 'wcs-pt-focus-css'
+    st.textContent = PT_FOCUS_CSS
+    ;(doc.head || doc.documentElement).appendChild(st)
+  }
+  render()
+  body.insertBefore(host, body.firstChild)
+  showAbcRow(false)
 }
 
 // --- Check-in alert cues ----------------------------------------------------
@@ -1829,6 +2495,10 @@ window.addEventListener('DOMContentLoaded', () => {
     setInterval(updateClubHomeMemo, 1000)
     // Electronic Agreement Entry: plan picker + plan-locked billing
     setInterval(() => {
+      // Sell PT: Services tab button + recurring service picker
+      try { updateSellPtButton() } catch (err) { console.error('[WCS Scraper] Sell PT button failed', err) }
+      try { updatePtPicker() } catch (err) { console.error('[WCS Scraper] PT picker failed', err) }
+      try { updatePtBillingGuide() } catch (err) { console.error('[WCS Scraper] PT billing guide failed', err) }
       try { updatePlanPicker() } catch (err) { console.error('[WCS Scraper] plan picker failed', err) }
       try { updateAgreementBilling() } catch (err) { console.error('[WCS Scraper] agreement billing failed', err) }
       try { trackDueToday(); watchPosSale() } catch (err) { console.error('[WCS Scraper] signup trigger failed', err) }
