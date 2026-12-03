@@ -51,7 +51,26 @@
     .btn.dark { background: var(--ink); color: #fff; }
     .btn.dark:hover { background: #000; }
     .hint { color: var(--ink-faint); font-size: 12px; }
-    .right { display: flex; align-items: center; gap: 14px; }
+    .right, .left { display: flex; align-items: center; gap: 14px; }
+    .btn.ghost { background: transparent; color: var(--ink-soft); border-color: var(--border); }
+    .btn.ghost:hover { color: var(--ink); border-color: var(--ink); }
+    /* Landing: the member, the two jobs, Skip all. */
+    .landing { flex: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+      padding: 32px 28px 40px; border-top: 1px solid var(--border); text-align: center; }
+    .landing.is-on { display: flex; }
+    .landing h2 { font-family: var(--brand); font-weight: 400; font-size: 44px; line-height: 1; text-transform: uppercase; }
+    .landing .who { justify-content: center; }
+    .landing .name { font-size: 22px; }
+    .choices { display: grid; grid-template-columns: repeat(2, minmax(220px, 300px)); gap: 18px; }
+    .choice { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 150px;
+      background: var(--red); color: #fff; border: 0; border-radius: 0; cursor: pointer; padding: 20px;
+      transition: background .15s, transform .1s; font-family: var(--body); }
+    .choice:hover { background: var(--red-dark); }
+    .choice:active { transform: translateY(1px); }
+    .choice .ico { font-size: 30px; line-height: 1; }
+    .choice .lbl { font-family: var(--brand); font-size: 30px; line-height: 1; text-transform: uppercase; letter-spacing: .01em; }
+    .choice .sub { font-size: 13px; opacity: .9; }
+    .landing .skip-all { min-width: 200px; }
   </style>
 </head>
 <body>
@@ -64,12 +83,24 @@
       </div>
       <div class="progress" id="progress"></div>
     </div>
-    <div class="frame-wrap">
+    <div class="landing" id="landing">
+      <h2>Next Steps</h2>
+      <div class="who" id="landing-who"></div>
+      <div class="choices">
+        <button class="choice" id="choose-dayone" type="button"><span class="ico">📅</span><span class="lbl">Book Day One</span><span class="sub">Schedule their first session</span></button>
+        <button class="choice" id="choose-vip" type="button"><span class="ico">⭐</span><span class="lbl">Submit VIPs</span><span class="sub">Send their VIP guest passes</span></button>
+      </div>
+      <button class="btn dark skip-all" id="btn-skip-all" type="button">Skip all</button>
+    </div>
+    <div class="frame-wrap" id="frame-wrap">
       <iframe id="booking-frame" title="Book Day One" src="about:blank"></iframe>
       <iframe id="vip-frame" title="Submit VIPs" src="about:blank"></iframe>
     </div>
-    <div class="foot">
-      <button class="btn dark" id="btn-skip" type="button">Skip</button>
+    <div class="foot" id="foot">
+      <div class="left">
+        <button class="btn ghost" id="btn-back" type="button">← Back</button>
+        <button class="btn dark" id="btn-skip" type="button">Skip</button>
+      </div>
       <div class="right">
         <span class="hint" id="hint"></span>
         <button class="btn primary" id="btn-next" type="button"></button>
@@ -98,17 +129,20 @@
     };
 
     const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ');
-    const who = document.getElementById('who');
-    function chip(text, cls) {
-      const el = document.createElement('span');
-      el.className = cls || 'chip';
-      el.textContent = text;
-      who.appendChild(el);
-    }
-    chip(fullName || 'New member', 'name');
-    if (member.email) chip(member.email);
-    if (member.phone) chip(member.phone);
-    if (member.salesperson) chip('Sold by ' + member.salesperson);
+    // The member and their chips, in the step header and on the landing.
+    ['who', 'landing-who'].forEach((id) => {
+      const box = document.getElementById(id);
+      const chip = (text, cls) => {
+        const el = document.createElement('span');
+        el.className = cls || 'chip';
+        el.textContent = text;
+        box.appendChild(el);
+      };
+      chip(fullName || 'New member', 'name');
+      if (member.email) chip(member.email);
+      if (member.phone) chip(member.phone);
+      if (member.salesperson) chip('Sold by ' + member.salesperson);
+    });
     document.getElementById('eyebrow').textContent = (mode ? 'Member' : 'New member') + ' · ' + locationName;
 
     function cleanPhone(raw) {
@@ -159,21 +193,33 @@
     function closeOverlay() {
       window.parent.postMessage({ type: 'WCS_CLOSE_OVERLAY' }, '*');
       console.log('WCS_CLOSE_OVERLAY');
+      // Outside WCS ABC (a plain browser window) nothing hears the message.
+      try { window.close(); } catch (e) {}
     }
 
-    // Post-signup: Day One, then VIPs. From a button (mode=dayone / tour): the
-    // booking screen only.
-    const STEPS = mode
-      ? [{ frame: 'booking-frame', title: isTour ? 'Book Tour' : 'Book Day One' }]
-      : [
-        { frame: 'booking-frame', title: 'Book Day One', next: 'Next: VIPs →' },
-        { frame: 'vip-frame', title: 'Submit VIPs' },
-      ];
+    // Post-signup: a landing (Book Day One / Submit VIPs / Skip all, like the
+    // old popup, Justin 2026-12-03). The one picked is step 1, the other step 2.
+    // From a button (mode=dayone / tour): the booking screen only.
+    const DAYONE = { key: 'dayone', frame: 'booking-frame', title: 'Book Day One', skip: 'Skip Day One' };
+    const VIPS = { key: 'vip', frame: 'vip-frame', title: 'Submit VIPs', skip: 'Skip VIPs' };
+    let STEPS = mode ? [{ frame: 'booking-frame', title: isTour ? 'Book Tour' : 'Book Day One' }] : [];
     let step = 0;
+    let onLanding = !mode;
+
+    function showLanding(on) {
+      onLanding = on;
+      document.getElementById('landing').classList.toggle('is-on', on);
+      ['frame-wrap', 'foot', 'progress'].forEach(id => { document.getElementById(id).style.display = on ? 'none' : ''; });
+      document.querySelector('.title-row').style.display = on ? 'none' : '';
+      if (on) document.getElementById('step-tag').textContent = '';
+    }
 
     function render() {
+      if (onLanding) return showLanding(true);
+      showLanding(false);
       const s = STEPS[step];
       const last = step === STEPS.length - 1;
+      const next = STEPS[step + 1];
       document.getElementById('title').textContent = s.title;
       document.getElementById('step-tag').textContent = STEPS.length > 1 ? 'Step ' + (step + 1) + ' of ' + STEPS.length : '';
       const progress = document.getElementById('progress');
@@ -185,17 +231,36 @@
         progress.appendChild(p);
       });
       document.querySelectorAll('iframe').forEach(f => f.classList.toggle('is-on', f.id === s.frame));
-      document.getElementById('btn-next').textContent = last ? 'Done' : s.next;
-      document.getElementById('btn-skip').textContent = last ? (STEPS.length > 1 ? 'Skip VIPs' : 'Close') : 'Skip Day One';
-      document.getElementById('btn-skip').style.display = STEPS.length > 1 ? '' : 'none';
-      document.getElementById('hint').textContent = last ? '' : 'Booked? Go on to VIPs.';
+      // Last step: no Done; Skip closes the window (Justin, 2026-12-03).
+      // A single screen from a button keeps one Done button to close it.
+      const nextBtn = document.getElementById('btn-next');
+      nextBtn.textContent = last ? 'Done' : 'Next: ' + (next.key === 'vip' ? 'VIPs' : 'Day One') + ' →';
+      nextBtn.style.display = last && !mode ? 'none' : '';
+      document.getElementById('btn-skip').textContent = s.skip || 'Close';
+      document.getElementById('btn-skip').style.display = mode ? 'none' : '';
+      // Back: to the landing from step 1, else to the step before.
+      document.getElementById('btn-back').style.display = mode ? 'none' : '';
+      document.getElementById('hint').textContent = last ? '' : (s.key === 'dayone' ? 'Booked? Go on to VIPs.' : 'Sent? Go on to Day One.');
     }
 
+    function start(first) {
+      STEPS = first === 'vip' ? [VIPS, DAYONE] : [DAYONE, VIPS];
+      step = 0;
+      onLanding = false;
+      render();
+    }
     function advance() {
       if (step < STEPS.length - 1) { step += 1; render(); } else closeOverlay();
     }
+    function back() {
+      if (step > 0) { step -= 1; render(); } else { onLanding = true; render(); }
+    }
+    document.getElementById('choose-dayone').addEventListener('click', () => start('dayone'));
+    document.getElementById('choose-vip').addEventListener('click', () => start('vip'));
+    document.getElementById('btn-skip-all').addEventListener('click', closeOverlay);
     document.getElementById('btn-next').addEventListener('click', advance);
     document.getElementById('btn-skip').addEventListener('click', advance);
+    document.getElementById('btn-back').addEventListener('click', back);
     render();
   </script>
 </body>
