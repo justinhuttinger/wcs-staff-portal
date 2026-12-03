@@ -7,6 +7,7 @@ let overlayWindow = null
 // options.mode = 'dayone' opens straight to the Day One booking widget;
 // 'tour' opens the club's Gym Tour widget the same way (call banner)
 // (member profile button) instead of the post-signup two-step flow.
+// mainWindow is unused now that every popup is free-standing; kept for callers.
 function showOverlay(memberData, mainWindow, tabManager, options = {}) {
   if (overlayWindow) {
     overlayWindow.focus()
@@ -23,36 +24,21 @@ function showOverlay(memberData, mainWindow, tabManager, options = {}) {
   welcomeUrl.searchParams.set('location', location)
   if (options.mode) welcomeUrl.searchParams.set('mode', options.mode)
 
-  // The automatic post-signup popup is a modal child of main (can't go behind,
-  // so the Day One gets booked). Opened from a button (Book Day One / Book
-  // Tour), it's a normal window staff can move, resize, minimise and maximise.
-  const fromButton = !!options.mode
+  // A normal window staff can move, resize, minimise and maximise: from a
+  // button (Book Day One / Book Tour) and the post-signup Next Steps alike
+  // (it has Skip and Done, so it needn't lock ABC behind it).
   const webPreferences = { nodeIntegration: false, contextIsolation: true }
-  overlayWindow = fromButton
-    ? new BrowserWindow({
-      ...FREE_WINDOW,
-      width: 1100,
-      height: 750,
-      title: options.mode === 'tour' ? 'Book Tour' : 'Book Day One',
-      center: true,
-      webPreferences,
-    })
-    : new BrowserWindow({
-      parent: mainWindow,
-      modal: true,
-      width: 1100,
-      height: 750,
-      title: 'WCS — Next Steps',
-      autoHideMenuBar: true,
-      resizable: false,
-      center: true,
-      frame: false,
-      webPreferences,
-    })
-  if (fromButton) {
-    overlayWindow.on('page-title-updated', (e) => e.preventDefault())
-    addWindowKeys(overlayWindow)
-  }
+  const title = options.mode === 'tour' ? 'Book Tour' : options.mode ? 'Book Day One' : 'WCS — Next Steps'
+  overlayWindow = new BrowserWindow({
+    ...FREE_WINDOW,
+    width: 1100,
+    height: 750,
+    title,
+    center: true,
+    webPreferences,
+  })
+  overlayWindow.on('page-title-updated', (e) => e.preventDefault())
+  addWindowKeys(overlayWindow)
 
   overlayWindow.loadURL(welcomeUrl.toString())
 
