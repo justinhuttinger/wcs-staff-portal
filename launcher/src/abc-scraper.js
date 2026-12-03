@@ -550,15 +550,33 @@ function positionToolbar(host) {
   host.style.right = right + 'px'
 }
 
+// ABC's Agreement Entry (new member sign-up: /eae.spr, /eae/<step>.spr) has
+// name, email and phone fields, but it isn't a member record (Justin,
+// 2026-12-03: no Actions on the payment plan sign-up screen).
+function isSignupPath(pathname) {
+  return /^\/eae(\.spr|\/[a-z]+\.spr)$/i.test(String(pathname || ''))
+}
+
+function onSignupPage() {
+  try {
+    const frame = document.querySelector('#main')
+    const doc = frame && frame.contentDocument
+    return !!doc && isSignupPath(doc.location.pathname)
+  } catch (e) {
+    return false
+  }
+}
+
 // Show the toolbar only when the page looks like a member record: a first and
-// last name plus a way to reach them. Hidden on the login screen.
+// last name plus a way to reach them. Hidden on the login screen and on the
+// sign-up screens.
 function updateToolbar() {
   if (!document.body) return
   const host = ensureToolbar()
   // Only a VISIBLE password field means the login screen: the ABC shell keeps
   // a hidden password-type input (employeeClockInBarcode) on every page.
   const onLogin = Array.from(document.querySelectorAll('input[type="password"]')).some(el => el.offsetParent)
-  const d = onLogin ? {} : scrapeProfile()
+  const d = onLogin || onSignupPage() ? {} : scrapeProfile()
   const memberMode = !!(d.firstName && d.lastName && (d.email || d.phone))
   // WCS ABC only: the Admin action on the Settings page for admins.
   const adminMode = !onLogin && !memberMode && IS_ABC_APP && onSettingsPage() && isAdminStaff()
