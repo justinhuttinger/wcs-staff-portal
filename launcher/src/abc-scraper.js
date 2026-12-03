@@ -1131,6 +1131,10 @@ const PT_KIND_LABELS = { PIF: 'Paid in Full', Recurring: 'Recurring' }
 const PT_KIND_SUBS = { PIF: 'One payment for a package', Recurring: 'Billed on a schedule' }
 const PT_JUST_PICKED = 'wcsPtJustPicked'
 const PT_MEMBER = 'wcsPtMember'
+// Set by the blocked screen's Go to Billing: { id, tries }. The member page
+// then opens its Billing tab and points at the club account card.
+const PT_GO_BILLING = 'wcsPtGoBilling'
+const PT_BILLING_TAB = 5
 // Focus mode: on step 1 of the wizard only the picker shows (ABC's own setup
 // fields stay in the form, hidden); ABC's footer (Next / Cancel) stays.
 const PT_FOCUS_CSS = 'html.wcs-pt-focus .bodyContainer > :not([data-wcs-pt-picker]){display:none !important;}'
@@ -1221,6 +1225,66 @@ function updateSellPtButton() {
     form.submit()
   })
   print.parentElement.insertBefore(btn, print)
+}
+
+// After Go to Billing: open the member's Billing tab, then outline the club
+// account card with a note and its Edit button. Once Allow Club Charge
+// Privilege reads Yes, the note offers the way back to Services.
+function updatePtBillingGuide() {
+  const doc = mainDoc()
+  if (!doc) return
+  const win = doc.defaultView
+  let store = null
+  try { store = win.sessionStorage } catch (e) { return }
+  const tab = (n) => doc.querySelector('.sidebar-item-' + n)
+  const billingTab = tab(PT_BILLING_TAB)
+  if (!billingTab) return // not on a member page
+  const raw = store && store.getItem(PT_GO_BILLING)
+  if (raw) {
+    let go = {}
+    try { go = JSON.parse(raw) || {} } catch (e) {}
+    if (!billingTab.classList.contains('active')) {
+      // Two tries, so a refused tab change can't loop the page.
+      if ((go.tries || 0) >= 2 || typeof win.wizardChangeTab !== 'function') { store.removeItem(PT_GO_BILLING); return }
+      store.setItem(PT_GO_BILLING, JSON.stringify({ id: go.id, tries: (go.tries || 0) + 1 }))
+      win.wizardChangeTab(PT_BILLING_TAB)
+      return
+    }
+    const form = doc.querySelector('[data-automation-id="clubAccountForm"]')
+    if (!form) return
+    store.removeItem(PT_GO_BILLING)
+    const cardEl = form.closest('.card') || form
+    cardEl.setAttribute('data-wcs-pt-billing', '')
+    cardEl.style.setProperty('outline', '3px solid #ff0000', 'important')
+    cardEl.style.setProperty('outline-offset', '2px')
+    const note = doc.createElement('div')
+    note.setAttribute('data-wcs-pt-billing-note', '')
+    note.style.cssText = 'margin:0 0 14px;padding:12px 14px;border-radius:8px;background:#fff1f1;border:1.5px solid #ff0000;font:14px/1.45 Roboto,Arial,sans-serif;color:#242128;'
+    form.insertBefore(note, form.firstChild)
+    cardEl.scrollIntoView({ block: 'center' })
+  }
+  const note = doc.querySelector('[data-wcs-pt-billing-note]')
+  if (!note) return
+  const value = doc.querySelector('[data-automation-id="clubAccountFormAllowCharge"]')
+  const ok = !!value && /^yes$/i.test(value.textContent.trim())
+  if (note.dataset.ok === String(ok)) return
+  note.dataset.ok = String(ok)
+  note.textContent = ''
+  const text = doc.createElement('div')
+  text.style.cssText = 'margin:0 0 10px;font-weight:600;'
+  text.textContent = ok
+    ? 'Club charges are on. Go back to Services and click Sell PT.'
+    : 'To sell PT: click Edit, set Allow Club Charge Privilege to Yes, and save.'
+  note.appendChild(text)
+  const btn = doc.createElement('button')
+  btn.type = 'button'
+  btn.textContent = ok ? 'Back to Services' : 'Edit club account'
+  btn.style.cssText = 'background:#ff0000;border:0;color:#fff;font:600 13px Roboto,Arial,sans-serif;padding:8px 14px;border-radius:6px;cursor:pointer;'
+  btn.addEventListener('click', () => {
+    if (ok) { if (typeof win.wizardChangeTab === 'function') win.wizardChangeTab(4) }
+    else if (typeof win.launchEditClubAccountDialog === 'function') win.launchEditClubAccountDialog()
+  })
+  note.appendChild(btn)
 }
 
 function updatePtPicker() {
@@ -1513,10 +1577,18 @@ function updatePtPicker() {
     const alert = make('div', 'alert')
     alert.appendChild(make('h4', null, 'Turn on club account charges first'))
     alert.appendChild(make('p', null, (memberName || 'This member') + ' can\'t be sold a recurring service until their club account allows charges. ' +
-      'Open their account, go to Billing > Club Account, set Allow Club Charge Privilege to Yes, then come back and click Sell PT again.'))
+      'Go to their Billing page, click Edit on Club Account, set Allow Club Charge Privilege to Yes and save. Then go back to Services and click Sell PT again.'))
     const id = memberId || remembered.id
     if (id && typeof win.goMemberPage === 'function') {
-      alert.appendChild(button('btn', 'Open member account', () => { try { if (store) store.removeItem(PT_JUST_PICKED) } catch (e) {} win.goMemberPage(id, 'RecurringServiceCommand') }))
+      alert.appendChild(button('btn', 'Go to Billing', () => {
+        try {
+          if (store) {
+            store.removeItem(PT_JUST_PICKED)
+            store.setItem(PT_GO_BILLING, JSON.stringify({ id, tries: 0 }))
+          }
+        } catch (e) {}
+        win.goMemberPage(id, 'RecurringServiceCommand')
+      }))
     }
     card.appendChild(alert)
   }
@@ -2273,6 +2345,7 @@ window.addEventListener('DOMContentLoaded', () => {
       // Sell PT: Services tab button + recurring service picker
       try { updateSellPtButton() } catch (err) { console.error('[WCS Scraper] Sell PT button failed', err) }
       try { updatePtPicker() } catch (err) { console.error('[WCS Scraper] PT picker failed', err) }
+      try { updatePtBillingGuide() } catch (err) { console.error('[WCS Scraper] PT billing guide failed', err) }
     }, 500)
   }
   console.log('[WCS Scraper] Loaded on:', window.location.href)
