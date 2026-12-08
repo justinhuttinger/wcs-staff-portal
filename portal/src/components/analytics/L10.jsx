@@ -512,7 +512,7 @@ function ClubTable({ data, compare, compareShort, tableRef }) {
       <table className="w-full text-xs">
         <thead>
           <tr className="border-b border-border">
-            <th className={`${thBase} text-left sticky left-0 bg-surface`}>Club</th>
+            <th className="px-2 py-2 w-px text-[10px] font-semibold text-text-muted uppercase tracking-wide whitespace-nowrap text-left sticky left-0 bg-surface">Club</th>
             {metrics.map(m => (
               <th key={m.key} className={th}>
                 {m.label}
@@ -527,7 +527,7 @@ function ClubTable({ data, compare, compareShort, tableRef }) {
             const cmp = r[compare]
             return (
               <tr key={r.key} className={`group border-b border-border/60 ${zebra(i)} ${HOVER_TINT} ${isTotal ? 'border-t-2 border-t-border' : ''}`}>
-                <td className={`px-3 py-2 text-left whitespace-nowrap sticky left-0 ${zebra(i)} ${isTotal ? 'font-bold' : 'font-semibold'} text-text-primary`}>
+                <td className={`px-2 py-2 w-px text-left whitespace-nowrap sticky left-0 ${zebra(i)} ${isTotal ? 'font-bold' : 'font-semibold'} text-text-primary`}>
                   {isTotal ? 'Total' : r.label}
                 </td>
                 {metrics.map(m => {
@@ -608,7 +608,7 @@ export default function L10({ startDate, endDate, locationSlug, category, basis 
             {meta?.windowLabel || `${meta?.start} to ${meta?.end}`} against {cmpDef.label.toLowerCase()}: {compareRange}.
           </p>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-2">
+          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-9 gap-2">
             {data.metrics.map(m => (
               <Tile key={m.key} metric={m} cmp={data.totals[compare]} compareLabel={cmpDef.short} />
             ))}
@@ -626,7 +626,7 @@ export default function L10({ startDate, endDate, locationSlug, category, basis 
           <ClubTable data={data} compare={compare} compareShort={cmpDef.short} tableRef={clubTableRef} />
 
           <ul className="text-[11px] text-text-muted px-1 space-y-0.5 list-disc pl-5">
-            {['members', 'dayOnes', 'dues', 'pos', 'total', 'compare', 'filter'].map(k => (
+            {['totalMembers', 'members', 'dayOnes', 'dues', 'pt', 'pos', 'total', 'compare', 'filter'].map(k => (
               meta?.notes?.[k] ? <li key={k}>{meta.notes[k]}</li> : <Fragment key={k} />
             ))}
           </ul>
