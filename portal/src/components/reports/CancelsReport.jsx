@@ -139,7 +139,7 @@ function Click2SaveSection({ saveCount, cancelReasons, saveOptions, error }) {
     return (
       <div className="px-5 sm:px-6 pb-5">
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
-          Click2Save data unavailable: {error}
+          Cancel Tool data unavailable: {error}
         </div>
       </div>
     )
@@ -149,14 +149,14 @@ function Click2SaveSection({ saveCount, cancelReasons, saveOptions, error }) {
   const hasAny = (saveCount || 0) > 0 || reasons.length > 0 || options.length > 0
   if (!hasAny) {
     return (
-      <p className="text-sm text-text-muted pb-5 px-5 sm:px-6 text-center">No Click2Save events in this date range.</p>
+      <p className="text-sm text-text-muted pb-5 px-5 sm:px-6 text-center">No Cancel Tool or Click2Save requests in this date range.</p>
     )
   }
   return (
     <>
       <StatBlock cols={2} flush>
         <StatCell label="Members Saved" value={saveCount ?? 0} sub="Accepted a save offer instead of cancelling" />
-        <StatCell label="Cancel Reasons Captured" value={reasons.reduce((s, r) => s + r.count, 0)} sub="From Click2Save webhook events" />
+        <StatCell label="Cancel Reasons Captured" value={reasons.reduce((s, r) => s + r.count, 0)} sub="From the Cancel Tool (Click2Save before Dec 1)" />
       </StatBlock>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-border">
         <div className="bg-surface p-6">
@@ -302,9 +302,9 @@ export default function CancelsReport({ startDate, endDate, locationSlug, exclud
         </div>
       </div>
 
-      {/* ---------- CLICK2SAVE ---------- */}
+      {/* ---------- CANCEL TOOL (Click2Save before 2026-12-01) ---------- */}
       <div>
-        <Heading>Click2Save</Heading>
+        <Heading>Cancel Tool</Heading>
         <Click2SaveSection
           saveCount={data.c2s_save_count}
           cancelReasons={data.c2s_cancel_reasons}

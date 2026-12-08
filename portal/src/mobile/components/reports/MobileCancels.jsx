@@ -234,10 +234,10 @@ export default function MobileCancels({ startDate, endDate, locationSlug }) {
 
       <MembershipTypeTable title="Cancels by Membership Type" rows={view.by_membership_type} />
 
-      <SectionHeader title="Click2Save" />
+      <SectionHeader title="Cancel Tool" />
       {data.c2s_error ? (
         <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-800">
-          Click2Save data unavailable: {data.c2s_error}
+          Cancel Tool data unavailable: {data.c2s_error}
         </div>
       ) : (
         <>
