@@ -88,3 +88,34 @@ test('PT Day Ones: set / show / close per club and in total, compared like any c
   const keys = out.metrics.map(m => m.key)
   assert.ok(keys.indexOf('dayOnes') > keys.indexOf('net') && keys.indexOf('dayOnes') < keys.indexOf('dues'))
 })
+
+test('Total Members is the count at each window end, per club and summed', () => {
+  const windows = Array.from({ length: 7 }, (_, i) => ({
+    ...win(i),
+    members: [{ club_number: '1', members: 1000 - i * 10 }, { club_number: '07655', members: 500 }],
+  }))
+  const out = buildL10(windows, { clubs, slugForClubNumber })
+  assert.equal(out.metrics[0].key, 'totalMembers')
+  assert.equal(out.rows.find(r => r.key === 'salem').current.totalMembers, 1000)
+  assert.equal(out.rows.find(r => r.key === 'eugene').current.totalMembers, 500)
+  assert.equal(out.totals.current.totalMembers, 1500)
+  assert.equal(out.totals.lastMonth.totalMembers.base, 1490)
+  // Mean of 1490..1440 = 1465
+  assert.equal(out.totals.avg6.totalMembers.base, 1465)
+})
+
+test('Wilsonville PT includes Fitness Services- FS; other clubs do not', () => {
+  const wclubs = [...clubs, { slug: 'wilsonville', name: 'Wilsonville', clubNumber: '8711' }]
+  const slugFor = n => (String(n) === '8711' ? 'wilsonville' : slugForClubNumber(n))
+  const windows = Array.from({ length: 7 }, () => ({
+    start: '2026-11-01', end: '2026-11-10', membership: [],
+    revenue: [
+      { slug: 'wilsonville', category: 'Fitness Services- Fs', revenue: 2000 },
+      { slug: 'wilsonville', category: 'Training', revenue: 50 },
+      { slug: 'salem', category: 'Fitness Services- Fs', revenue: 999 },
+    ],
+  }))
+  const out = buildL10(windows, { clubs: wclubs, slugForClubNumber: slugFor })
+  assert.equal(out.rows.find(r => r.key === 'wilsonville').current.pt, 2050)
+  assert.equal(out.rows.find(r => r.key === 'salem').current.pt, 0)
+})

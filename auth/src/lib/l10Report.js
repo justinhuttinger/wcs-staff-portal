@@ -18,6 +18,7 @@
 //             Full Dues, Corporate Dues… Migration 171 split them so they could
 //             each be watched; for a scorecard they are one line again.
 //   PT        Training (TRAINING + the old PERSONAL TRAINING spelling).
+//             Wilsonville also counts its "Fitness Services- FS" center.
 //   POS       Snacks + Drinks + Merchandise + Supplements — goods only. Dues and
 //             training rung up at the desk stay in their own lines.
 //   Total     every profit center, refunds and chargebacks included, so it is
@@ -36,6 +37,18 @@
 
 const POS_CATEGORIES = ['Snacks', 'Drinks', 'Merchandise', 'Supplements']
 const PT_CATEGORIES = ['Training']
+// Clubs that ring personal training up under their own profit center. Wilsonville
+// came over from The Edge with its ABC setup, where PT sells as "Fitness
+// Services- FS" (analytics_revenue_category title-cases it to "...- Fs").
+// Only that club: elsewhere the name is not used, and if it ever appeared it
+// would not be assumed to be training.
+const PT_CATEGORIES_BY_SLUG = {
+  wilsonville: ['Fitness Services- Fs'],
+}
+
+function isPt(slug, category) {
+  return PT_CATEGORIES.includes(category) || (PT_CATEGORIES_BY_SLUG[slug] || []).includes(category)
+}
 
 function isDues(category) {
   return /\bdues$/i.test(String(category || '').trim())
@@ -52,6 +65,9 @@ const r1 = v => Math.round(v * 10) / 10
 
 // Metric order is the order the report reads in.
 const METRICS = [
+  // A stock, not a flow: members on the books at the END of each window, from
+  // analytics_members_as_of_by_club, the same rule as Club Snapshot's Members.
+  { key: 'totalMembers', label: 'Total Members', format: 'int' },
   { key: 'newMembers', label: 'New Members', format: 'int' },
   { key: 'lostMembers', label: 'Lost Members', format: 'int', lowerIsBetter: true },
   { key: 'net', label: 'Net Members', format: 'int', signed: true },
@@ -83,7 +99,7 @@ function pctChange(now, base) {
 
 function emptyBucket() {
   const b = {
-    newMembers: 0, lostMembers: 0, dayOneSet: 0, dayOneShow: 0, dayOneClose: 0,
+    totalMembers: 0, newMembers: 0, lostMembers: 0, dayOneSet: 0, dayOneShow: 0, dayOneClose: 0,
     dues: 0, pt: 0, pos: 0, total: 0, posParts: {},
   }
   for (const c of POS_CATEGORIES) b.posParts[c] = 0
@@ -97,10 +113,17 @@ function emptyBucket() {
  * @param revenue     analytics_revenue_by_club rows
  * @param slugForClubNumber  club_number -> slug
  * @param dayOnes     analytics_pt_scorecard rows
+ * @param members     analytics_members_as_of_by_club rows, at the window's end
  */
-function bucketWindow(membership, revenue, slugForClubNumber, dayOnes) {
+function bucketWindow(membership, revenue, slugForClubNumber, dayOnes, members) {
   const out = {}
   const get = slug => (out[slug] = out[slug] || emptyBucket())
+
+  for (const r of members || []) {
+    const slug = slugForClubNumber(r.club_number)
+    if (!slug) continue
+    get(slug).totalMembers += num(r.members)
+  }
 
   for (const r of membership || []) {
     const slug = slugForClubNumber(r.segment)
@@ -125,7 +148,7 @@ function bucketWindow(membership, revenue, slugForClubNumber, dayOnes) {
     const v = num(r.revenue)
     b.total += v
     if (isDues(r.category)) b.dues += v
-    else if (PT_CATEGORIES.includes(r.category)) b.pt += v
+    else if (isPt(r.slug, r.category)) b.pt += v
     else if (POS_CATEGORIES.includes(r.category)) {
       b.pos += v
       b.posParts[r.category] += v
@@ -138,6 +161,7 @@ function sumBuckets(list) {
   const t = emptyBucket()
   for (const b of list) {
     if (!b) continue
+    t.totalMembers += b.totalMembers
     t.newMembers += b.newMembers
     t.lostMembers += b.lostMembers
     t.dayOneSet += b.dayOneSet
@@ -154,6 +178,7 @@ function sumBuckets(list) {
 
 function flatten(b) {
   const out = {
+    totalMembers: b.totalMembers,
     newMembers: b.newMembers,
     lostMembers: b.lostMembers,
     net: b.newMembers - b.lostMembers,
@@ -205,7 +230,7 @@ function buildL10(windows, opts = {}) {
   const clubs = opts.clubs || []
   const slugFor = opts.slugForClubNumber || (() => null)
 
-  const bucketed = windows.map(w => bucketWindow(w.membership, w.revenue, slugFor, w.dayOnes))
+  const bucketed = windows.map(w => bucketWindow(w.membership, w.revenue, slugFor, w.dayOnes, w.members))
 
   function lineFor(pick) {
     const series = bucketed.map(pick).map(flatten)
@@ -244,4 +269,4 @@ function buildL10(windows, opts = {}) {
   }
 }
 
-module.exports = { buildL10, bucketWindow, isDues, pctChange, METRICS, POS_CATEGORIES }
+module.exports = { buildL10, bucketWindow, isDues, isPt, pctChange, METRICS, POS_CATEGORIES }
