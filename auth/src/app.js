@@ -413,6 +413,14 @@ app.listen(PORT, () => {
     console.error('[dayOneIntegrity] failed to start:', err.message)
   }
 
+  // Monthly Meta ad spend by club, emailed on the 1st at 7am Pacific.
+  // Opt-in via META_SPEND_EMAIL_ENABLED=true.
+  try {
+    require('./services/metaSpendMonthly').start()
+  } catch (err) {
+    console.error('[metaSpendMonthly] failed to start:', err.message)
+  }
+
   // Day One calendar reconciler. Keeps day_one_appointments self-healing when a
   // booking webhook is missed. Opt-in via DAY_ONE_RECONCILE_ENABLED=true.
   try {
