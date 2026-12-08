@@ -46,6 +46,20 @@ const PT_CATEGORIES_BY_SLUG = {
   wilsonville: ['Fitness Services- Fs'],
 }
 
+// Membership types L10 leaves out for one club only: they are on the books but
+// are not memberships the club sells, so they would swamp New / Lost / Total.
+// Wilsonville (ex-Edge) carries Apartment Resident (building residents, paid by
+// the landlord) and KIDS. Other reports still count them; the shared skip list
+// (abc_membership_skip_list) is untouched. Compared lower-case.
+const SKIP_TYPES_BY_SLUG = {
+  wilsonville: ['apartment resident', 'kids'],
+}
+
+function isSkippedType(slug, type) {
+  const list = SKIP_TYPES_BY_SLUG[slug]
+  return !!list && list.includes(String(type || '').trim().toLowerCase())
+}
+
 function isPt(slug, category) {
   return PT_CATEGORIES.includes(category) || (PT_CATEGORIES_BY_SLUG[slug] || []).includes(category)
 }
@@ -113,16 +127,29 @@ function emptyBucket() {
  * @param revenue     analytics_revenue_by_club rows
  * @param slugForClubNumber  club_number -> slug
  * @param dayOnes     analytics_pt_scorecard rows
- * @param members     analytics_members_as_of_by_club rows, at the window's end
+ * @param members     analytics_members_as_of_by_club_type rows, at the window's end
+ * @param skippedMembership  { [slug]: analytics_net_membership(segment
+ *                    'membership_type') rows for that one club } — for clubs in
+ *                    SKIP_TYPES_BY_SLUG, so their types can be taken back out
+ *                    of New / Lost with the very counts that put them in
  */
-function bucketWindow(membership, revenue, slugForClubNumber, dayOnes, members) {
+function bucketWindow(membership, revenue, slugForClubNumber, dayOnes, members, skippedMembership) {
   const out = {}
   const get = slug => (out[slug] = out[slug] || emptyBucket())
 
   for (const r of members || []) {
     const slug = slugForClubNumber(r.club_number)
-    if (!slug) continue
+    if (!slug || isSkippedType(slug, r.membership_type)) continue
     get(slug).totalMembers += num(r.members)
+  }
+
+  for (const [slug, rows] of Object.entries(skippedMembership || {})) {
+    for (const r of rows || []) {
+      if (!isSkippedType(slug, r.segment)) continue
+      const b = get(slug)
+      b.newMembers -= num(r.new_members)
+      b.lostMembers -= num(r.lost_members)
+    }
   }
 
   for (const r of membership || []) {
@@ -230,7 +257,7 @@ function buildL10(windows, opts = {}) {
   const clubs = opts.clubs || []
   const slugFor = opts.slugForClubNumber || (() => null)
 
-  const bucketed = windows.map(w => bucketWindow(w.membership, w.revenue, slugFor, w.dayOnes, w.members))
+  const bucketed = windows.map(w => bucketWindow(w.membership, w.revenue, slugFor, w.dayOnes, w.members, w.skippedMembership))
 
   function lineFor(pick) {
     const series = bucketed.map(pick).map(flatten)
@@ -269,4 +296,4 @@ function buildL10(windows, opts = {}) {
   }
 }
 
-module.exports = { buildL10, bucketWindow, isDues, isPt, pctChange, METRICS, POS_CATEGORIES }
+module.exports = { buildL10, bucketWindow, isDues, isPt, isSkippedType, SKIP_TYPES_BY_SLUG, pctChange, METRICS, POS_CATEGORIES }

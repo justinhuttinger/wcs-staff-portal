@@ -626,7 +626,7 @@ export default function L10({ startDate, endDate, locationSlug, category, basis 
           <ClubTable data={data} compare={compare} compareShort={cmpDef.short} tableRef={clubTableRef} />
 
           <ul className="text-[11px] text-text-muted px-1 space-y-0.5 list-disc pl-5">
-            {['totalMembers', 'members', 'dayOnes', 'dues', 'pt', 'pos', 'total', 'compare', 'filter'].map(k => (
+            {['totalMembers', 'skipTypes', 'members', 'dayOnes', 'dues', 'pt', 'pos', 'total', 'compare', 'filter'].map(k => (
               meta?.notes?.[k] ? <li key={k}>{meta.notes[k]}</li> : <Fragment key={k} />
             ))}
           </ul>
