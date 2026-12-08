@@ -145,7 +145,7 @@ router.get('/', async (req, res) => {
 
       const kept = windowRows.filter(keep)
 
-      // Why they cancelled, from Click2Save. Fetched for THESE members rather
+      // Why they cancelled, from Click2Save or the Cancel Tool (retention_events). Fetched for THESE members rather
       // than for a date range: a member who requested cancellation in one month
       // and ended in the next still gave their reason, and a range on the event
       // would lose them.
@@ -153,7 +153,7 @@ router.get('/', async (req, res) => {
       const events = []
       for (let i = 0; i < memberIds.length; i += CHUNK) {
         events.push(...(await fetchAll(supabaseAdmin
-          .from('click2save_events_expanded')
+          .from('retention_events')
           .select('member_id, cancel_reason, cancel_code, occurred_at')
           .eq('request_type', 'CANCEL')
           .in('member_id', memberIds.slice(i, i + CHUNK)))))

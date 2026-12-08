@@ -463,24 +463,26 @@ export const KPI_DEFS = [
       }],
       notes: ['Higher is better. The goal is the minimum share of due jobs completed.'],
     } },
-  // Share of Cancelled members that went through Click2Save. Member-level
+  // Share of Cancelled members that went through the Cancel Tool (Click2Save
+  // before 2026-12-01; both count, via the retention_events view). Member-level
   // match computed server-side (c2s_utilization): of the membership
   // (non-insurance) members whose cancel took effect in range, how many have a
-  // matching C2S CANCEL request. Bounded at 100% — comparing raw event counts
+  // matching CANCEL request. Key stays 'c2s' so goals and history carry over.
+  // Bounded at 100% — comparing raw event counts
   // to effective cancels overshoots because requests precede effective dates.
-  { key: 'c2s', label: 'Click2Save Utilization', goalKey: 'kpi_goal_c2s', source: 'cancels',
+  { key: 'c2s', label: 'Cancel Tool Utilization', goalKey: 'kpi_goal_c2s', source: 'cancels',
     derive: d => (d?.c2s_utilization
       ? pct(d.c2s_utilization.via_c2s, d.c2s_utilization.cancelled_members)
       : null),
     info: {
-      title: 'Click2Save Utilization',
+      title: 'Cancel Tool Utilization',
       sections: [{
         heading: 'What it measures',
-        body: 'Of the members whose cancellation took effect in the selected range, the share that went through Click2Save. Insurance plans (A2 / Active and Fit) are excluded since those don\'t cancel through Click2Save.',
+        body: 'Of the members whose cancellation took effect in the selected range, the share that went through the Cancel Tool (Click2Save before Dec 1, 2026). Cancels Justin Huttinger finishes in ABC from a Cancel Tool request count as the Cancel Tool. Insurance plans (A2 / Active and Fit) are excluded since those don\'t cancel online.',
       }],
       notes: [
-        'Higher is better. Everyone should cancel through Click2Save, so a low number means staff are cancelling directly in ABC.',
-        'A member\'s Click2Save request can be up to 90 days before the cancel takes effect, since cancels sit in Pending Cancel until their effective date.',
+        'Higher is better. Everyone should cancel through the Cancel Tool, so a low number means staff are cancelling directly in ABC.',
+        'A member\'s Cancel Tool request can be up to 90 days before the cancel takes effect, since cancels sit in Pending Cancel until their effective date.',
       ],
     } },
   // QA-Cleaning audits submitted in Operandio by leadership on an irregular

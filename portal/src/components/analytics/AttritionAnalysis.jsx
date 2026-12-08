@@ -155,7 +155,7 @@ export default function AttritionAnalysis({ startDate, endDate, locationSlug, ca
 
       {data?.reasonCoverage?.total > 0 && (
         <p className="text-[11px] text-text-muted px-1 leading-snug">
-          A reason is recorded only where the member cancelled through Click2Save.
+          A reason is recorded only where the member cancelled through the Cancel Tool (Click2Save before Dec 1, 2026).
           Cancelling at the desk, over the phone, or by letting an agreement expire
           leaves none, which is why the reasons cover{' '}
           {fmtInt(data.reasonCoverage.withReason)} of {fmtInt(data.reasonCoverage.total)}{' '}

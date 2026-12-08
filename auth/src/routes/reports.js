@@ -1341,7 +1341,9 @@ router.get('/cancels', async (req, res) => {
       .sort((a, b) => (a.member_status_date || '').localeCompare(b.member_status_date || ''))
 
     // 3. Click2Save aggregations: cancel reasons, save count, save options.
-    // Sourced from click2save_events_expanded + click2save_offers views.
+    // Sourced from retention_events + retention_offers (migration 269): Click2Save
+    // events plus Cancel Tool save_requests in the Click2Save shape, so the
+    // numbers carry across the 2026-12-01 switch.
     // Filtered by occurred_at within [start_date, end_date+1day) so the full
     // end-day is inclusive against the timestamptz column.
     const c2sStart = start_date ? `${start_date}T00:00:00Z` : null
@@ -1362,7 +1364,7 @@ router.get('/cancels', async (req, res) => {
 
       // Cancel reasons (CANCEL events)
       let reasonsQuery = supabaseAdmin
-        .from('click2save_events_expanded')
+        .from('retention_events')
         .select('cancel_reason, cancel_code, member_id, club_code')
         .eq('request_type', 'CANCEL')
       if (c2sStart) reasonsQuery = reasonsQuery.gte('occurred_at', c2sStart)
@@ -1381,7 +1383,7 @@ router.get('/cancels', async (req, res) => {
       // Save count (OFFER events). A head count when nothing is unticked; the
       // rows themselves when the type has to be looked up per member.
       let savesQuery = supabaseAdmin
-        .from('click2save_events_expanded')
+        .from('retention_events')
         .select(c2sFiltering ? 'request_id, member_id, club_code' : 'request_id', c2sFiltering ? undefined : { count: 'exact', head: true })
         .eq('request_type', 'OFFER')
       if (c2sStart) savesQuery = savesQuery.gte('occurred_at', c2sStart)
@@ -1396,9 +1398,9 @@ router.get('/cancels', async (req, res) => {
       }
 
       // Save options (offer subtypes within OFFER events).
-      // click2save_offers exposes received_at; same-day-or-next-day from occurred_at.
+      // retention_offers exposes received_at; same-day-or-next-day from occurred_at.
       let offersQuery = supabaseAdmin
-        .from('click2save_offers')
+        .from('retention_offers')
         .select('offer_subtype, member_id, club_code')
       if (c2sStart) offersQuery = offersQuery.gte('received_at', c2sStart)
       if (c2sEnd) offersQuery = offersQuery.lte('received_at', c2sEnd)
@@ -1427,7 +1429,7 @@ router.get('/cancels', async (req, res) => {
         lookbackIso = lb.toISOString()
       }
       let evQuery = supabaseAdmin
-        .from('click2save_events_expanded')
+        .from('retention_events')
         .select('member_id, agreement_id')
         .eq('request_type', 'CANCEL')
       if (lookbackIso) evQuery = evQuery.gte('occurred_at', lookbackIso)
