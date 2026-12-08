@@ -146,6 +146,8 @@ app.use('/public/ticket-file', require('./routes/publicTicketFile'))
 app.use('/public/action-links', require('./routes/publicActionLinks'))
 app.use('/public/clubs', require('./routes/publicClubs'))
 app.use('/public/help-center', require('./routes/publicHelpCenter'))
+// One-tap Copy page linked from emails (text rides in the URL #); see routes/publicCopy.js.
+app.use('/public/copy', require('./routes/publicCopy'))
 app.use('/oidc', require('./routes/oidc'))
 
 // OIDC discovery at root level (some providers look here)
@@ -411,6 +413,14 @@ app.listen(PORT, () => {
     require('./services/dayOneIntegrity').start()
   } catch (err) {
     console.error('[dayOneIntegrity] failed to start:', err.message)
+  }
+
+  // Monthly Meta ad spend by club, emailed on the 1st at 7am Pacific.
+  // Opt-in via META_SPEND_EMAIL_ENABLED=true.
+  try {
+    require('./services/metaSpendMonthly').start()
+  } catch (err) {
+    console.error('[metaSpendMonthly] failed to start:', err.message)
   }
 
   // Day One calendar reconciler. Keeps day_one_appointments self-healing when a
