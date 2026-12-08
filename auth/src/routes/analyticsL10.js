@@ -13,7 +13,7 @@ const townName = slug => REGISTRY_BY_SLUG[slug]?.name || CLUB_BY_SLUG[slug].name
 const { shiftedWindow, spanDays } = require('../lib/comparisonWindow')
 const { monthToDate, windowLabel } = require('../lib/snapshotWindow')
 const { latestRevenueDay, clampToRevenueEdge, edgeNote } = require('../lib/revenueDataEdge')
-const { buildL10 } = require('../lib/l10Report')
+const { buildL10, SKIP_TYPES_BY_SLUG } = require('../lib/l10Report')
 
 // ---------------------------------------------------------------------------
 // L10 — Analytics (OWNER ONLY)
@@ -74,10 +74,14 @@ router.get('/', async (req, res) => {
     const clubNumbers = allClubs ? null : slugs.map(s => CLUB_BY_SLUG[s].clubNumber)
     const revenueClubs = allClubs ? null : slugs
 
-    const cacheKey = ['analytics:l10:v3', start, end, slugs.slice().sort().join('+'), category, basis].join('|')
+    // Selected clubs with types L10 leaves out (Wilsonville): each needs New /
+    // Lost by membership type so those types can be taken back out.
+    const skipSlugs = slugs.filter(s => SKIP_TYPES_BY_SLUG[s])
+
+    const cacheKey = ['analytics:l10:v4', start, end, slugs.slice().sort().join('+'), category, basis].join('|')
 
     const raw = await wrapSWR(cacheKey, FRESH_MS, STALE_MS, () => Promise.all(windows.map(async w => {
-      const [membership, revenue, dayOnes, members] = await Promise.all([
+      const [membership, revenue, dayOnes, members, ...skipped] = await Promise.all([
         fetchAll(supabaseAdmin.rpc('analytics_net_membership', {
           p_start: w.start,
           p_end: w.end,
@@ -98,15 +102,26 @@ router.get('/', async (req, res) => {
         // Members on the books at the window's end, per club: the rule Club
         // Snapshot's Members uses, and following the same category / basis
         // filter as New and Lost.
-        fetchAll(supabaseAdmin.rpc('analytics_members_as_of_by_club', {
+        // By type, so Wilsonville's left-out types can be dropped.
+        fetchAll(supabaseAdmin.rpc('analytics_members_as_of_by_club_type', {
           p_at: w.end,
           p_clubs: clubNumbers,
           p_exclude: true,
           p_category: category,
           p_basis: basis,
         })),
+        ...skipSlugs.map(s => fetchAll(supabaseAdmin.rpc('analytics_net_membership', {
+          p_start: w.start,
+          p_end: w.end,
+          p_clubs: [CLUB_BY_SLUG[s].clubNumber],
+          p_segment: 'membership_type',
+          p_exclude: true,
+          p_category: category,
+          p_basis: basis,
+        }))),
       ])
-      return { ...w, membership, revenue, dayOnes, members }
+      const skippedMembership = Object.fromEntries(skipSlugs.map((s, i) => [s, skipped[i]]))
+      return { ...w, membership, revenue, dayOnes, members, skippedMembership }
     })))
 
     const built = buildL10(raw, {
@@ -137,6 +152,7 @@ router.get('/', async (req, res) => {
           pos: 'POS Revenue is goods only: Snacks, Drinks, Merchandise and Supplements. Dues and training paid at the desk stay in their own lines.',
           total: 'Total Revenue is every profit center with refunds and chargebacks netted in, so it is not the sum of the lines above it.',
           totalMembers: 'Total Members is everyone on the books on the last day of the window, counted as Club Snapshot counts Members. Against the 6-month average it is the mean of the count on the last day of each prior window.',
+          skipTypes: 'Wilsonville leaves out Apartment Resident and KIDS memberships from New, Lost, Net and Total Members.',
           pt: 'Wilsonville rings personal training up as Fitness Services- FS, so that center counts as PT Revenue there.',
           members: 'Member counts follow Net Membership: new members as of their join date, lost members under the conditional membership rule.',
           dayOnes: 'PT Day Ones match the PT Scorecard. Set: Day Ones scheduled in the window, up to today. Show: of those, completed. Close: of those, a sale on the outcome form or a PT purchase in ABC within 30 days.',

@@ -119,3 +119,34 @@ test('Wilsonville PT includes Fitness Services- FS; other clubs do not', () => {
   assert.equal(out.rows.find(r => r.key === 'wilsonville').current.pt, 2050)
   assert.equal(out.rows.find(r => r.key === 'salem').current.pt, 0)
 })
+
+test('Wilsonville leaves out Apartment Resident and KIDS; other clubs keep them', () => {
+  const wclubs = [...clubs, { slug: 'wilsonville', name: 'Wilsonville', clubNumber: '8711' }]
+  const slugFor = n => (String(n) === '8711' ? 'wilsonville' : slugForClubNumber(n))
+  const windows = Array.from({ length: 7 }, () => ({
+    start: '2026-11-01', end: '2026-11-30', revenue: [],
+    membership: [{ segment: '8711', new_members: 110, lost_members: 180 }, { segment: '1', new_members: 10, lost_members: 5 }],
+    members: [
+      { club_number: '8711', membership_type: 'Basic', members: 3000 },
+      { club_number: '8711', membership_type: 'Apartment Resident', members: 343 },
+      { club_number: '8711', membership_type: 'KIDS', members: 81 },
+      { club_number: '1', membership_type: 'Apartment Resident', members: 7 },
+      { club_number: '1', membership_type: 'Basic', members: 900 },
+    ],
+    skippedMembership: {
+      wilsonville: [
+        { segment: 'Basic', new_members: 85, lost_members: 145 },
+        { segment: 'Apartment Resident', new_members: 19, lost_members: 34 },
+        { segment: 'KIDS', new_members: 6, lost_members: 1 },
+      ],
+    },
+  }))
+  const out = buildL10(windows, { clubs: wclubs, slugForClubNumber: slugFor })
+  const w = out.rows.find(r => r.key === 'wilsonville').current
+  assert.equal(w.totalMembers, 3000)
+  assert.equal(w.newMembers, 85)
+  assert.equal(w.lostMembers, 145)
+  assert.equal(w.net, -60)
+  assert.equal(out.rows.find(r => r.key === 'salem').current.totalMembers, 907)
+  assert.equal(out.totals.current.totalMembers, 3907)
+})
