@@ -15,6 +15,7 @@ const { runLapsedTaggingAll } = require('./abc/lapsedTaggingJob');
 const { runNpsAll } = require('./nps/npsJob');
 const { runMemberGeocode } = require('./geo/memberGeocode');
 const { runLeadTouchSync } = require('./leadTouch');
+const { runObjectMirror } = require('./objectMirror');
 
 function startScheduler() {
   const intervalMinutes = process.env.SYNC_INTERVAL_MINUTES || 10;
@@ -394,6 +395,28 @@ function startScheduler() {
       }
     });
     console.log('[Scheduler] Lead touch sync every 10m at :03');
+  }
+
+  // GHL object mirror (default off): Day One + ABC custom object records built
+  // in SQL (ghl_object_records, migration 279) pushed to each contact in GHL.
+  // Every 10 minutes at :05, between the lead touch run and the next delta.
+  if (process.env.GHL_OBJECT_SYNC_ENABLED === 'true') {
+    let objectMirrorRunning = false;
+    cron.schedule('5-59/10 * * * *', async () => {
+      if (objectMirrorRunning) {
+        console.warn('[Scheduler] Previous object mirror run still running — skipping');
+        return;
+      }
+      objectMirrorRunning = true;
+      try {
+        await runObjectMirror();
+      } catch (err) {
+        console.error('[Scheduler] Object mirror failed:', err.message);
+      } finally {
+        objectMirrorRunning = false;
+      }
+    });
+    console.log('[Scheduler] GHL object mirror every 10m at :05');
   }
 
   console.log(`[Scheduler] Check-in months refresh daily at ${checkinMonthsHour}:15 PST (${checkinMonthsHourUTC}:15 UTC)`);

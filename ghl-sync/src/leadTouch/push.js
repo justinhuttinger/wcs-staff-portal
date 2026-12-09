@@ -135,4 +135,4 @@ async function pushPending({ limit = 300 } = {}) {
   return counts;
 }
 
-module.exports = { pushPending };
+module.exports = { pushPending, resolveContact };
