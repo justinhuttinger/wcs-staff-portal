@@ -54,6 +54,26 @@ async function associationFor(loc, api, objectKey) {
   return a;
 }
 
+/** A link refused because the contact is gone or in another location. Pure, for tests. */
+function isStaleContact(res) {
+  return res.status === 422 && /does not exist|has been deleted|location id mismatch/i.test(JSON.stringify(res.data));
+}
+
+/** The row's contact in this club, asked of GHL itself (email first, then phone). */
+async function liveContact(loc, api, row) {
+  const email = row.email?.trim().toLowerCase();
+  const digits = (row.phone || '').replace(/\D/g, '').slice(-10);
+  const tries = [];
+  if (email) tries.push({ email });
+  if (digits.length === 10) tries.push({ number: `+1${digits}` });
+  for (const q of tries) {
+    const res = await api('GET', '/contacts/search/duplicate', null, { locationId: loc.id, ...q });
+    const c = res.status < 300 ? res.data?.contact : null;
+    if (c?.id && (!c.locationId || c.locationId === loc.id)) return c.id;
+  }
+  return null;
+}
+
 async function mark(id, patch) {
   const { error } = await supabase.from('ghl_object_records').update(patch).eq('id', id);
   if (error) console.error(`[objectMirror] bookkeeping update failed for ${id}: ${error.message}`);
@@ -75,7 +95,7 @@ async function pushOne(loc, api, row) {
     return 'deleted';
   }
 
-  const contactId = await resolveContact(loc, row);
+  let contactId = await resolveContact(loc, row);
   if (!contactId) {
     const ageDays = (Date.now() - new Date(row.created_at).getTime()) / 864e5;
     if (ageDays > NO_CONTACT_GIVE_UP_DAYS) {
@@ -104,12 +124,24 @@ async function pushOne(loc, api, row) {
 
   if (created || !row.ghl_synced_at) {
     const a = await associationFor(loc, api, row.object_key);
-    const contactFirst = a.firstObjectKey === 'contact';
-    const res = await api('POST', '/associations/relations', {
-      locationId: loc.id, associationId: a.id,
-      firstRecordId: contactFirst ? contactId : recordId,
-      secondRecordId: contactFirst ? recordId : contactId,
-    });
+    const link = id => {
+      const contactFirst = a.firstObjectKey === 'contact';
+      return api('POST', '/associations/relations', {
+        locationId: loc.id, associationId: a.id,
+        firstRecordId: contactFirst ? id : recordId,
+        secondRecordId: contactFirst ? recordId : id,
+      });
+    };
+    let res = await link(contactId);
+    if (isStaleContact(res)) {
+      // The contact was deleted/merged in GHL, or belongs to another club,
+      // but our contact mirror still has it. Look it up live and try once more.
+      const liveId = await liveContact(loc, api, row);
+      if (liveId && liveId !== contactId) {
+        contactId = liveId;
+        res = await link(contactId);
+      }
+    }
     if (res.status >= 300 && !/already/i.test(JSON.stringify(res.data))) throw new Error(`link failed: ${errText(res)}`);
   }
 
@@ -153,4 +185,4 @@ async function pushPending({ limitPerLocation = 300, log = console } = {}) {
   return Object.fromEntries(results);
 }
 
-module.exports = { pushPending, planAction };
+module.exports = { pushPending, planAction, isStaleContact };
