@@ -10,6 +10,35 @@ const PRIORITY_OPTIONS = [
 
 const LOCATIONS = CLUBS.map(c => ({ slug: c.slug, label: c.name }))
 
+// Member-facing Day One booking page with this trainer preselected. The page
+// matches ?trainer= against the Day One calendar roster by GHL userId, the same
+// calendar this view lists trainers from.
+function dayOneBookingLink(locationSlug, userId) {
+  return `https://book.westcoaststrength.com/dayone/${locationSlug}?trainer=${encodeURIComponent(userId)}`
+}
+
+function CopyLinkButton({ text }) {
+  const [copied, setCopied] = useState(false)
+  function handleCopy() {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    }).catch(() => {})
+  }
+  return (
+    <button
+      onClick={handleCopy}
+      className={`shrink-0 px-3 py-1 text-xs font-semibold rounded-lg border transition-colors ${
+        copied
+          ? 'border-green-600 text-green-600 bg-bg'
+          : 'border-border bg-bg text-text-muted hover:text-text-primary'
+      }`}
+    >
+      {copied ? 'Copied!' : 'Copy'}
+    </button>
+  )
+}
+
 const DAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
 const DAY_LABELS = { monday: 'Mon', tuesday: 'Tue', wednesday: 'Wed', thursday: 'Thu', friday: 'Fri', saturday: 'Sat', sunday: 'Sun' }
 
@@ -174,6 +203,20 @@ function TrainerScheduleCard({ trainer, locationSlug, calendarId, onUpdated }) {
         {savingPriority && <span className="text-xs text-text-muted">Saving...</span>}
         {prioritySaved && <span className="text-xs text-green-600">Saved</span>}
         {priorityError && <span className="text-xs text-wcs-red">{priorityError}</span>}
+      </div>
+
+      <div className="flex items-center gap-2 mb-4 pb-3 border-b border-border">
+        <span className="text-xs text-text-muted uppercase tracking-wide font-semibold w-16 shrink-0">Book</span>
+        <a
+          href={dayOneBookingLink(locationSlug, trainer.userId)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex-1 min-w-0 truncate px-2 py-1 rounded-lg border border-border bg-bg text-xs text-text-muted hover:text-text-primary"
+          title="Day One booking link with this trainer preselected"
+        >
+          {dayOneBookingLink(locationSlug, trainer.userId)}
+        </a>
+        <CopyLinkButton text={dayOneBookingLink(locationSlug, trainer.userId)} />
       </div>
 
       <div className="space-y-2">
