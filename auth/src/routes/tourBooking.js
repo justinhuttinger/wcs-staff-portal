@@ -92,7 +92,8 @@ const PAGE_PATH = path.join(__dirname, '..', 'public', 'tourBooking.html')
 let template = null
 
 function renderPage(req, res, slug) {
-  // ?v=steps|quick|express: the redesigned page (see lib/bookingFlowPage).
+  // The redesigned page (Steps unless ?v= says otherwise; ?v=classic is the
+  // original page). See lib/bookingFlowPage.
   const variant = slug && flowVariant(req.query.v)
   if (variant) return renderFlowPage(req, res, { kind: 'tour', slug, variant })
   try {
