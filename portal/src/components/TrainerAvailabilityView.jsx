@@ -10,11 +10,20 @@ const PRIORITY_OPTIONS = [
 
 const LOCATIONS = CLUBS.map(c => ({ slug: c.slug, label: c.name }))
 
-// Member-facing Day One booking page with this trainer preselected. The page
-// matches ?trainer= against the Day One calendar roster by GHL userId, the same
-// calendar this view lists trainers from.
-function dayOneBookingLink(locationSlug, userId) {
-  return `https://book.westcoaststrength.com/dayone/${locationSlug}?trainer=${encodeURIComponent(userId)}`
+// Member-facing Day One booking page with this trainer preselected, e.g.
+// /dayone/salem?trainer=jane-doe. The page matches ?trainer= against the Day One
+// calendar roster by full name (lowercased, non-alphanumerics collapsed) or GHL
+// userId. A full name two trainers share would match nobody there, so those
+// trainers, and any without a name, get their userId instead.
+function nameSlug(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+}
+
+function dayOneBookingLink(locationSlug, trainer, trainers) {
+  const slug = nameSlug(trainer.name)
+  const shared = (trainers || []).filter(t => nameSlug(t.name) === slug).length > 1
+  const param = slug && !shared ? slug : trainer.userId
+  return `https://book.westcoaststrength.com/dayone/${locationSlug}?trainer=${encodeURIComponent(param)}`
 }
 
 function CopyLinkButton({ text }) {
@@ -94,7 +103,8 @@ function buildRules(schedule) {
   return rules
 }
 
-function TrainerScheduleCard({ trainer, locationSlug, calendarId, onUpdated }) {
+function TrainerScheduleCard({ trainer, trainers, locationSlug, calendarId, onUpdated }) {
+  const bookingLink = dayOneBookingLink(locationSlug, trainer, trainers)
   const [schedule, setSchedule] = useState(() => parseSchedule(trainer.schedule?.rules || trainer.schedule))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -208,15 +218,15 @@ function TrainerScheduleCard({ trainer, locationSlug, calendarId, onUpdated }) {
       <div className="flex items-center gap-2 mb-4 pb-3 border-b border-border">
         <span className="text-xs text-text-muted uppercase tracking-wide font-semibold w-16 shrink-0">Book</span>
         <a
-          href={dayOneBookingLink(locationSlug, trainer.userId)}
+          href={bookingLink}
           target="_blank"
           rel="noopener noreferrer"
           className="flex-1 min-w-0 truncate px-2 py-1 rounded-lg border border-border bg-bg text-xs text-text-muted hover:text-text-primary"
           title="Day One booking link with this trainer preselected"
         >
-          {dayOneBookingLink(locationSlug, trainer.userId)}
+          {bookingLink}
         </a>
-        <CopyLinkButton text={dayOneBookingLink(locationSlug, trainer.userId)} />
+        <CopyLinkButton text={bookingLink} />
       </div>
 
       <div className="space-y-2">
@@ -336,6 +346,7 @@ export default function TrainerAvailabilityView({ user, onBack, location, isAdmi
             <TrainerScheduleCard
               key={trainer.userId}
               trainer={trainer}
+              trainers={data.trainers}
               locationSlug={locationSlug}
               calendarId={data.calendarId}
               onUpdated={loadData}
