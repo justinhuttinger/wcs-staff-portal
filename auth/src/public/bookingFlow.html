@@ -600,6 +600,19 @@
     return ''
   }
 
+  // A web page can't ask the phone which maps app it prefers, so go by the
+  // device: Apple Maps on iPhone, iPad and Mac (iPadOS reports itself as a Mac
+  // with touch), Google Maps everywhere else, which on Android opens the app.
+  function isApple() {
+    var ua = navigator.userAgent || ''
+    return /iPhone|iPad|iPod|Macintosh/.test(ua)
+  }
+  function directionsUrl(place) {
+    return isApple()
+      ? 'https://maps.apple.com/?daddr=' + encodeURIComponent(place)
+      : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(place)
+  }
+
   function summary(changeable) {
     if (!S.time) return ''
     return '<div class="summary">' +
@@ -1060,7 +1073,7 @@
   }
   function doneHtml() {
     var b = S.booked, club = S.cfg.location
-    var maps = club.address ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('West Coast Strength, ' + club.address) : ''
+    var maps = club.address ? directionsUrl('West Coast Strength, ' + club.address) : ''
     var expect = TOUR
       ? ['Check in at the front desk and say you\'re here for a tour', 'Wear whatever is comfortable', 'Bring questions, we love them']
       : ['Wear workout clothes and comfy shoes', 'Bring water and your goals', 'Check in at the front desk a few minutes early']
