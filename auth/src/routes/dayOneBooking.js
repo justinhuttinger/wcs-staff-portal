@@ -35,6 +35,7 @@ const {
   resolveBookingCalendar, clearExtraCalendarCache, trainerKey,
 } = require('../lib/ghlBooking')
 const { linkedContact, publicName } = require('../lib/ghlContactLink')
+const { flowVariant, renderFlowPage, clubAddress } = require('../lib/bookingFlowPage')
 
 const router = Router()
 
@@ -219,6 +220,9 @@ let pageTemplate = null
 // `staff` is the /:location/staff link the portal and launcher open: it adds
 // the "Booking Team Member" picker. Members get the page without it.
 function renderPage(req, res, slug, staff = false) {
+  // ?v=steps|quick|express: the redesigned page (see lib/bookingFlowPage).
+  const variant = slug && flowVariant(req.query.v)
+  if (variant) return renderFlowPage(req, res, { kind: 'dayone', slug, staff, variant })
   try {
     if (!pageTemplate || process.env.NODE_ENV !== 'production') {
       pageTemplate = fs.readFileSync(PAGE_PATH, 'utf8')
@@ -266,6 +270,12 @@ router.get('/logo.png', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'assets', 'logo.png'))
 })
 
+// 128px copy for the redesigned page (8 KB instead of 105 KB).
+router.get('/logo-sm.webp', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=604800')
+  res.sendFile(path.join(__dirname, '..', 'assets', 'logo-sm.webp'))
+})
+
 router.get('/api/locations', readLimiter, (req, res) => {
   res.json({ locations: LOCATIONS.map(l => ({ slug: l.slug, name: l.name })) })
 })
@@ -279,15 +289,16 @@ router.get('/api/config', readLimiter, async (req, res) => {
     // Secret-gated with the rest of this endpoint, so members cannot use it to
     // hammer GHL through us.
     if (req.query.refresh) clearCaches(loc.slug)
-    const [calendar, roster, extras, fields] = await Promise.all([
+    const [calendar, roster, extras, fields, address] = await Promise.all([
       getDayOneCalendar(loc), trainerRoster(loc), extraRosterSafe(loc), getFieldsByKey(loc),
+      clubAddress(loc),
     ])
     // Main-calendar trainers first (they are the "Anyone" pool), then the
     // people who take Day Ones on the club's other Day One calendars.
     const trainers = roster.map(t => ({ ...t, key: trainerKey(t) })).concat(extras)
     const teamField = fields[DAY_ONE_TEAM_FIELD]
     res.json({
-      location: { slug: loc.slug, name: loc.name },
+      location: { slug: loc.slug, name: loc.name, address },
       calendar: {
         id: calendar.id,
         name: calendar.name,
