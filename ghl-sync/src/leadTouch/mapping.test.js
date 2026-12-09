@@ -89,3 +89,13 @@ test('member-site forms (memberservices, cancel) are not lead touches', () => {
   assert.ok(contactToWebsiteTouch({ ...c, attribution_source: { medium: 'External Form', mediumId: 'Trial Form - Salem', url: 'https://westcoaststrength.com/salem/membership/' } }, 'salem'));
   assert.equal(submissionToTouch({ id: 's1', createdAt: '2026-12-08T23:04:00Z', formId: 'f1', others: { eventData: { page: { url: 'https://memberservices.westcoaststrength.com/' } } } }, 'salem'), null);
 });
+
+test('abandoned cart record name and source option', () => {
+  const p = touchToGhlProperties({
+    source_type: 'abandoned_cart', source_system: 'online_join', source_record_id: 'oj_abandon:salem:test@example.com:2026-12-08',
+    occurred_at: '2026-12-08T23:16:38Z', location_slug: 'salem', form_name: 'Online Join - left at Payment', offer: 'Monthly',
+  });
+  assert.equal(p.source_type, 'abandoned_cart');
+  assert.match(p.dealname, /^Abandoned Cart - Online Join - left at Payment - Dec 8, 2026/);
+  assert.equal(p.offer, 'Monthly');
+});
