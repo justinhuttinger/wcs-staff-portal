@@ -1,0 +1,1201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16181d">
+<title>Book a visit - West Coast Strength</title>
+<script>
+// Fire every request the page needs before the browser has even parsed the
+// CSS. Config, availability and the personal-link lookup do not depend on each
+// other, so they run in parallel instead of the old config-then-slots chain.
+(function () {
+  var base = '{{FLOW_BASE}}', loc = '{{FLOW_LOCATION}}'
+  var q = new URLSearchParams(location.search), c = (q.get('c') || '').trim()
+  function get(p) {
+    return fetch(base + p).then(function (r) {
+      return r.json().catch(function () { return {} }).then(function (b) {
+        if (!r.ok) throw new Error(b.error || ('HTTP ' + r.status))
+        return b
+      })
+    })
+  }
+  window.__flowGet = get
+  if (!loc) return
+  var L = encodeURIComponent(loc)
+  window.__flowBoot = {
+    cfg: get('/api/config?location=' + L),
+    slots: get('/api/slots?location=' + L + '&days=31&timezone=America%2FLos_Angeles'),
+    prefill: c ? get('/api/prefill?location=' + L + '&c=' + encodeURIComponent(c)).catch(function () { return null }) : null,
+  }
+})()
+</script>
+<link rel="preload" href="https://westcoaststrength.com/wp-content/themes/wcs-custom/assets/fonts/display.woff2?v=2" as="font" type="font/woff2" crossorigin>
+<style>
+  @font-face {
+    font-family: "WCSDisplay";
+    src: url("https://westcoaststrength.com/wp-content/themes/wcs-custom/assets/fonts/display.woff2?v=2") format("woff2");
+    font-weight: 400; font-style: normal; font-display: swap;
+  }
+  :root {
+    --ink: #16181d;
+    --text: #23262d;
+    --muted: #6b7280;
+    --faint: #737a85;
+    --line: #e6e7ea;
+    --surface: #f4f4f2;
+    --card: #fff;
+    --accent: #ff0000;
+    --accent-ink: #d40000;
+    --ok: #1f8a4c;
+    --ok-bg: #e8f6ee;
+    --danger: #b42318;
+    --display: "WCSDisplay", Impact, "Arial Narrow Bold", "Arial Narrow", sans-serif;
+    --r: 14px;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --spring: cubic-bezier(.3, 1.4, .5, 1);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--surface); }
+  body {
+    color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh; min-height: 100dvh;
+  }
+  button { font: inherit; color: inherit; }
+  .hide { display: none !important; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+  /* ---- frame ------------------------------------------------------------ */
+  .app { max-width: 560px; margin: 0 auto; padding: 0 0 calc(110px + env(safe-area-inset-bottom)); }
+  .top {
+    background: var(--ink); color: #fff; padding: 18px 20px 22px;
+    position: relative; overflow: hidden;
+  }
+  /* A slow diagonal sheen: the only decoration, and it stops after one pass. */
+  .top::after {
+    content: ''; position: absolute; inset: -40% -60%;
+    background: linear-gradient(105deg, transparent 42%, rgba(255,255,255,.07) 50%, transparent 58%);
+    animation: sheen 2.4s var(--ease) .3s both;
+    pointer-events: none;
+  }
+  @keyframes sheen { from { transform: translateX(-40%) } to { transform: translateX(40%) } }
+  .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .brand img { width: 34px; height: 34px; border-radius: 8px; background: #fff; }
+  .brand span { font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #c9ccd2; }
+  .title {
+    font-family: var(--display); font-weight: 400; text-transform: uppercase;
+    font-size: 40px; line-height: .95; letter-spacing: .01em; margin: 0;
+  }
+  .title em { font-style: normal; color: var(--accent); }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; font-size: 14px; color: #d4d6db; }
+  .facts span { display: inline-flex; align-items: center; gap: 6px; }
+  .facts svg { opacity: .8; }
+
+  .progress { display: flex; gap: 6px; margin-top: 16px; }
+  .progress i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); position: relative; overflow: hidden; }
+  .progress i::after {
+    content: ''; position: absolute; inset: 0; background: var(--accent);
+    transform: scaleX(0); transform-origin: left; transition: transform .45s var(--ease);
+  }
+  .progress i.on::after { transform: scaleX(1); }
+  .progress-lbl { display: flex; justify-content: space-between; font-size: 12px; color: #9aa0a9; margin-top: 6px; }
+  .progress-lbl b { color: #fff; font-weight: 600; }
+
+  .body { padding: 18px 16px 0; }
+  .card {
+    background: var(--card); border-radius: var(--r); padding: 18px 16px;
+    box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+    margin-bottom: 14px;
+  }
+  .h {
+    font-family: var(--display); font-weight: 400; text-transform: uppercase;
+    font-size: 24px; line-height: 1; letter-spacing: .01em; color: var(--ink); margin: 0 0 4px;
+  }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 14px; }
+  .tz-note { color: var(--muted); font-size: 12px; margin-top: 12px; }
+  .back {
+    display: inline-flex; align-items: center; gap: 4px; border: 0; background: none;
+    color: var(--muted); font-size: 14px; font-weight: 600; padding: 4px 0; margin: -4px 0 10px; cursor: pointer;
+  }
+  .back:hover { color: var(--ink); }
+
+  /* ---- screens (Steps) -------------------------------------------------- */
+  .screen { animation: in-right .38s var(--ease) both; }
+  .screen.from-left { animation-name: in-left; }
+  @keyframes in-right { from { opacity: 0; transform: translateX(28px) } to { opacity: 1; transform: none } }
+  @keyframes in-left { from { opacity: 0; transform: translateX(-28px) } to { opacity: 1; transform: none } }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+
+  /* ---- trainer chips ---------------------------------------------------- */
+  .trainers { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 6px; margin: 0 -2px 6px; scrollbar-width: none; }
+  .trainers::-webkit-scrollbar { display: none; }
+  .tr {
+    flex: none; display: inline-flex; align-items: center; gap: 8px;
+    border: 1.5px solid var(--line); background: #fff; border-radius: 999px;
+    padding: 5px 14px 5px 5px; cursor: pointer; font-size: 14px; font-weight: 600; white-space: nowrap;
+    transition: border-color .15s, background .15s, transform .12s;
+  }
+  .tr:active { transform: scale(.96); }
+  .tr .av {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--surface); color: var(--ink);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;
+  }
+  .tr[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .tr[aria-pressed="true"] .av { background: var(--accent); color: #fff; }
+  .lbl { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+
+  /* ---- day cards (Steps, step 1) --------------------------------------- */
+  .daygrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .dc {
+    border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 12px 6px 10px;
+    text-align: center; cursor: pointer; position: relative;
+    transition: border-color .15s, transform .12s, box-shadow .15s;
+    animation: rise .35s var(--ease) both;
+  }
+  .dc:hover { border-color: #c6c9cf; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+  .dc:active { transform: scale(.96); }
+  .dc .d1 { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .dc .d2 { font-family: var(--display); font-size: 30px; line-height: 1.05; color: var(--ink); }
+  .dc .d3 { font-size: 12px; color: var(--muted); }
+  .dc .n { font-size: 11px; font-weight: 600; color: var(--ok); margin-top: 3px; }
+  .dc.today .d1 { color: var(--accent-ink); }
+  .dc[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); }
+  .dc[aria-pressed="true"] * { color: #fff !important; }
+  .more {
+    width: 100%; margin-top: 10px; border: 0; background: none; color: var(--ink); font-weight: 600;
+    font-size: 14px; padding: 10px; cursor: pointer; border-radius: 10px;
+  }
+  .more:hover { background: var(--surface); }
+
+  /* ---- day strip (Quick / Express) -------------------------------------- */
+  .strip-wrap { position: relative; margin: 0 -16px 4px; }
+  .strip {
+    display: flex; gap: 8px; overflow-x: auto; padding: 2px 16px 8px; scroll-snap-type: x proximity;
+    scrollbar-width: none; scroll-behavior: smooth;
+  }
+  .strip::-webkit-scrollbar { display: none; }
+  .ds {
+    flex: none; width: 64px; scroll-snap-align: start;
+    border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 8px 0 7px;
+    text-align: center; cursor: pointer; transition: border-color .15s, background .15s, transform .12s;
+  }
+  .ds:active { transform: scale(.94); }
+  .ds .d1 { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .ds .d2 { font-family: var(--display); font-size: 26px; line-height: 1.05; color: var(--ink); }
+  .ds .d3 { font-size: 11px; color: var(--muted); }
+  .ds.today .d1 { color: var(--accent-ink); }
+  .ds[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); }
+  .ds[aria-pressed="true"] * { color: #fff !important; }
+  .month-chip { flex: none; align-self: center; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); writing-mode: vertical-rl; transform: rotate(180deg); padding: 0 2px; }
+
+  /* ---- times ------------------------------------------------------------ */
+  .group + .group { margin-top: 14px; }
+  .gh { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink); margin-bottom: 8px; }
+  .gh small { font-weight: 500; color: var(--muted); }
+  .tgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .t {
+    border: 1.5px solid var(--line); background: #fff; border-radius: 10px; padding: 12px 4px;
+    font-size: 15px; font-weight: 600; cursor: pointer; color: var(--ink);
+    transition: border-color .15s, background .15s, color .15s, transform .12s;
+    animation: rise .3s var(--ease) both;
+  }
+  .t:hover { border-color: var(--ink); }
+  .t:active { transform: scale(.95); }
+  .t[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; animation: pulse .35s var(--spring); }
+  @keyframes pulse { 0% { transform: scale(.94) } 100% { transform: scale(1) } }
+  .times-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .times-head .h { font-size: 22px; }
+  .times-head span { font-size: 13px; color: var(--muted); }
+
+  /* ---- Express quick picks ---------------------------------------------- */
+  .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pick {
+    border: 1.5px solid var(--line); background: #fff; border-radius: 14px; padding: 14px 14px 12px;
+    text-align: left; cursor: pointer; position: relative; overflow: hidden;
+    transition: border-color .15s, transform .12s, box-shadow .15s;
+    animation: rise .4s var(--ease) both;
+  }
+  .pick:hover { border-color: var(--ink); box-shadow: 0 4px 14px rgba(0,0,0,.06); }
+  .pick:active { transform: scale(.97); }
+  .pick .p1 { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .pick .p2 { font-family: var(--display); font-size: 30px; line-height: 1.05; color: var(--ink); margin-top: 2px; }
+  .pick .p3 { font-size: 12px; color: var(--muted); }
+  .pick.first::before {
+    content: 'Soonest'; position: absolute; top: 10px; right: 10px; font-size: 10px; font-weight: 800;
+    letter-spacing: .08em; text-transform: uppercase; background: var(--accent); color: #fff; border-radius: 999px; padding: 2px 7px;
+  }
+  .pick[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); }
+  .pick[aria-pressed="true"] * { color: #fff !important; }
+  .pick[aria-pressed="true"].first::before { background: #fff; color: var(--ink); }
+  .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 16px 0 12px; }
+  .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .expand {
+    width: 100%; border: 1.5px dashed #cfd2d8; background: transparent; border-radius: 12px; padding: 13px;
+    font-weight: 600; color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .expand:hover { border-color: var(--ink); background: #fff; }
+  .reveal { animation: rise .35s var(--ease) both; }
+
+  /* ---- summary + form --------------------------------------------------- */
+  .summary {
+    display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center;
+    background: var(--surface); border-radius: 12px; padding: 12px; margin-bottom: 16px;
+  }
+  .summary .ic {
+    width: 40px; height: 46px; border-radius: 9px; background: #fff; text-align: center; overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0,0,0,.08);
+  }
+  .summary .ic b { display: block; background: var(--accent); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .08em; padding: 2px 0; text-transform: uppercase; }
+  .summary .ic span { font-family: var(--display); font-size: 22px; line-height: 1.2; color: var(--ink); }
+  .summary .s1 { font-weight: 700; color: var(--ink); font-size: 15px; }
+  .summary .s2 { font-size: 13px; color: var(--muted); }
+  .summary .change { border: 0; background: none; color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: underline; cursor: pointer; padding: 6px; }
+  .with { display: inline-flex; align-items: center; gap: 6px; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--ink); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -1px; }
+  @keyframes spin { to { transform: rotate(360deg) } }
+
+  .linked {
+    display: flex; align-items: center; gap: 12px; border: 1.5px solid var(--line); border-radius: 12px; padding: 12px;
+    margin-bottom: 14px; animation: rise .3s var(--ease) both;
+  }
+  .linked .av { width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+  .linked .l1 { font-size: 12px; color: var(--muted); }
+  .linked .l2 { font-weight: 700; color: var(--ink); }
+  .linked button { margin-left: auto; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fields .full { grid-column: 1 / -1; }
+  .f { position: relative; }
+  .f input, .f select, .f textarea {
+    width: 100%; border: 1.5px solid var(--line); border-radius: 11px; background: #fff;
+    padding: 20px 12px 7px; font: inherit; font-size: 16px; color: var(--ink); outline: none;
+    transition: border-color .15s, box-shadow .15s; -webkit-appearance: none; appearance: none;
+  }
+  .f textarea { min-height: 78px; resize: vertical; padding-top: 24px; }
+  .f select { padding-top: 20px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5'><path d='M6 9l6 6 6-6'/></svg>"); background-repeat: no-repeat; background-position: right 12px center; }
+  .f label {
+    position: absolute; left: 13px; top: 14px; font-size: 16px; color: var(--muted); pointer-events: none;
+    transform-origin: left top; transition: transform .16s var(--ease), color .16s;
+  }
+  .f input:focus, .f select:focus, .f textarea:focus { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(22,24,29,.08); }
+  .f input:focus + label, .f input:not(:placeholder-shown) + label,
+  .f textarea:focus + label, .f textarea:not(:placeholder-shown) + label,
+  .f select + label { transform: translateY(-8px) scale(.74); }
+  .f.bad input { border-color: var(--danger); }
+  .f.bad label { color: var(--danger); }
+  .f.good input { border-color: #b7dcc5; }
+  .f .ok-tick { position: absolute; right: 12px; top: 17px; color: var(--ok); opacity: 0; transform: scale(.5); transition: opacity .2s, transform .25s var(--spring); }
+  .f.good .ok-tick { opacity: 1; transform: none; }
+  .msg { color: var(--danger); font-size: 12px; margin: 4px 2px 0; min-height: 0; }
+  .opt-toggle { border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 600; padding: 8px 0 0; cursor: pointer; }
+  .opt-toggle:hover { color: var(--ink); }
+  .fine { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
+  .err { background: #fdecea; color: var(--danger); border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-top: 12px; animation: shake .35s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-5px) } 40%, 80% { transform: translateX(5px) } }
+
+  /* ---- primary button / sticky bar -------------------------------------- */
+  .cta {
+    width: 100%; border: 0; border-radius: 13px; background: var(--accent); color: #fff;
+    font-family: var(--display); font-weight: 400; font-size: 22px; letter-spacing: .03em; text-transform: uppercase;
+    padding: 15px 16px 13px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+    box-shadow: 0 6px 16px rgba(255,0,0,.25); transition: transform .12s, box-shadow .15s, background .15s, opacity .15s;
+  }
+  .cta:hover:not(:disabled) { background: var(--accent-ink); }
+  .cta:active:not(:disabled) { transform: scale(.98); }
+  .cta:disabled { opacity: .45; box-shadow: none; cursor: not-allowed; }
+  .cta .spin { border-color: rgba(255,255,255,.35); border-top-color: #fff; width: 16px; height: 16px; }
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: rgba(255,255,255,.94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line); padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    transform: translateY(110%); transition: transform .35s var(--ease);
+  }
+  .bar.on { transform: none; }
+  .bar-in { max-width: 528px; margin: 0 auto; display: flex; align-items: center; gap: 12px; }
+  .bar .bt { flex: 1; min-width: 0; }
+  .bar .b1 { font-size: 12px; color: var(--muted); }
+  .bar .b2 { font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar .cta { width: auto; padding: 12px 22px 10px; font-size: 20px; }
+
+  /* ---- sheet (Quick) ---------------------------------------------------- */
+  .scrim { position: fixed; inset: 0; background: rgba(10,12,16,.45); z-index: 30; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .scrim.on { opacity: 1; pointer-events: auto; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 92vh; max-height: 92dvh; overflow-y: auto;
+    background: #fff; border-radius: 20px 20px 0 0; padding: 10px 18px calc(18px + env(safe-area-inset-bottom));
+    transform: translateY(105%); transition: transform .42s var(--ease);
+    max-width: 560px; margin: 0 auto;
+  }
+  .sheet.on { transform: none; }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: #d9dbe0; margin: 0 auto 14px; }
+  @media (min-width: 700px) {
+    .sheet { bottom: 50%; border-radius: 20px; transform: translateY(60%) scale(.96); opacity: 0; transition: transform .35s var(--ease), opacity .25s; }
+    .sheet.on { transform: translateY(50%); opacity: 1; }
+    .grab { display: none; }
+  }
+
+  /* ---- skeleton --------------------------------------------------------- */
+  .sk { background: linear-gradient(90deg, #eceef1 25%, #f6f7f8 50%, #eceef1 75%); background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 10px; }
+  @keyframes shimmer { to { background-position: -200% 0 } }
+
+  /* ---- done ------------------------------------------------------------- */
+  .done { text-align: center; padding: 26px 18px 20px; position: relative; overflow: hidden; }
+  .mark { width: 84px; height: 84px; border-radius: 50%; margin: 4px auto 18px; background: var(--ok-bg); color: var(--ok); display: flex; align-items: center; justify-content: center; position: relative; animation: pop .5s var(--spring) both; }
+  .mark::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--ok); animation: ring 1s ease-out .2s both; }
+  .tick { stroke-dasharray: 48; stroke-dashoffset: 48; animation: draw .4s ease-out .3s both; }
+  @keyframes pop { from { transform: scale(.3); opacity: 0 } to { transform: none; opacity: 1 } }
+  @keyframes ring { from { transform: scale(1); opacity: .6 } to { transform: scale(1.9); opacity: 0 } }
+  @keyframes draw { to { stroke-dashoffset: 0 } }
+  .burst { position: absolute; left: 50%; top: 64px; width: 0; height: 0; pointer-events: none; }
+  .burst i { position: absolute; width: 8px; height: 8px; border-radius: 2px; opacity: 0; animation: fly .9s var(--ease) .25s both; }
+  @keyframes fly { 0% { opacity: 1; transform: translate(0,0) rotate(0) } 100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)) } }
+  .done .h { font-size: 34px; }
+  .done-line { font-size: 17px; color: var(--text); margin: 8px 0 18px; }
+  .done-line b { color: var(--ink); }
+  .ticket { text-align: left; border: 1.5px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 14px; }
+  .ticket .row { display: flex; gap: 12px; padding: 12px 14px; align-items: flex-start; }
+  .ticket .row + .row { border-top: 1px dashed var(--line); }
+  .ticket svg { flex: none; margin-top: 2px; color: var(--muted); }
+  .ticket .k { font-size: 12px; color: var(--muted); }
+  .ticket .v { font-weight: 600; color: var(--ink); }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .act {
+    display: flex; align-items: center; justify-content: center; gap: 7px; text-decoration: none;
+    border: 1.5px solid var(--line); border-radius: 11px; padding: 12px 8px; font-size: 14px; font-weight: 600;
+    color: var(--ink); background: #fff; cursor: pointer;
+  }
+  .act:hover { border-color: var(--ink); }
+  .act.full { grid-column: 1 / -1; }
+  .expect { text-align: left; background: var(--surface); border-radius: 12px; padding: 14px 16px; }
+  .expect h3 { margin: 0 0 8px; font-size: 14px; color: var(--ink); }
+  .expect ul { margin: 0; padding-left: 18px; color: var(--text); font-size: 14px; }
+  .expect li + li { margin-top: 4px; }
+  .again { border: 0; background: none; color: var(--muted); font-size: 14px; text-decoration: underline; margin-top: 14px; cursor: pointer; }
+
+  .empty { text-align: center; padding: 26px 10px; color: var(--muted); }
+  .empty b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+  .empty a { color: var(--ink); font-weight: 700; }
+
+  /* ---- embedded (iframe) ------------------------------------------------ */
+  body.compact { background: #fff; min-height: 0; }
+  body.compact .app { padding-bottom: 96px; }
+  body.compact .top { padding: 14px 16px 16px; }
+  body.compact .brand { display: none; }
+  body.compact .title { font-size: 30px; }
+  body.compact .body { padding: 12px 12px 0; }
+  body.compact .card { box-shadow: none; border: 1px solid var(--line); }
+
+  @media (min-width: 600px) {
+    .app { padding-top: 24px; }
+    .top { border-radius: 18px 18px 0 0; }
+    .body { background: transparent; }
+    .tgrid { grid-template-columns: repeat(4, 1fr); }
+    .daygrid { grid-template-columns: repeat(4, 1fr); }
+    body.compact .app { padding-top: 0; }
+    body.compact .top { border-radius: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+    .tick { stroke-dashoffset: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand"><img id="logo" src="{{FLOW_BASE}}/logo-sm.webp" alt="" width="34" height="34"><span>West Coast Strength</span></div>
+    <h1 class="title" id="title">Book your <em>visit</em></h1>
+    <div class="facts" id="facts"></div>
+    <div id="progress-wrap" class="hide">
+      <div class="progress" id="progress"><i></i><i></i><i></i></div>
+      <div class="progress-lbl" id="progress-lbl"></div>
+    </div>
+  </header>
+  <main class="body" id="main" aria-live="polite"></main>
+</div>
+
+<div class="bar" id="bar" aria-hidden="true">
+  <div class="bar-in">
+    <div class="bt"><div class="b1" id="bar-1"></div><div class="b2" id="bar-2"></div></div>
+    <button class="cta" id="bar-cta" type="button">Continue</button>
+  </div>
+</div>
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Your details"></div>
+
+<script>
+(function () {
+  'use strict'
+  var API = '{{FLOW_BASE}}'
+  var KIND = '{{FLOW_KIND}}'            // 'tour' | 'dayone'
+  var VARIANT = '{{FLOW_VARIANT}}'      // 'steps' | 'quick' | 'express'
+  var STAFF = '{{FLOW_STAFF}}' === '1'
+  var LOC = '{{FLOW_LOCATION}}'
+  var TZ = 'America/Los_Angeles'        // every club is in Oregon
+  var TOUR = KIND === 'tour'
+  var NAME = TOUR ? 'Gym Tour' : 'Day One'
+
+  var qp = new URLSearchParams(location.search)
+  var COMPACT = qp.get('embed') === '1' || (qp.get('embed') !== '0' && window.parent !== window)
+  if (COMPACT) document.body.classList.add('compact')
+  var LINK_ID = (qp.get('c') || '').trim()
+
+  var $ = function (id) { return document.getElementById(id) }
+  var main = $('main')
+  var get = window.__flowGet
+  var boot = window.__flowBoot || {}
+
+  var S = {
+    cfg: null, days: {}, keys: [], date: '', time: '', trainer: '',
+    linked: null, pick: null, step: 1, showAll: false, loadingSlots: true, slotErr: '',
+    notesOpen: false, booked: null, booking: false, form: {}, touched: {},
+  }
+
+  // ---- helpers -------------------------------------------------------------
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') }
+  function fmt(iso, o) { o.timeZone = TZ; return new Intl.DateTimeFormat('en-US', o).format(new Date(iso)) }
+  function tShort(iso) { return fmt(iso, { hour: 'numeric', minute: '2-digit' }) }
+  function hourOf(iso) { return +fmt(iso, { hour: 'numeric', hourCycle: 'h23' }) }
+  function keyOf(d) { return fmt(d, { year: 'numeric', month: '2-digit', day: '2-digit' }).replace(/(\d+)\/(\d+)\/(\d+)/, '$3-$1-$2') }
+  function noon(key) { return new Date(key + 'T12:00:00-08:00') }
+  var TODAY = keyOf(new Date())
+  var TOMORROW = keyOf(new Date(Date.now() + 86400000))
+  function relDay(key) { return key === TODAY ? 'Today' : key === TOMORROW ? 'Tomorrow' : fmt(noon(key), { weekday: 'short' }) }
+  function longDay(key) {
+    var rel = key === TODAY ? 'Today, ' : key === TOMORROW ? 'Tomorrow, ' : ''
+    return rel + fmt(noon(key), rel ? { month: 'short', day: 'numeric' } : { weekday: 'long', month: 'short', day: 'numeric' })
+  }
+  function minutes() {
+    var c = S.cfg && S.cfg.calendar
+    if (!c) return TOUR ? 15 : 60
+    if (c.minutes) return c.minutes
+    return c.slotDurationUnit === 'hours' ? (c.slotDuration || 1) * 60 : (c.slotDuration || 60)
+  }
+  function durLabel() { var m = minutes(); return m >= 60 && m % 60 === 0 ? (m / 60) + ' hr' : m + ' min' }
+  function part(iso) { var h = hourOf(iso); return h < 12 ? 0 : h < 17 ? 1 : 2 }
+  var PARTS = [['Morning'], ['Afternoon'], ['Evening']]
+  function initials(n) { var p = String(n || '').trim().split(/\s+/); return ((p[0] || '')[0] || '') + (p.length > 1 ? (p[p.length - 1][0] || '') : '') }
+  function trainerObj() {
+    if (!S.trainer || !S.cfg) return null
+    return (S.cfg.trainers || []).filter(function (t) { return (t.key || t.userId) === S.trainer })[0] || null
+  }
+  function stagger(i) { return ' style="animation-delay:' + Math.min(i * 22, 330) + 'ms"' }
+  var ICON = {
+    clock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    pin: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-7-10a7 7 0 1114 0c0 5.5-7 10-7 10z"/><circle cx="12" cy="11" r="2.5"/></svg>',
+    cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>',
+    user: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c0-3.6 3.4-5.6 7.5-5.6s7.5 2 7.5 5.6"/></svg>',
+    free: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12l-8 8-9-9V3h8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>',
+    left: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 6l-6 6 6 6"/></svg>',
+    down: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg>',
+    check: '<svg class="ok-tick" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>',
+  }
+
+  // ---- header --------------------------------------------------------------
+  function renderHeader() {
+    var club = S.cfg ? S.cfg.location.name : ''
+    $('title').innerHTML = TOUR ? 'Book your <em>gym tour</em>' : 'Book your <em>Day One</em>'
+    document.title = NAME + (club ? ' - ' + club : '') + ' | West Coast Strength'
+    $('facts').innerHTML =
+      '<span>' + ICON.pin + esc(club ? 'WCS ' + club : 'Loading…') + '</span>' +
+      '<span>' + ICON.clock + durLabel() + '</span>' +
+      '<span>' + ICON.free + 'Free, no pressure</span>'
+    var stepsOn = VARIANT === 'steps' && !S.booked
+    $('progress-wrap').classList.toggle('hide', !stepsOn)
+    if (stepsOn) {
+      var labels = ['Day', 'Time', S.linked ? 'Confirm' : 'Details']
+      Array.prototype.forEach.call($('progress').children, function (el, i) { el.classList.toggle('on', i < S.step) })
+      $('progress-lbl').innerHTML = labels.map(function (l, i) { return i + 1 === S.step ? '<b>' + l + '</b>' : '<span>' + l + '</span>' }).join('')
+    }
+  }
+
+  // ---- pieces --------------------------------------------------------------
+  function trainerChips() {
+    if (TOUR || !S.cfg || !(S.cfg.trainers || []).length) return ''
+    var rows = [{ key: '', name: 'Any trainer' }].concat(S.cfg.trainers)
+    return '<p class="lbl">Coach</p><div class="trainers" role="group" aria-label="Choose a coach">' +
+      rows.map(function (t) {
+        var k = t.key || t.userId || ''
+        return '<button type="button" class="tr" data-trainer="' + esc(k) + '" aria-pressed="' + (k === S.trainer) + '">' +
+          '<span class="av">' + (k ? esc(initials(t.name).toUpperCase()) : '&#10033;') + '</span>' +
+          esc(k ? String(t.name).split(/\s+/)[0] : t.name) + (t.note ? ' <small style="opacity:.7">' + esc(t.note) + '</small>' : '') +
+          '</button>'
+      }).join('') + '</div>'
+  }
+
+  function skeleton(kind) {
+    if (kind === 'days') {
+      var h = '<div class="daygrid">'
+      for (var i = 0; i < 6; i++) h += '<div class="sk" style="height:84px"></div>'
+      return h + '</div>'
+    }
+    if (kind === 'strip') {
+      var s = '<div style="display:flex;gap:8px;margin-bottom:16px">'
+      for (var j = 0; j < 6; j++) s += '<div class="sk" style="width:64px;height:66px;flex:none"></div>'
+      return s + '</div>' + skeleton('times')
+    }
+    var t = '<div class="sk" style="width:90px;height:14px;margin-bottom:10px"></div><div class="tgrid">'
+    for (var k = 0; k < 9; k++) t += '<div class="sk" style="height:46px"></div>'
+    return t + '</div>'
+  }
+
+  function emptyState() {
+    if (S.slotErr) {
+      return '<div class="empty"><b>We couldn\'t load times.</b>' + esc(S.slotErr) +
+        '<br><br><a href="#" data-retry>Try again</a></div>'
+    }
+    return '<div class="empty"><b>No open times right now.</b>' +
+      (S.trainer ? 'Try <a href="#" data-trainer-any>any trainer</a>, or check back soon.' : 'Please check back soon or give the club a call.') + '</div>'
+  }
+
+  function dayCards(limit) {
+    var keys = S.keys.slice(0, limit || S.keys.length)
+    return '<div class="daygrid">' + keys.map(function (k, i) {
+      var n = S.days[k].length
+      return '<button type="button" class="dc' + (k === TODAY ? ' today' : '') + '" data-day="' + k + '" aria-pressed="' + (k === S.date) + '"' + stagger(i) + '>' +
+        '<div class="d1">' + relDay(k) + '</div>' +
+        '<div class="d2">' + fmt(noon(k), { day: 'numeric' }) + '</div>' +
+        '<div class="d3">' + fmt(noon(k), { month: 'short' }) + '</div>' +
+        '<div class="n">' + n + (n === 1 ? ' time' : ' times') + '</div></button>'
+    }).join('') + '</div>'
+  }
+
+  function dayStrip() {
+    var lastMonth = ''
+    return '<div class="strip-wrap"><div class="strip" id="strip">' + S.keys.map(function (k) {
+      var m = fmt(noon(k), { month: 'short' }), tag = ''
+      if (lastMonth && m !== lastMonth) tag = '<span class="month-chip">' + m + '</span>'
+      lastMonth = m
+      return tag + '<button type="button" class="ds' + (k === TODAY ? ' today' : '') + '" data-day="' + k + '" aria-pressed="' + (k === S.date) + '">' +
+        '<div class="d1">' + (k === TODAY ? 'Today' : k === TOMORROW ? 'Tmrw' : fmt(noon(k), { weekday: 'short' })) + '</div>' +
+        '<div class="d2">' + fmt(noon(k), { day: 'numeric' }) + '</div>' +
+        '<div class="d3">' + m + '</div></button>'
+    }).join('') + '</div></div>'
+  }
+
+  function timeGroups(key) {
+    var list = S.days[key] || []
+    if (!list.length) return emptyState()
+    var groups = [[], [], []]
+    list.forEach(function (iso) { groups[part(iso)].push(iso) })
+    var i = 0
+    return groups.map(function (g, gi) {
+      if (!g.length) return ''
+      return '<div class="group"><div class="gh">' + PARTS[gi][0] + ' <small>' + g.length + '</small></div><div class="tgrid">' +
+        g.map(function (iso) {
+          return '<button type="button" class="t" data-time="' + iso + '" aria-pressed="' + (iso === S.time) + '"' + stagger(i++) + '>' + tShort(iso) + '</button>'
+        }).join('') + '</div></div>'
+    }).join('')
+  }
+
+  function tzNote() {
+    var mine = ''
+    try { mine = Intl.DateTimeFormat().resolvedOptions().timeZone } catch (e) {}
+    return mine && mine !== TZ ? '<p class="tz-note">Times shown in Pacific time.</p>' : ''
+  }
+
+  function whoLine() {
+    if (TOUR) return ''
+    var t = trainerObj()
+    if (t) return '<span class="with">' + ICON.user + ' with ' + esc(t.name) + '</span>'
+    if (S.pick === 'loading') return '<span class="with"><span class="spin"></span> Finding your coach…</span>'
+    if (S.pick && S.pick.name) return '<span class="with">' + ICON.user + ' with ' + esc(S.pick.name) + '</span>'
+    return ''
+  }
+
+  function summary(changeable) {
+    if (!S.time) return ''
+    return '<div class="summary">' +
+      '<div class="ic"><b>' + fmt(S.time, { month: 'short' }) + '</b><span>' + fmt(S.time, { day: 'numeric' }) + '</span></div>' +
+      '<div><div class="s1">' + longDay(S.date) + ' at ' + tShort(S.time) + '</div>' +
+      '<div class="s2">' + NAME + ' &middot; ' + durLabel() + (whoLine() ? ' &middot; ' + whoLine() : '') + '</div></div>' +
+      (changeable ? '<button type="button" class="change" data-change>Change</button>' : '<span></span>') +
+      '</div>'
+  }
+
+  // Fields. Tour needs all four (the tour team calls or texts); Day One needs a
+  // first name and one way to reach them. A personal ?c= link skips them all.
+  function needLast() { return TOUR }
+  function formHtml() {
+    var ac = STAFF ? 'off' : null
+    function field(id, label, type, auto, extra, full) {
+      var v = S.form[id] || ''
+      return '<div class="f' + (full ? ' full' : '') + '" data-f="' + id + '">' +
+        '<input id="f-' + id + '" type="' + type + '" placeholder=" " value="' + esc(v) + '"' +
+        ' autocomplete="' + (ac || auto) + '"' + (extra || '') + '>' +
+        '<label for="f-' + id + '">' + label + '</label>' + ICON.check +
+        '<div class="msg" id="m-' + id + '"></div></div>'
+    }
+    var h = ''
+    if (S.linked) {
+      h += '<div class="linked"><div class="av">' + esc((S.linked.firstName || '?')[0].toUpperCase()) + '</div>' +
+        '<div><div class="l1">Booking for</div><div class="l2">' + esc(S.linked.firstName + (S.linked.lastInitial ? ' ' + S.linked.lastInitial + '.' : '')) + '</div></div>' +
+        '<button type="button" data-notyou>Not you?</button></div>'
+    } else {
+      h += '<div class="fields">' +
+        field('firstName', 'First name', 'text', 'given-name', ' autocapitalize="words" enterkeyhint="next"') +
+        field('lastName', 'Last name' + (needLast() ? '' : ' (optional)'), 'text', 'family-name', ' autocapitalize="words" enterkeyhint="next"') +
+        field('phone', 'Mobile phone', 'tel', 'tel', ' inputmode="tel" enterkeyhint="next"', true) +
+        field('email', 'Email' + (TOUR ? '' : ' (or phone)'), 'email', 'email', ' inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="done"', true) +
+        '</div>'
+    }
+    if (STAFF && S.cfg && (S.cfg.tourMembers || []).length) {
+      h += '<div class="f" style="margin-top:10px"><select id="f-tourMember">' +
+        '<option value="">Select…</option>' + S.cfg.tourMembers.map(function (n) {
+          return '<option value="' + esc(n) + '"' + (n === S.form.tourMember ? ' selected' : '') + '>' + esc(n) + '</option>'
+        }).join('') + '</select><label for="f-tourMember">Booked by (team member)</label></div>'
+    }
+    if (!TOUR) {
+      if (S.notesOpen || STAFF || S.form.notes) {
+        h += '<div class="f reveal" style="margin-top:10px"><textarea id="f-notes" placeholder=" ">' + esc(S.form.notes || '') + '</textarea>' +
+          '<label for="f-notes">Anything your coach should know? (optional)</label></div>'
+      } else {
+        h += '<button type="button" class="opt-toggle" data-notes>+ Add a note for your coach</button>'
+      }
+    }
+    h += '<div id="book-err"></div>'
+    return h
+  }
+
+  function ctaLabel() {
+    if (S.booking) return '<span class="spin"></span> Booking…'
+    return 'Book my ' + (TOUR ? 'tour' : 'Day One')
+  }
+  function fineprint() {
+    return '<p class="fine">' + (TOUR
+      ? 'We\'ll text you a confirmation and a reminder. Takes about 15 minutes, no commitment.'
+      : 'We\'ll send a confirmation and a reminder before your session.') + '</p>'
+  }
+
+  // ---- validation ------------------------------------------------------------
+  function digits(s) { return String(s || '').replace(/\D/g, '') }
+  function phoneOk(s) { var d = digits(s); return d.length === 10 || (d.length === 11 && d[0] === '1') }
+  function emailOk(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || '').trim()) }
+  function errors() {
+    if (S.linked) return {}
+    var f = S.form, e = {}
+    if (!String(f.firstName || '').trim()) e.firstName = 'Add your first name'
+    if (needLast() && !String(f.lastName || '').trim()) e.lastName = 'Add your last name'
+    if (TOUR) {
+      if (!phoneOk(f.phone)) e.phone = 'Enter a 10-digit mobile number'
+      if (!emailOk(f.email)) e.email = 'Enter a valid email'
+    } else {
+      var hasP = String(f.phone || '').trim(), hasE = String(f.email || '').trim()
+      if (!hasP && !hasE) e.phone = 'Add a phone or email so we can confirm'
+      if (hasP && !phoneOk(f.phone)) e.phone = 'Enter a 10-digit mobile number'
+      if (hasE && !emailOk(f.email)) e.email = 'Enter a valid email'
+    }
+    return e
+  }
+  function canBook() { return !!S.time && !S.booking && !Object.keys(errors()).length }
+  function paintValidity() {
+    var e = errors()
+    ;['firstName', 'lastName', 'phone', 'email'].forEach(function (id) {
+      var box = document.querySelector('[data-f="' + id + '"]')
+      if (!box) return
+      var val = String(S.form[id] || '').trim()
+      var bad = S.touched[id] && e[id]
+      box.classList.toggle('bad', !!bad)
+      box.classList.toggle('good', !e[id] && !!val)
+      var m = $('m-' + id); if (m) m.textContent = bad ? e[id] : ''
+    })
+    Array.prototype.forEach.call(document.querySelectorAll('[data-book]'), function (b) { b.disabled = S.booking })
+    if (VARIANT === 'quick' || VARIANT === 'express') syncBar()
+  }
+  function fmtPhone(v) {
+    var d = digits(v)
+    if (d.length === 11 && d[0] === '1') d = d.slice(1)
+    if (d.length > 10) return v
+    if (d.length < 4) return d
+    if (d.length < 7) return '(' + d.slice(0, 3) + ') ' + d.slice(3)
+    return '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6)
+  }
+
+  // ---- data ------------------------------------------------------------------
+  function setSlots(d) {
+    S.days = (d && d.days) || {}
+    S.keys = Object.keys(S.days).filter(function (k) { return S.days[k] && S.days[k].length }).sort()
+    S.loadingSlots = false; S.slotErr = ''
+    if (S.date && !S.days[S.date]) S.date = ''
+    if (S.time && (!S.days[S.date] || S.days[S.date].indexOf(S.time) === -1)) S.time = ''
+    if (!S.date && VARIANT !== 'steps') S.date = S.keys[0] || ''
+  }
+  function loadSlots() {
+    S.loadingSlots = true; S.slotErr = ''
+    render()
+    var t = trainerObj()
+    var q = '/api/slots?location=' + encodeURIComponent(LOC) + '&days=31&timezone=' + encodeURIComponent(TZ)
+    if (t) q += '&userId=' + encodeURIComponent(t.userId)
+    if (t && t.calendarId) q += '&calendarId=' + encodeURIComponent(t.calendarId)
+    var mine = S.slotReq = {}
+    return get(q).then(function (d) {
+      if (S.slotReq !== mine) return
+      setSlots(d); render()
+    }).catch(function (e) {
+      if (S.slotReq !== mine) return
+      S.loadingSlots = false; S.slotErr = e.message; render()
+    })
+  }
+  // Day One "Any trainer": find out who it will be as soon as a time is chosen,
+  // so the summary can say "with Coach Sam" while they type.
+  function resolvePick() {
+    if (TOUR || S.trainer || !S.time) { S.pick = null; return }
+    var at = S.time
+    S.pick = 'loading'
+    get('/api/slot-trainers?location=' + encodeURIComponent(LOC) + '&startTime=' + encodeURIComponent(at) + '&timezone=' + encodeURIComponent(TZ))
+      .then(function (d) { if (S.time === at) { S.pick = d.pick || null; refreshSummary() } })
+      .catch(function () { if (S.time === at) { S.pick = null; refreshSummary() } })
+  }
+  function refreshSummary() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-summary]'), function (el) {
+      el.innerHTML = summary(el.getAttribute('data-summary') === 'c')
+    })
+    syncBar()
+  }
+
+  var TRAINER_PARAM = (qp.get('trainer') || '').trim()
+  function matchTrainer(list, raw) {
+    var norm = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim() }
+    var want = norm(raw)
+    if (!want) return null
+    var byId = list.filter(function (t) { return t.userId === raw || t.key === raw })[0]
+    if (byId) return byId
+    var full = list.filter(function (t) { return norm(t.name) === want })
+    if (full.length === 1) return full[0]
+    var first = list.filter(function (t) { return norm(t.name).split(' ')[0] === want })
+    return first.length === 1 ? first[0] : null
+  }
+  var TEAM_PARAM = qp.get('day_one_booking_team_member') || qp.get('teamMember') || qp.get('employee') || ''
+  function matchTeam(names, wanted) {
+    var words = function (n) { return String(n || '').toLowerCase().replace(/[^a-z\s'-]/g, ' ').split(/\s+/).filter(function (w) { return w.length > 1 }) }
+    var w = words(wanted); if (!w.length) return ''
+    var first = w[0], last = w[w.length - 1], i, n
+    for (i = 0; i < names.length; i++) if (words(names[i]).join(' ') === w.join(' ')) return names[i]
+    for (i = 0; i < names.length; i++) { n = words(names[i]); if (n[0] === first && n[n.length - 1] === last) return names[i] }
+    var byLast = names.filter(function (x) { n = words(x); return n[n.length - 1] === last && (n[0] || '')[0] === first[0] })
+    return byLast.length === 1 ? byLast[0] : ''
+  }
+
+  // ---- actions ---------------------------------------------------------------
+  function chooseDay(k) {
+    S.date = k
+    if (S.time && S.days[k] && S.days[k].indexOf(S.time) === -1) S.time = ''
+    if (VARIANT === 'steps') { S.time = ''; go(2) } else render()
+  }
+  function chooseTime(iso) {
+    S.time = iso
+    resolvePick()
+    if (VARIANT === 'steps') return go(3)
+    if (VARIANT === 'express') { S.date = keyOf(new Date(iso)); render(); var f = $('details'); if (f) setTimeout(function () { f.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 60); return }
+    render()
+  }
+  function chooseTrainer(k) {
+    if (k === S.trainer) return
+    S.trainer = k; S.time = ''; S.pick = null
+    loadSlots()
+  }
+
+  function go(step, back) {
+    S.step = step
+    S.dir = back ? 'from-left' : ''
+    if (!back && !COMPACT) {
+      try { history.pushState({ step: step }, '') } catch (e) {}
+    }
+    render()
+    if (!COMPACT) window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  window.addEventListener('popstate', function (e) {
+    if (VARIANT !== 'steps' || S.booked) return
+    var st = (e.state && e.state.step) || 1
+    S.step = st; S.dir = 'from-left'; render()
+  })
+
+  function book() {
+    if (S.booking || !S.time) return
+    if (!canBook()) {
+      ;['firstName', 'lastName', 'phone', 'email'].forEach(function (k) { S.touched[k] = true })
+      paintValidity()
+      var firstBad = document.querySelector('.f.bad input')
+      if (firstBad) firstBad.focus()
+      return
+    }
+    S.booking = true
+    paintBookButtons()
+    var t = trainerObj(), f = S.form
+    var body = { location: LOC, startTime: S.time }
+    if (S.linked) body.contactId = LINK_ID
+    else {
+      body.firstName = String(f.firstName || '').trim()
+      body.lastName = String(f.lastName || '').trim()
+      body.phone = digits(f.phone) ? fmtPhone(f.phone) : ''
+      body.email = String(f.email || '').trim()
+    }
+    if (!TOUR) {
+      body.timezone = TZ
+      body.userId = t ? t.userId : undefined
+      body.calendarId = t && t.calendarId ? t.calendarId : undefined
+      body.expectedUserId = !t && S.pick && S.pick.userId ? S.pick.userId : undefined
+      body.tourMember = f.tourMember || ''
+      body.notes = String(f.notes || '').trim()
+    }
+    fetch(API + '/api/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return {} }).then(function (b) { if (!r.ok) throw new Error(b.error || ('HTTP ' + r.status)); return b }) })
+      .then(function (r) {
+        S.booking = false
+        var coach = null
+        if (!TOUR) {
+          if (t) coach = t.name
+          else if (r.assignedUserId) coach = ((S.cfg.trainers || []).filter(function (x) { return x.userId === r.assignedUserId })[0] || {}).name || null
+        }
+        S.booked = { start: r.startTime || S.time, end: r.endTime || new Date(new Date(S.time).getTime() + minutes() * 60000).toISOString(), coach: coach,
+          first: S.linked ? S.linked.firstName : String(f.firstName || '').trim().split(/\s+/)[0] }
+        closeSheet()
+        render()
+        if (!COMPACT) window.scrollTo({ top: 0, behavior: 'smooth' })
+      })
+      .catch(function (e) {
+        S.booking = false
+        if (S.linked && e.message === 'contact_not_found') {
+          S.linked = null
+          render()
+          showBookErr('Please add your details to finish booking.')
+          return
+        }
+        var gone = /slot|available|taken|no longer|not free|conflict/i.test(e.message)
+        paintBookButtons()
+        showBookErr(gone ? 'That time was just taken. Please pick another one.' : 'Something went wrong: ' + e.message)
+        if (gone) { S.time = ''; loadSlots().then(function () { if (VARIANT === 'steps') go(2, true) }) }
+      })
+  }
+  function showBookErr(msg) {
+    Array.prototype.forEach.call(document.querySelectorAll('#book-err'), function (el) { el.innerHTML = '<div class="err">' + esc(msg) + '</div>' })
+  }
+  function paintBookButtons() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-book]'), function (b) { b.innerHTML = ctaLabel(); b.disabled = S.booking })
+  }
+
+  // ---- sticky bar + sheet (Quick / Express) -----------------------------------
+  function syncBar() {
+    var on = !S.booked && !!S.time && (VARIANT === 'quick' ? !sheetOpen : VARIANT === 'express' && !ctaVisible)
+    $('bar').classList.toggle('on', on)
+    $('bar').setAttribute('aria-hidden', String(!on))
+    if (!on) return
+    $('bar-1').textContent = NAME + ' · ' + durLabel()
+    $('bar-2').textContent = longDay(S.date) + ' at ' + tShort(S.time)
+    var cta = $('bar-cta')
+    if (VARIANT === 'quick') { cta.innerHTML = 'Continue'; cta.disabled = false }
+    else { cta.innerHTML = 'Finish'; cta.disabled = false }
+  }
+  $('bar-cta').addEventListener('click', function () {
+    if (VARIANT === 'quick') return openSheet()
+    var d = $('details'); if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+  // Express: the bar is a shortcut back to the form, so it hides while the
+  // form's own Book button is on screen instead of showing a second one.
+  var ctaVisible = false, ctaIO = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver(function (en) { ctaVisible = en.some(function (x) { return x.isIntersecting }); syncBar() })
+    : null
+  function watchCta() {
+    if (!ctaIO) return
+    ctaIO.disconnect(); ctaVisible = false
+    var b = main.querySelector('[data-book]'); if (b) ctaIO.observe(b)
+  }
+  var sheetOpen = false
+  function openSheet() {
+    sheetOpen = true
+    $('sheet').innerHTML = '<div class="grab"></div><h2 class="h">' + (S.linked ? 'Confirm' : 'Almost done') + '</h2>' +
+      '<p class="sub">' + (S.linked ? 'One tap and you\'re booked.' : 'Where should we send your confirmation?') + '</p>' +
+      '<div data-summary="c">' + summary(true) + '</div>' + formHtml() +
+      '<div style="margin-top:16px"><button type="button" class="cta" data-book>' + ctaLabel() + '</button></div>' + fineprint()
+    $('scrim').classList.add('on'); $('sheet').classList.add('on')
+    bindForm($('sheet')); paintValidity(); syncBar()
+    setTimeout(function () { var i = $('sheet').querySelector('input'); if (i && !S.form.firstName && window.innerWidth > 700) i.focus() }, 380)
+  }
+  function closeSheet() {
+    if (!sheetOpen) return
+    sheetOpen = false
+    $('scrim').classList.remove('on'); $('sheet').classList.remove('on')
+    syncBar()
+  }
+  $('scrim').addEventListener('click', closeSheet)
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet() })
+
+  // ---- render ----------------------------------------------------------------
+  function render() {
+    renderHeader()
+    if (S.booked) { main.innerHTML = doneHtml(); bindDone(); syncBar(); return }
+    var html
+    if (VARIANT === 'steps') html = renderSteps()
+    else if (VARIANT === 'quick') html = renderQuick()
+    else html = renderExpress()
+    main.innerHTML = html
+    bindMain()
+    if (VARIANT === 'steps' && S.step === 3) { bindForm(main); paintValidity() }
+    if (VARIANT === 'express' && S.time) { bindForm(main); paintValidity() }
+    if (VARIANT === 'express') watchCta()
+    syncBar()
+    var sel = document.querySelector('.ds[aria-pressed="true"]')
+    if (sel && sel.scrollIntoView) { var strip = $('strip'); if (strip) strip.scrollLeft = sel.offsetLeft - 16 - 40 }
+  }
+
+  function renderSteps() {
+    var cls = 'screen ' + (S.dir || '')
+    if (S.step === 1) {
+      return '<section class="' + cls + '"><div class="card">' + trainerChips() +
+        '<h2 class="h">Pick a day</h2><p class="sub">' + (S.loadingSlots ? 'Checking availability…' : S.keys.length ? 'Days with open times.' : '') + '</p>' +
+        (S.loadingSlots ? skeleton('days') : S.keys.length ? dayCards(S.showAll ? 0 : 9) +
+          (S.keys.length > 9 && !S.showAll ? '<button type="button" class="more" data-showall>Show later dates ' + ICON.down + '</button>' : '') : emptyState()) +
+        '</div></section>'
+    }
+    if (S.step === 2) {
+      return '<section class="' + cls + '"><div class="card">' +
+        '<button type="button" class="back" data-back="1">' + ICON.left + ' All days</button>' +
+        '<div class="times-head"><h2 class="h">' + esc(longDay(S.date)) + '</h2><span>' + ((S.days[S.date] || []).length) + ' open</span></div>' +
+        (S.loadingSlots ? skeleton('times') : timeGroups(S.date)) + tzNote() + '</div></section>'
+    }
+    return '<section class="' + cls + '"><div class="card">' +
+      '<button type="button" class="back" data-back="2">' + ICON.left + ' Change time</button>' +
+      '<h2 class="h">' + (S.linked ? 'Confirm your spot' : 'Your details') + '</h2>' +
+      '<p class="sub">' + (S.linked ? 'We already have your info. One tap and you\'re booked.' : 'So we can confirm and send a reminder.') + '</p>' +
+      '<div data-summary="s">' + summary(false) + '</div>' + formHtml() +
+      '<div style="margin-top:16px"><button type="button" class="cta" data-book>' + ctaLabel() + '</button></div>' + fineprint() +
+      '</div></section>'
+  }
+
+  function renderQuick() {
+    return '<div class="card">' + trainerChips() +
+      '<h2 class="h">Pick a time</h2><p class="sub">Choose a day, then tap a time.</p>' +
+      (S.loadingSlots ? skeleton('strip') : S.keys.length
+        ? dayStrip() + '<div class="times-head" style="margin-top:8px"><span style="color:var(--ink);font-weight:700">' + esc(longDay(S.date)) + '</span><span>' + (S.days[S.date] || []).length + ' open</span></div>' +
+          '<div id="times" class="reveal" key="' + S.date + '">' + timeGroups(S.date) + '</div>' + tzNote()
+        : emptyState()) +
+      '</div>' + whyCard()
+  }
+
+  function quickPicks() {
+    var out = [], seen = {}
+    for (var i = 0; i < S.keys.length && out.length < 4; i++) {
+      var k = S.keys[i]
+      for (var j = 0; j < S.days[k].length && out.length < 4; j++) {
+        var iso = S.days[k][j], b = k + ':' + part(iso)
+        if (seen[b]) continue
+        seen[b] = 1; out.push(iso)
+      }
+    }
+    return out
+  }
+  function renderExpress() {
+    var h = '<div class="card">' + trainerChips()
+    if (S.loadingSlots) {
+      h += '<h2 class="h">Next available</h2><p class="sub">Finding the soonest times…</p><div class="picks">' +
+        '<div class="sk" style="height:92px"></div><div class="sk" style="height:92px"></div><div class="sk" style="height:92px"></div><div class="sk" style="height:92px"></div></div>'
+    } else if (!S.keys.length) {
+      h += emptyState()
+    } else {
+      var picks = quickPicks()
+      h += '<h2 class="h">Next available</h2><p class="sub">Tap one to grab it.</p><div class="picks">' +
+        picks.map(function (iso, i) {
+          var k = keyOf(new Date(iso))
+          return '<button type="button" class="pick' + (i === 0 ? ' first' : '') + '" data-time="' + iso + '" aria-pressed="' + (iso === S.time) + '"' + stagger(i * 3) + '>' +
+            '<div class="p1">' + relDay(k) + '</div><div class="p2">' + tShort(iso) + '</div>' +
+            '<div class="p3">' + fmt(noon(k), { weekday: 'short', month: 'short', day: 'numeric' }) + ' &middot; ' + PARTS[part(iso)][0] + '</div></button>'
+        }).join('') + '</div>'
+      if (S.showAll) {
+        h += '<div class="divider">or pick any time</div><div class="reveal">' + dayStrip() +
+          '<div class="times-head" style="margin-top:8px"><span style="color:var(--ink);font-weight:700">' + esc(longDay(S.date)) + '</span><span>' + (S.days[S.date] || []).length + ' open</span></div>' +
+          timeGroups(S.date) + tzNote() + '</div>'
+      } else {
+        h += '<div style="margin-top:12px"><button type="button" class="expand" data-showall>' + ICON.cal + ' See all days &amp; times</button></div>'
+      }
+    }
+    h += '</div>'
+    if (S.time) {
+      h += '<div class="card reveal" id="details"><h2 class="h">' + (S.linked ? 'Confirm' : 'Your details') + '</h2>' +
+        '<p class="sub">' + (S.linked ? 'We already have your info.' : 'So we can confirm and send a reminder.') + '</p>' +
+        '<div data-summary="s">' + summary(false) + '</div>' + formHtml() +
+        '<div style="margin-top:16px"><button type="button" class="cta" data-book>' + ctaLabel() + '</button></div>' + fineprint() + '</div>'
+    } else {
+      h += whyCard()
+    }
+    return h
+  }
+
+  function whyCard() {
+    var items = TOUR
+      ? ['A quick walk-through of the gym, equipment and amenities', 'Ask anything about memberships, no pressure', 'About ' + durLabel() + ', in and out']
+      : ['Sit down with a coach to talk goals and background', 'Get a plan built around you', 'Free with your membership']
+    return '<div class="card expect" style="background:#fff"><h3>' + (TOUR ? 'What happens on a tour' : 'What happens at Day One') + '</h3><ul>' +
+      items.map(function (t) { return '<li>' + esc(t) + '</li>' }).join('') + '</ul></div>'
+  }
+
+  // ---- done ------------------------------------------------------------------
+  function gcalLink(b) {
+    var z = function (iso) { return new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '') }
+    var club = S.cfg.location
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
+      '&text=' + encodeURIComponent(NAME + ' at West Coast Strength ' + club.name) +
+      '&dates=' + z(b.start) + '/' + z(b.end) +
+      '&details=' + encodeURIComponent(b.coach ? 'With ' + b.coach : 'Check in at the front desk when you arrive.') +
+      (club.address ? '&location=' + encodeURIComponent(club.address) : '')
+  }
+  function icsHref(b) {
+    var z = function (iso) { return new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '') }
+    var club = S.cfg.location
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//West Coast Strength//Booking//EN', 'BEGIN:VEVENT',
+      'UID:' + z(b.start) + '-' + LOC + '-' + KIND + '@westcoaststrength.com', 'DTSTAMP:' + z(new Date().toISOString()),
+      'DTSTART:' + z(b.start), 'DTEND:' + z(b.end),
+      'SUMMARY:' + NAME + ' at West Coast Strength ' + club.name,
+      club.address ? 'LOCATION:' + club.address.replace(/,/g, '\\,') : '',
+      b.coach ? 'DESCRIPTION:With ' + b.coach : '',
+      'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'].filter(Boolean)
+    return 'data:text/calendar;charset=utf-8,' + encodeURIComponent(lines.join('\r\n'))
+  }
+  function confetti() {
+    var colors = ['#ff0000', '#16181d', '#1f8a4c', '#ffb703', '#9ca3af'], h = ''
+    for (var i = 0; i < 22; i++) {
+      var a = (i / 22) * Math.PI * 2, d = 70 + (i % 5) * 22
+      h += '<i style="background:' + colors[i % colors.length] + ';--x:' + Math.round(Math.cos(a) * d) + 'px;--y:' + Math.round(Math.sin(a) * d - 20) + 'px;--r:' + (i * 47) + 'deg"></i>'
+    }
+    return '<div class="burst" aria-hidden="true">' + h + '</div>'
+  }
+  function doneHtml() {
+    var b = S.booked, club = S.cfg.location
+    var maps = club.address ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('West Coast Strength, ' + club.address) : ''
+    var expect = TOUR
+      ? ['Check in at the front desk and say you\'re here for a tour', 'Wear whatever is comfortable', 'Bring questions, we love them']
+      : ['Wear workout clothes and comfy shoes', 'Bring water and your goals', 'Check in at the front desk a few minutes early']
+    return '<div class="card done">' + confetti() +
+      '<div class="mark"><svg viewBox="0 0 52 52" width="42" height="42"><path class="tick" d="M14 27l8 8 16-18" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>' +
+      '<h2 class="h">You\'re booked' + (b.first ? ', ' + esc(b.first) : '') + '!</h2>' +
+      '<p class="done-line">See you <b>' + esc(longDay(keyOf(new Date(b.start)))) + '</b> at <b>' + esc(tShort(b.start)) + '</b>.</p>' +
+      '<div class="ticket">' +
+        '<div class="row">' + ICON.cal + '<div><div class="k">' + NAME + ' &middot; ' + durLabel() + '</div><div class="v">' + esc(fmt(b.start, { weekday: 'long', month: 'long', day: 'numeric' })) + ', ' + esc(tShort(b.start)) + ' to ' + esc(tShort(b.end)) + '</div></div></div>' +
+        (b.coach ? '<div class="row">' + ICON.user + '<div><div class="k">Your coach</div><div class="v">' + esc(b.coach) + '</div></div></div>' : '') +
+        '<div class="row">' + ICON.pin + '<div><div class="k">Where</div><div class="v">West Coast Strength ' + esc(club.name) + (club.address ? '<br><span style="font-weight:400;color:var(--muted)">' + esc(club.address) + '</span>' : '') + '</div></div></div>' +
+      '</div>' +
+      '<div class="actions">' +
+        '<a class="act" href="' + esc(gcalLink(b)) + '" target="_blank" rel="noopener">' + ICON.cal + ' Google Calendar</a>' +
+        '<a class="act" href="' + esc(icsHref(b)) + '" download="wcs-' + KIND + '.ics">' + ICON.cal + ' Apple / Outlook</a>' +
+        (maps ? '<a class="act full" href="' + esc(maps) + '" target="_blank" rel="noopener">' + ICON.pin + ' Get directions</a>' : '') +
+      '</div>' +
+      '<div class="expect"><h3>Before you come</h3><ul>' + expect.map(function (t) { return '<li>' + esc(t) + '</li>' }).join('') + '</ul></div>' +
+      '<p class="fine" style="text-align:center">We sent your confirmation. Need to change it? Use the link in that message.</p>' +
+      (STAFF ? '<button type="button" class="again" data-again>Book another</button>' : '') +
+      '</div>'
+  }
+  function bindDone() {
+    var a = main.querySelector('[data-again]')
+    if (a) a.addEventListener('click', function () {
+      S.booked = null; S.time = ''; S.date = ''; S.step = 1; S.form = {}; S.touched = {}; S.pick = null
+      if (!LINK_ID) S.linked = null
+      loadSlots()
+    })
+  }
+
+  // ---- event wiring ----------------------------------------------------------
+  function bindMain() {
+    main.onclick = function (e) {
+      var el = e.target.closest('button, a')
+      if (!el) return
+      if (el.hasAttribute('data-day')) return chooseDay(el.getAttribute('data-day'))
+      if (el.hasAttribute('data-time')) return chooseTime(el.getAttribute('data-time'))
+      if (el.hasAttribute('data-trainer')) return chooseTrainer(el.getAttribute('data-trainer'))
+      if (el.hasAttribute('data-showall')) { S.showAll = true; if (!S.date) S.date = S.keys[0]; S.dir = 'none'; return render() }
+      if (el.hasAttribute('data-back')) { e.preventDefault(); return go(+el.getAttribute('data-back'), true) }
+      if (el.hasAttribute('data-retry')) { e.preventDefault(); return loadSlots() }
+      if (el.hasAttribute('data-trainer-any')) { e.preventDefault(); return chooseTrainer('') }
+      if (el.hasAttribute('data-change')) { return VARIANT === 'steps' ? go(2, true) : closeSheet() }
+    }
+  }
+  function bindForm(root) {
+    root.onclick = root === main ? root.onclick : function (e) {
+      var el = e.target.closest('button'); if (!el) return
+      if (el.hasAttribute('data-change')) closeSheet()
+    }
+    var bookBtns = root.querySelectorAll('[data-book]')
+    Array.prototype.forEach.call(bookBtns, function (b) { b.addEventListener('click', book) })
+    var notyou = root.querySelector('[data-notyou]')
+    if (notyou) notyou.addEventListener('click', function () {
+      S.linked = null
+      rerenderForm(root)
+      var i = root.querySelector('#f-firstName'); if (i) i.focus()
+    })
+    var notes = root.querySelector('[data-notes]')
+    if (notes) notes.addEventListener('click', function () {
+      S.notesOpen = true; rerenderForm(root)
+      var t = root.querySelector('#f-notes'); if (t) t.focus()
+    })
+    ;['firstName', 'lastName', 'phone', 'email', 'notes', 'tourMember'].forEach(function (id) {
+      var el = root.querySelector('#f-' + id); if (!el) return
+      el.addEventListener('input', function () {
+        if (id === 'phone') {
+          var before = el.value, f = fmtPhone(before)
+          if (f !== before && document.activeElement === el && el.selectionStart === before.length) el.value = f
+        }
+        S.form[id] = el.value
+        paintValidity()
+      })
+      el.addEventListener('change', function () { S.form[id] = el.value; paintValidity() })
+      el.addEventListener('blur', function () { if (id === 'phone' && el.value) el.value = S.form.phone = fmtPhone(el.value); S.touched[id] = true; paintValidity() })
+      el.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' || el.tagName === 'TEXTAREA') return
+        e.preventDefault()
+        var order = ['firstName', 'lastName', 'phone', 'email'], nx = order[order.indexOf(id) + 1]
+        var n = nx && root.querySelector('#f-' + nx)
+        if (n) n.focus(); else book()
+      })
+    })
+  }
+  function rerenderForm(root) {
+    if (root === $('sheet')) return openSheet()
+    render()
+  }
+
+  // ---- boot ------------------------------------------------------------------
+  function start() {
+    if (!LOC) { main.innerHTML = '<div class="card empty"><b>Missing club.</b>Use your club\'s booking link.</div>'; return }
+    render() // skeleton right away
+    var cfgP = boot.cfg || get('/api/config?location=' + encodeURIComponent(LOC))
+    var slotsP = boot.slots || get('/api/slots?location=' + encodeURIComponent(LOC) + '&days=31&timezone=' + encodeURIComponent(TZ))
+    if (boot.prefill) boot.prefill.then(function (d) { if (d && d.firstName) { S.linked = d; render() } })
+    // Prefill typed fields from the link (?firstName=&lastName=&email=&phone=).
+    ;[['firstName', 'first_name'], ['lastName', 'last_name'], ['email', 'email'], ['phone', 'phone']].forEach(function (k) {
+      var v = qp.get(k[0]) || qp.get(k[1]); if (v) S.form[k[0]] = k[0] === 'phone' ? fmtPhone(v.trim()) : v.trim()
+    })
+    cfgP.then(function (cfg) {
+      S.cfg = cfg
+      if (STAFF) S.form.tourMember = matchTeam(cfg.tourMembers || [], TEAM_PARAM) || ''
+      var pre = !TOUR && TRAINER_PARAM ? matchTrainer(cfg.trainers || [], TRAINER_PARAM) : null
+      if (pre) { S.trainer = pre.key || pre.userId; loadSlots() } else render()
+    }).catch(function (e) {
+      main.innerHTML = '<div class="card empty"><b>This booking page isn\'t available right now.</b>' + esc(e.message) + '</div>'
+    })
+    slotsP.then(function (d) {
+      if (S.trainer) return // a ?trainer= reload owns the slots now
+      setSlots(d); if (S.cfg) render()
+    }).catch(function (e) { S.loadingSlots = false; S.slotErr = e.message; if (S.cfg) render() })
+    try { history.replaceState({ step: 1 }, '') } catch (e) {}
+  }
+
+  // ---- iframe height (same message the old pages post) ------------------------
+  if (window.parent !== window) {
+    var last = 0
+    var post = function () {
+      var h = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight)
+      if (!h || Math.abs(h - last) < 2) return
+      last = h
+      window.parent.postMessage({ type: 'wcs-dayone-height', height: h }, '*')
+    }
+    window.addEventListener('load', post)
+    if (typeof ResizeObserver === 'function') new ResizeObserver(post).observe(document.documentElement)
+    else setInterval(post, 500)
+  }
+
+  start()
+})()
+</script>
+</body>
+</html>

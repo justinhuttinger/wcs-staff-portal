@@ -44,3 +44,12 @@ test('unknown club on /staff is a 404, not a blank page', async () => {
   const r = await get('/dayone/nowhere/staff')
   assert.equal(r.status, 404)
 })
+
+test('?v= redesigned page keeps the staff flag on /staff and off on the member link', async () => {
+  const staff = await get('/dayone/salem/staff?v=steps')
+  assert.match(staff.body, /var KIND = 'dayone'/)
+  assert.match(staff.body, /var STAFF = '1' === '1'/)
+  const member = await get('/dayone/salem?v=express')
+  assert.match(member.body, /var VARIANT = 'express'/)
+  assert.match(member.body, /var STAFF = '' === '1'/)
+})
