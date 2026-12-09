@@ -14,6 +14,7 @@ const { enrichAll: enrichAttributionAll } = require('./sync/attributionEnrich');
 const { runLapsedTaggingAll } = require('./abc/lapsedTaggingJob');
 const { runNpsAll } = require('./nps/npsJob');
 const { runMemberGeocode } = require('./geo/memberGeocode');
+const { runLeadTouchSync } = require('./leadTouch');
 
 function startScheduler() {
   const intervalMinutes = process.env.SYNC_INTERVAL_MINUTES || 10;
@@ -370,6 +371,29 @@ function startScheduler() {
       }
     });
     console.log(`[Scheduler] Member geocode hourly at :40, max ${geocodeMax} addresses per run`);
+  }
+
+  // Lead Touch (default off): every Facebook lead / GHL form / website form as a
+  // lead_touches row, mirrored to the GHL Lead Touch object on the contact.
+  // Every 10 minutes at :03, :13, ... so it never shares a tick with the delta
+  // sync. See ghl-sync/src/leadTouch/.
+  if (process.env.LEAD_TOUCH_SYNC_ENABLED === 'true') {
+    let leadTouchRunning = false;
+    cron.schedule('3-59/10 * * * *', async () => {
+      if (leadTouchRunning) {
+        console.warn('[Scheduler] Previous lead touch run still running — skipping');
+        return;
+      }
+      leadTouchRunning = true;
+      try {
+        await runLeadTouchSync();
+      } catch (err) {
+        console.error('[Scheduler] Lead touch sync failed:', err.message);
+      } finally {
+        leadTouchRunning = false;
+      }
+    });
+    console.log('[Scheduler] Lead touch sync every 10m at :03');
   }
 
   console.log(`[Scheduler] Check-in months refresh daily at ${checkinMonthsHour}:15 PST (${checkinMonthsHourUTC}:15 UTC)`);
