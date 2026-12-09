@@ -76,6 +76,12 @@ export function visibleChangelog(ctx) {
 
 export const CHANGELOG = [
   {
+    id: 26, date: '2026-12-09',
+    title: 'Trainer Availability: a booking link for each trainer',
+    body: "Each trainer in Trainer Availability now has their own Day One booking link, like book.westcoaststrength.com/dayone/salem?trainer=jane-doe. It opens the Day One page with that trainer already picked. Tap Copy to text or email it to a new member.",
+    audience: { tool: 'trainerAvail' },
+  },
+  {
     id: 25, date: '2026-10-30',
     title: 'Memos: one monthly memo for your club',
     body: 'New Memos tile under More. Read and print the current memo for your club. Corporate writes the company section each month, then managers at each club add their notes and publish, choosing when it shows and until when.',
