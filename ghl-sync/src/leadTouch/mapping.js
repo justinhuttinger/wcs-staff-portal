@@ -15,6 +15,7 @@ const SOURCE_LABELS = {
   referral: 'Referral',
   online_join: 'Online Join',
   instagram_dm: 'Instagram DM',
+  abandoned_cart: 'Abandoned Cart',
   other: 'Other',
 };
 

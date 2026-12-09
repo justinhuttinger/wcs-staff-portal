@@ -81,3 +81,13 @@ test('walk-in record name and numeric fields', () => {
   assert.equal(p.days_to_join, 0);
   assert.equal(p.converted, 'yes');
 });
+
+test('abandoned cart record name and source option', () => {
+  const p = touchToGhlProperties({
+    source_type: 'abandoned_cart', source_system: 'online_join', source_record_id: 'oj_abandon:salem:test@example.com:2026-12-08',
+    occurred_at: '2026-12-08T23:16:38Z', location_slug: 'salem', form_name: 'Online Join - left at Payment', offer: 'Monthly',
+  });
+  assert.equal(p.source_type, 'abandoned_cart');
+  assert.match(p.dealname, /^Abandoned Cart - Online Join - left at Payment - Dec 8, 2026/);
+  assert.equal(p.offer, 'Monthly');
+});
