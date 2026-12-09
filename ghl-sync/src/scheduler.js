@@ -380,7 +380,8 @@ function startScheduler() {
   // sync. See ghl-sync/src/leadTouch/.
   if (process.env.LEAD_TOUCH_SYNC_ENABLED === 'true') {
     let leadTouchRunning = false;
-    cron.schedule('3-59/10 * * * *', async () => {
+    // Explicit minutes: node-cron 3 turns '3-59/10' into 10,20,...,50.
+    cron.schedule('3,13,23,33,43,53 * * * *', async () => {
       if (leadTouchRunning) {
         console.warn('[Scheduler] Previous lead touch run still running — skipping');
         return;
@@ -402,7 +403,8 @@ function startScheduler() {
   // Every 10 minutes at :05, between the lead touch run and the next delta.
   if (process.env.GHL_OBJECT_SYNC_ENABLED === 'true') {
     let objectMirrorRunning = false;
-    cron.schedule('5-59/10 * * * *', async () => {
+    // Explicit minutes: node-cron 3 turns '3-59/10' into 10,20,...,50.
+    cron.schedule('5,15,25,35,45,55 * * * *', async () => {
       if (objectMirrorRunning) {
         console.warn('[Scheduler] Previous object mirror run still running — skipping');
         return;
