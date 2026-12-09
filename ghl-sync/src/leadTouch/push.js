@@ -106,7 +106,9 @@ async function pushOne(loc, api, t) {
     if (res.status >= 300 && !/already/i.test(JSON.stringify(res.data))) throw new Error(`link failed: ${errText(res)}`);
   }
 
-  await mark(t.id, { ghl_contact_id: contactId, ghl_synced_at: new Date().toISOString(), ghl_sync_attempts: 0, ghl_sync_error: null });
+  // Record the version pushed (its updated_at), not the clock: a change that
+  // lands while this push is running stays newer, so it goes out next run.
+  await mark(t.id, { ghl_contact_id: contactId, ghl_synced_at: t.updated_at, ghl_sync_attempts: 0, ghl_sync_error: null });
   return created ? 'created' : 'updated';
 }
 

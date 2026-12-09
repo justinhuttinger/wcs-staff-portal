@@ -17,9 +17,25 @@
 -- the last 10 digits of the phone). Kept right on insert by the triggers
 -- below; the nightly refresh (migration 275) re-derives it too.
 --
--- GHL mirroring columns (ghl_*) are written only by ghl-sync. A change to
--- them alone does NOT bump updated_at, so "updated_at > ghl_synced_at" means
--- "the touch itself changed since it was last pushed".
+-- GHL mirroring columns (ghl_*) are bookkeeping. A change to them (or to
+-- outcome_checked_at) alone does NOT bump updated_at. ghl-sync stores the
+-- updated_at it pushed as ghl_synced_at, so "updated_at > ghl_synced_at"
+-- means exactly "the touch changed after the version GHL has".
+
+-- The person a touch belongs to: email, else the last 10 digits of the phone.
+-- One function so the column and the first-touch trigger can't disagree.
+-- (The trigger can't read person_key itself: Postgres fills generated columns
+-- AFTER the BEFORE triggers run.)
+create or replace function public.lead_touch_person_key(p_email text, p_phone text)
+returns text
+language sql
+immutable
+as $$
+  select coalesce(
+    nullif(lower(btrim(p_email)), ''),
+    nullif(right(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 10), '')
+  )
+$$;
 
 create table if not exists public.lead_touches (
   id uuid primary key default gen_random_uuid(),
@@ -35,12 +51,7 @@ create table if not exists public.lead_touches (
   contact_name text,
   email text,
   phone text,
-  person_key text generated always as (
-    coalesce(
-      nullif(lower(btrim(email)), ''),
-      nullif(right(regexp_replace(coalesce(phone, ''), '\D', '', 'g'), 10), '')
-    )
-  ) stored,
+  person_key text generated always as (public.lead_touch_person_key(email, phone)) stored,
 
   form_name text,
   form_id text,
@@ -104,7 +115,11 @@ returns trigger
 language plpgsql
 as $$
 declare
-  sync_cols text[] := array['ghl_record_id', 'ghl_synced_at', 'ghl_sync_attempts', 'ghl_sync_error', 'updated_at'];
+  -- Bookkeeping only: changing these alone is not a change to the touch.
+  -- ghl_contact_id picks which contact the record links to; it is not a field
+  -- on the GHL record, so learning it isn't a reason to push again.
+  sync_cols text[] := array['ghl_record_id', 'ghl_synced_at', 'ghl_sync_attempts', 'ghl_sync_error',
+                            'ghl_contact_id', 'outcome_checked_at', 'updated_at'];
 begin
   if (to_jsonb(new) - sync_cols) is distinct from (to_jsonb(old) - sync_cols) then
     new.updated_at := now();
@@ -129,13 +144,15 @@ create or replace function public.lead_touches_first_touch_before()
 returns trigger
 language plpgsql
 as $$
+declare
+  k text := public.lead_touch_person_key(new.email, new.phone);
 begin
-  if new.person_key is null then
+  if k is null then
     new.first_touch := null;
   else
     new.first_touch := not exists (
       select 1 from public.lead_touches t
-      where t.person_key = new.person_key
+      where t.person_key = k
         and t.occurred_at < new.occurred_at
     );
   end if;
