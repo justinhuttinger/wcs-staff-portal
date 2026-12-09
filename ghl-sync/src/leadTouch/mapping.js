@@ -21,6 +21,14 @@ const SOURCE_LABELS = {
 const blank = v => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
 const clean = v => (blank(v) ? null : String(v).trim());
 
+// Pages existing members use (manage / cancel their membership). A form there
+// is a member, not a lead, so it is never a Lead Touch.
+const MEMBER_HOSTS = /^(memberservices|cancel)\./i;
+function isMemberPage(url) {
+  if (blank(url)) return false;
+  try { return MEMBER_HOSTS.test(new URL(url).hostname); } catch { return false; }
+}
+
 function urlParam(url, key) {
   if (blank(url)) return null;
   try { return clean(new URL(url).searchParams.get(key)); } catch { return null; }
@@ -39,6 +47,7 @@ function submissionToTouch(sub, locationSlug, formNames = {}) {
   const a = o.lastAttributionSource || {};
   const u = o.eventData?.url_params || {};
   const pageUrl = clean(o.eventData?.page?.url || o.eventData?.documentURL);
+  if (isMemberPage(pageUrl)) return null;
   const pick = (...vals) => { for (const v of vals) if (!blank(v)) return String(v).trim(); return null; };
 
   return {
@@ -79,6 +88,7 @@ function contactToWebsiteTouch(c, locationSlug) {
   const a = c?.attribution_source;
   if (!c?.id || !c.created_at_ghl || !a || a.medium !== 'External Form') return null;
   const url = clean(a.url);
+  if (isMemberPage(url)) return null;
   return {
     source_record_id: `ghl_contact_first:${c.id}`,
     source_system: 'ghl_contact_attribution',

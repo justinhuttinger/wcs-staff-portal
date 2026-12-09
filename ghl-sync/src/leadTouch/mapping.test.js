@@ -81,3 +81,11 @@ test('walk-in record name and numeric fields', () => {
   assert.equal(p.days_to_join, 0);
   assert.equal(p.converted, 'yes');
 });
+
+test('member-site forms (memberservices, cancel) are not lead touches', () => {
+  const c = { id: 'c1', created_at_ghl: '2026-12-08T23:04:00Z', first_name: 'Test', email: 'test@example.com' };
+  assert.equal(contactToWebsiteTouch({ ...c, attribution_source: { medium: 'External Form', mediumId: 'Manage your membership', url: 'https://memberservices.westcoaststrength.com/' } }, 'salem'), null);
+  assert.equal(contactToWebsiteTouch({ ...c, attribution_source: { medium: 'External Form', mediumId: 'Cancel', url: 'https://cancel.westcoaststrength.com/x' } }, 'salem'), null);
+  assert.ok(contactToWebsiteTouch({ ...c, attribution_source: { medium: 'External Form', mediumId: 'Trial Form - Salem', url: 'https://westcoaststrength.com/salem/membership/' } }, 'salem'));
+  assert.equal(submissionToTouch({ id: 's1', createdAt: '2026-12-08T23:04:00Z', formId: 'f1', others: { eventData: { page: { url: 'https://memberservices.westcoaststrength.com/' } } } }, 'salem'), null);
+});
