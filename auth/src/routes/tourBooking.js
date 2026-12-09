@@ -23,6 +23,7 @@ const { ghlFetch } = require('../services/ghlClient')
 const { supabaseAdmin } = require('../services/supabase')
 const { CAL_VERSION, cached, bookableDays, slotsFor, slotsByDate } = require('../lib/ghlBooking')
 const { linkedContact, publicName } = require('../lib/ghlContactLink')
+const { flowVariant, renderFlowPage, clubAddress } = require('../lib/bookingFlowPage')
 
 const router = Router()
 
@@ -91,6 +92,9 @@ const PAGE_PATH = path.join(__dirname, '..', 'public', 'tourBooking.html')
 let template = null
 
 function renderPage(req, res, slug) {
+  // ?v=steps|quick|express: the redesigned page (see lib/bookingFlowPage).
+  const variant = slug && flowVariant(req.query.v)
+  if (variant) return renderFlowPage(req, res, { kind: 'tour', slug, variant })
   try {
     if (!template || process.env.NODE_ENV !== 'production') {
       template = fs.readFileSync(PAGE_PATH, 'utf8')
@@ -113,6 +117,12 @@ router.get('/logo.png', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'assets', 'logo.png'))
 })
 
+// 128px copy for the redesigned page (8 KB instead of 105 KB).
+router.get('/logo-sm.webp', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=604800')
+  res.sendFile(path.join(__dirname, '..', 'assets', 'logo-sm.webp'))
+})
+
 // ---------------------------------------------------------------------------
 // API
 // ---------------------------------------------------------------------------
@@ -126,9 +136,9 @@ router.get('/api/config', readLimiter, async (req, res) => {
   if (!loc) return res.status(400).json({ error: 'Unknown location' })
   try {
     if (req.query.refresh) delete calendarCache[loc.slug]
-    const calendar = await getTourCalendar(loc)
+    const [calendar, address] = await Promise.all([getTourCalendar(loc), clubAddress(loc)])
     res.json({
-      location: { slug: loc.slug, name: loc.name },
+      location: { slug: loc.slug, name: loc.name, address },
       calendar: {
         id: calendar.id,
         name: calendar.name,

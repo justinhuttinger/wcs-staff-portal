@@ -193,3 +193,24 @@ test('the per-club page renders with the mount base and club baked in', async ()
   assert.ok(!r.body.includes('{{WIDGET_'), 'no unfilled placeholders')
   assert.equal((await call('GET', '/tour/nowhere')).status, 404)
 })
+
+test('?v= serves the redesigned page for that layout; no or unknown v keeps the old one', async () => {
+  for (const [v, want] of [['steps', 'steps'], ['quick', 'quick'], ['express', 'express'], ['b', 'quick']]) {
+    const r = await call('GET', `/tour/salem?v=${v}&c=abc123def456`)
+    assert.equal(r.status, 200)
+    assert.match(r.body, new RegExp(`var VARIANT = '${want}'`))
+    assert.match(r.body, /var KIND = 'tour'/)
+    assert.match(r.body, /var LOC = 'salem'/)
+    assert.ok(!r.body.includes('{{FLOW_'), 'no unfilled placeholders')
+  }
+  for (const url of ['/tour/salem', '/tour/salem?v=nope']) {
+    const r = await call('GET', url)
+    assert.ok(!r.body.includes('var VARIANT'), url)
+    assert.match(r.body, /var API = '\/tour'/)
+  }
+})
+
+test('the small logo is served for the redesigned page', async () => {
+  const r = await call('GET', '/tour/logo-sm.webp')
+  assert.equal(r.status, 200)
+})
