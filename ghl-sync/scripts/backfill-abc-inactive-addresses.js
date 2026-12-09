@@ -29,7 +29,7 @@ function db() {
   return _supabase;
 }
 
-const CLUBS = require('../src/config/clubs.json').clubs.filter(c => c.active).map(c => c.clubNumber);
+const CLUBS = require('../src/config/clubs').activeClubs().map(c => c.clubNumber);
 const BATCH = 250;
 const HORIZON_DAYS = 730;
 

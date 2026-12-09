@@ -31,7 +31,7 @@ require('dotenv').config()
 const { fetchAllABCMembers } = require('../src/abc/client')
 const { planGhosts } = require('../src/abc/ghostMembers')
 
-const CLUBS = require('../src/config/clubs.json').clubs.filter(c => c.active).map(c => c.clubNumber)
+const CLUBS = require('../src/config/clubs').activeClubs().map(c => c.clubNumber)
 const PAGE = 1000
 
 let _supabase = null
