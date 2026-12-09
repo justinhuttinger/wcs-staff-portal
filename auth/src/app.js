@@ -413,6 +413,14 @@ app.listen(PORT, () => {
     console.error('[dayOneIntegrity] failed to start:', err.message)
   }
 
+  // Daily ABC Arcus SFTP pull of the month-to-date Revenue by Profit Center
+  // export. Opt-in via REVENUE_SFTP_ENABLED=true.
+  try {
+    require('./services/revenueSftp').start()
+  } catch (err) {
+    console.error('[revenueSftp] failed to start:', err.message)
+  }
+
   // Monthly Meta ad spend by club, emailed on the 1st at 7am Pacific.
   // Opt-in via META_SPEND_EMAIL_ENABLED=true.
   try {
