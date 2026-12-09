@@ -78,8 +78,10 @@ create trigger tour_intakes_lead_touch
   on public.tour_intakes
   for each row execute function public.lead_touch_from_tour_intake();
 
--- Backfill every walk-in so far, oldest first so first_touch is right on insert.
--- Re-running is harmless (keyed on source_record_id).
+-- Backfill, oldest first so first_touch is right on insert. Applied 2026-12-09
+-- for December 2026 only (Justin: "only this month for now"); drop the date
+-- filter and re-run to load the rest. Re-running is harmless (keyed on
+-- source_record_id).
 insert into public.lead_touches (
   source_record_id, source_system, source_type, occurred_at, location_slug,
   ghl_contact_id, contact_name, email, phone,
@@ -96,6 +98,7 @@ select
 from public.tour_intakes ti
 join public.locations l on l.id = ti.location_id
 left join public.clubs c on c.ghl_location_id = l.ghl_location_id
+where ti.received_at >= timestamptz '2026-12-01 00:00 America/Los_Angeles'
 order by ti.received_at
 on conflict (source_record_id) do nothing;
 
