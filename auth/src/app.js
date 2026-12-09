@@ -105,6 +105,7 @@ app.use('/club-calendar', require('./routes/clubCalendar'))
 app.use('/club-memo', require('./routes/clubMemo'))
 app.use('/webhooks', require('./routes/webhooks'))
 app.use('/webhooks', require('./routes/metaCapi'))
+app.use('/webhooks', require('./routes/leadTouchWebhook'))
 // Same module, second mount: the Gravity Forms lead route answers at
 // /meta/lead. One CAPI implementation, one place hashing happens.
 app.use('/meta', require('./routes/metaCapi'))
