@@ -185,8 +185,8 @@ test('"Not you?": no contactId, so the typed person is upserted and booked', asy
   assert.equal(calls.find(c => c.path === '/calendars/events/appointments').body.contactId, 'NEWCONTACT1')
 })
 
-test('the per-club page renders with the mount base and club baked in', async () => {
-  const r = await call('GET', '/tour/salem')
+test('the classic per-club page renders with the mount base and club baked in', async () => {
+  const r = await call('GET', '/tour/salem?v=classic')
   assert.equal(r.status, 200)
   assert.match(r.body, /var API = '\/tour'/)
   assert.match(r.body, /location: 'salem'/)
@@ -194,7 +194,7 @@ test('the per-club page renders with the mount base and club baked in', async ()
   assert.equal((await call('GET', '/tour/nowhere')).status, 404)
 })
 
-test('?v= serves the redesigned page for that layout; no or unknown v keeps the old one', async () => {
+test('the redesigned page is the default (Steps); ?v= picks a layout; ?v=classic is the old page', async () => {
   for (const [v, want] of [['steps', 'steps'], ['quick', 'quick'], ['express', 'express'], ['b', 'quick']]) {
     const r = await call('GET', `/tour/salem?v=${v}&c=abc123def456`)
     assert.equal(r.status, 200)
@@ -203,11 +203,13 @@ test('?v= serves the redesigned page for that layout; no or unknown v keeps the 
     assert.match(r.body, /var LOC = 'salem'/)
     assert.ok(!r.body.includes('{{FLOW_'), 'no unfilled placeholders')
   }
-  for (const url of ['/tour/salem', '/tour/salem?v=nope']) {
+  for (const url of ['/tour/salem', '/tour/salem?v=nope', '/tour/?location=salem']) {
     const r = await call('GET', url)
-    assert.ok(!r.body.includes('var VARIANT'), url)
-    assert.match(r.body, /var API = '\/tour'/)
+    assert.match(r.body, /var VARIANT = 'steps'/, url)
   }
+  const old = await call('GET', '/tour/salem?v=classic')
+  assert.ok(!old.body.includes('var VARIANT'))
+  assert.match(old.body, /var API = '\/tour'/)
 })
 
 test('the small logo is served for the redesigned page', async () => {

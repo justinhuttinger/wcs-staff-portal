@@ -27,15 +27,15 @@ async function get(urlPath) {
   } finally { server.close() }
 }
 
-test('staff link turns the team member picker on', async () => {
-  const r = await get('/dayone/salem/staff')
+test('classic staff link turns the team member picker on', async () => {
+  const r = await get('/dayone/salem/staff?v=classic')
   assert.equal(r.status, 200)
   assert.match(r.body, /var STAFF = '1' === '1'/)
   assert.match(r.body, /WIDGET_LOCATION|var S = \{[\s\S]*location: 'salem'/)
 })
 
-test('member link leaves it off', async () => {
-  const r = await get('/dayone/salem')
+test('classic member link leaves it off', async () => {
+  const r = await get('/dayone/salem?v=classic')
   assert.equal(r.status, 200)
   assert.match(r.body, /var STAFF = '' === '1'/)
 })
@@ -51,5 +51,14 @@ test('?v= redesigned page keeps the staff flag on /staff and off on the member l
   assert.match(staff.body, /var STAFF = '1' === '1'/)
   const member = await get('/dayone/salem?v=express')
   assert.match(member.body, /var VARIANT = 'express'/)
+  assert.match(member.body, /var STAFF = '' === '1'/)
+})
+
+test('without ?v= the staff and member links get the Steps page', async () => {
+  const staff = await get('/dayone/salem/staff')
+  assert.match(staff.body, /var VARIANT = 'steps'/)
+  assert.match(staff.body, /var STAFF = '1' === '1'/)
+  const member = await get('/dayone/salem')
+  assert.match(member.body, /var VARIANT = 'steps'/)
   assert.match(member.body, /var STAFF = '' === '1'/)
 })

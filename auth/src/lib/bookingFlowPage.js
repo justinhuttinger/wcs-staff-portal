@@ -3,12 +3,11 @@
 // routers; the server tells it which one it is, which layout to use and whether
 // this is the staff link.
 //
-// Three layouts, picked with ?v= so they can be compared on live data before
-// one becomes the default:
+// Three layouts, picked with ?v=. Steps is the default (chosen 2026-12-09):
 //   steps   - guided: day, then time, then details, one screen each
 //   quick   - one page: day strip + times, details slide up in a sheet
 //   express - soonest times first, full picker one tap away
-// Without ?v= the routers keep serving the original pages.
+// ?v=classic serves the original pre-redesign page, kept as a fallback.
 const path = require('path')
 const fs = require('fs')
 
@@ -16,11 +15,14 @@ const VARIANTS = ['steps', 'quick', 'express']
 const PAGE_PATH = path.join(__dirname, '..', 'public', 'bookingFlow.html')
 let template = null
 
+// The layout for a ?v= value, or null for the original page (?v=classic).
+// No value, or one we don't know, gets Steps.
 function flowVariant(raw) {
   const v = String(raw || '').toLowerCase()
+  if (v === 'classic') return null
   if (VARIANTS.includes(v)) return v
   // Short aliases so a hand-typed test link still works.
-  return { a: 'steps', b: 'quick', c: 'express', 1: 'steps', 2: 'quick', 3: 'express' }[v] || null
+  return { a: 'steps', b: 'quick', c: 'express', 1: 'steps', 2: 'quick', 3: 'express' }[v] || 'steps'
 }
 
 function renderFlowPage(req, res, { kind, slug, staff = false, variant }) {

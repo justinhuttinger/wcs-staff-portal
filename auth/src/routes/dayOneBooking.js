@@ -220,7 +220,8 @@ let pageTemplate = null
 // `staff` is the /:location/staff link the portal and launcher open: it adds
 // the "Booking Team Member" picker. Members get the page without it.
 function renderPage(req, res, slug, staff = false) {
-  // ?v=steps|quick|express: the redesigned page (see lib/bookingFlowPage).
+  // The redesigned page (Steps unless ?v= says otherwise; ?v=classic is the
+  // original page). See lib/bookingFlowPage.
   const variant = slug && flowVariant(req.query.v)
   if (variant) return renderFlowPage(req, res, { kind: 'dayone', slug, staff, variant })
   try {
