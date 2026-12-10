@@ -2,6 +2,8 @@
 // Real drink / snack / protein bar names and prices for the practice POS,
 // read from inventory_items (synced from ABC) at attempt time. Never
 // committed to the repo. Items stocked at 2+ clubs only, most common price.
+const { fetchAll } = require('../../lib/supabaseFetchAll')
+
 const CATEGORIES = ['Drinks', 'Snacks', 'PROTEIN BARS']
 
 function summarizeCatalog(rows, perCategory = 40) {
@@ -31,15 +33,16 @@ function summarizeCatalog(rows, perCategory = 40) {
 let cache = { at: 0, value: null }
 const TTL_MS = 10 * 60 * 1000
 
-async function loadCatalog(supabaseAdmin) {
-  if (cache.value && Date.now() - cache.at < TTL_MS) return cache.value
-  const { data, error } = await supabaseAdmin.from('inventory_items')
+// Pages past PostgREST's 1000-row cap (fetchAll), ordered so pages are stable.
+async function loadCatalog(supabaseAdmin, { fresh = false, perCategory } = {}) {
+  if (!fresh && cache.value && Date.now() - cache.at < TTL_MS) return cache.value
+  const rows = await fetchAll(supabaseAdmin.from('inventory_items')
     .select('item_name, category, abc_unit_price, club_number')
     .in('category', CATEGORIES).eq('archived', false).gt('abc_unit_price', 0)
-    .limit(10000)
-  if (error) throw new Error(error.message)
-  cache = { at: Date.now(), value: summarizeCatalog(data) }
-  return cache.value
+    .order('id', { ascending: true }))
+  const value = summarizeCatalog(rows, perCategory)
+  if (!fresh) cache = { at: Date.now(), value }
+  return value
 }
 
 module.exports = { summarizeCatalog, loadCatalog, CATEGORIES }

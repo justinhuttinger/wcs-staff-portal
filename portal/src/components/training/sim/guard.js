@@ -13,3 +13,21 @@ export function singleFlight(fn) {
     }
   }
 }
+
+// For loads where only the newest request matters (switching GHL/ABC, Reset):
+// latest(promise) resolves { current, value }. `current` is false when a newer
+// request started meanwhile, so the caller ignores the stale result. Errors
+// from a stale request are swallowed; errors from the latest one are thrown.
+export function latestOnly() {
+  let seq = 0
+  return async (promise) => {
+    const mine = ++seq
+    try {
+      const value = await promise
+      return { current: mine === seq, value }
+    } catch (err) {
+      if (mine !== seq) return { current: false, value: undefined }
+      throw err
+    }
+  }
+}

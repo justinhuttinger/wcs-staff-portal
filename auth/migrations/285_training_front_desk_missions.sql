@@ -32,7 +32,7 @@ insert into public.training_missions (key, system, title, sort, config) values
     "hints": [
       "Search their last name in Club Check In.",
       "More than one member has that last name. Match the first name before you pick.",
-      "Not sure? Ask for their birth year and check it against the list."
+      "Then check the photo on the Attended Check In page before they head in."
     ],
     "seed": {
       "members": [
@@ -94,7 +94,7 @@ insert into public.training_missions (key, system, title, sort, config) values
     ],
     "seed": {
       "feed": 6, "extra_members": 6,
-      "products": [{ "ref": "drink1", "category": "Drinks" }],
+      "products": [{ "ref": "drink1", "category": "Drinks", "max_price": 9.99 }],
       "shelf": 18
     },
     "checks": [

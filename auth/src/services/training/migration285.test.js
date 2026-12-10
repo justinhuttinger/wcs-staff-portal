@@ -34,8 +34,18 @@ test('every check uses a known type, weights sum to 100, and every ref exists in
   }
 })
 
-test('the two-drink cash mission always fits inside the $20 bill', () => {
+test('the same-name mission hints only at what the trainee can see', () => {
+  const m = missions.find(x => x.key === 'fd_checkin_same_name')
+  assert.ok(m.config.hints.every(h => !/birth year/i.test(h)), 'trainee has no way to learn the birth year')
+})
+
+test('the two-drink cash mission always fits inside the $20 bill, even with pricey live drinks', () => {
   const m = missions.find(x => x.key === 'fd_pos_cash_change')
+  const catalog = [{ name: 'Big Jug', category: 'Drinks', price: 14 }, { name: 'Can', category: 'Drinks', price: 4 }]
+  for (let i = 0; i < 10; i++) {
+    const w = buildWorld(m.config.seed, Math.random, new Date(), { catalog })
+    assert.ok(w.products.find(p => p.ref === 'drink1').price * 2 <= 20)
+  }
   const w = buildWorld(m.config.seed)
   const drink = w.products.find(p => p.ref === 'drink1')
   const state = { ...w, sales: [{ id: 's', member_id: null, lines: [{ product_id: drink.id, qty: 2 }], tender: 'cash', cash_tendered: 20 }] }

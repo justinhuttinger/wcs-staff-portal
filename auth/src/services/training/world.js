@@ -126,9 +126,11 @@ function buildMembers(seed, rand, used) {
 function buildProducts(seed, rand, catalog) {
   const live = Array.isArray(catalog) ? catalog.filter(c => c && c.name && Number(c.price) > 0) : []
   const usedNames = new Set()
-  const fromCategory = (category) => {
+  // max_price keeps a slot affordable (e.g. two drinks must fit a $20 bill).
+  const fromCategory = (category, maxPrice) => {
+    const cap = Number(maxPrice) > 0 ? Number(maxPrice) : Infinity
     for (const pool of [live, FALLBACK_CATALOG]) {
-      const options = pool.filter(c => c.category === category && !usedNames.has(c.name))
+      const options = pool.filter(c => c.category === category && !usedNames.has(c.name) && Number(c.price) <= cap)
       if (options.length) return pick(options, rand)
     }
     return null
@@ -139,7 +141,7 @@ function buildProducts(seed, rand, catalog) {
   }
   const products = []
   for (const p of seed.products || []) {
-    const c = fromCategory(p.category)
+    const c = fromCategory(p.category, p.max_price)
     if (c) products.push(toProduct(c, p.ref))
   }
   const pool = [...live, ...FALLBACK_CATALOG].filter(c => !usedNames.has(c.name))
@@ -208,7 +210,7 @@ function buildWorld(seedTemplate, rand = Math.random, now = new Date(), opts = {
 function renderText(text, world) {
   if (text == null) return ''
   const vars = (world && world.vars) || {}
-  return String(text).replace(/\{\{\s*([\w.]+)\s*\}\}/g, (m, key) => (key in vars ? String(vars[key]) : m))
+  return String(text).replace(/\{\{\s*([\w.]+)\s*\}\}/g, (m, key) => (Object.hasOwn(vars, key) ? String(vars[key]) : m))
 }
 
 module.exports = { buildWorld, renderText, FALLBACK_CATALOG }

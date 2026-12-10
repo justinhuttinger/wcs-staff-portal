@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { trainingApi } from './trainingApi'
 import { initSim, dispatchSim } from './sim/store'
-import { singleFlight } from './sim/guard'
+import { singleFlight, latestOnly } from './sim/guard'
 import MissionBar from './MissionBar'
 import ResultPanel from './ResultPanel'
 import PracticeWorkspace from './PracticeWorkspace'
@@ -85,13 +85,16 @@ export default function TrainingApp({ onBack }) {
   }, [])
   useEffect(() => { loadMissions() }, [loadMissions])
 
+  // Only the newest sandbox load lands (GHL -> Back -> ABC, or double Reset).
+  const latestSandbox = useMemo(() => latestOnly(), [])
   const openSystem = async (k) => {
     setError('')
     setSystem(k)
     setSandbox(null)
     try {
-      const { world } = await trainingApi.sandbox(k)
-      setSandbox(initSim(world))
+      const { current, value } = await latestSandbox(trainingApi.sandbox(k))
+      if (!current) return
+      setSandbox(initSim(value.world))
       setSandboxKey(n => n + 1)
     } catch (e) { setError(e.message) }
   }
@@ -134,7 +137,10 @@ export default function TrainingApp({ onBack }) {
 
   const back = () => {
     if (attempt) return leaveMission(false)
-    if (system) { setSystem(null); setSandbox(null); setDrawer(false); return }
+    if (system) {
+      latestSandbox(Promise.resolve(null)) // supersede any load still in flight
+      setSystem(null); setSandbox(null); setDrawer(false); return
+    }
     onBack()
   }
 

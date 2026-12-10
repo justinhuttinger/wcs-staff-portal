@@ -99,6 +99,22 @@ test('an empty catalog falls back to the built-in generic list', () => {
   assert.ok(FALLBACK_CATALOG.some(c => c.name === drink.name && c.category === 'Drinks'))
 })
 
+test('max_price keeps an expensive live item out of a product slot', () => {
+  const pricey = [{ name: 'Huge Tub', category: 'Drinks', price: 59.99 }, { name: 'Cheap Can', category: 'Drinks', price: 3 }]
+  for (let i = 0; i < 20; i++) {
+    const w = buildWorld({ products: [{ ref: 'drink1', category: 'Drinks', max_price: 9.99 }] }, Math.random, new Date(), { catalog: pricey })
+    assert.equal(w.products[0].name, 'Cheap Can')
+  }
+  // nothing live under the cap: the fallback list still fills the slot
+  const w = buildWorld({ products: [{ ref: 'drink1', category: 'Drinks', max_price: 9.99 }] }, Math.random, new Date(), { catalog: [pricey[0]] })
+  assert.ok(w.products[0].price <= 9.99)
+})
+
+test('renderText ignores inherited names like {{constructor}}', () => {
+  const w = buildWorld({}, Math.random, new Date())
+  assert.equal(renderText('{{constructor}} {{toString}}', w), '{{constructor}} {{toString}}')
+})
+
 test('renderText fills {{ref.field}} and leaves unknown refs visible', () => {
   const w = buildWorld(fdSeed, Math.random, new Date(), { catalog })
   const t = w.members.find(m => m.ref === 'target')

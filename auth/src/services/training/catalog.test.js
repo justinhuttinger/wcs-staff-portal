@@ -16,6 +16,23 @@ test('keeps items stocked at 2+ clubs, uses the most common price, normalises na
   ])
 })
 
+test('loadCatalog pages past the 1000-row reply cap', async () => {
+  const { loadCatalog } = require('./catalog')
+  // 1500 rows: item N stocked at clubs A and B. A non-paging read would see only the first 1000.
+  const all = []
+  for (let i = 0; i < 750; i++) all.push(row('Late Item ' + i, 'Drinks', '2.00', 'A'), row('Late Item ' + i, 'Drinks', '2.00', 'B'))
+  all.reverse()
+  const ranges = []
+  const query = {
+    select() { return this }, in() { return this }, eq() { return this }, gt() { return this }, order() { return this },
+    range(from, to) { ranges.push([from, to]); return Promise.resolve({ data: all.slice(from, Math.min(to + 1, 1000 * (ranges.length))), error: null }) },
+  }
+  const fake = { from: () => query }
+  const out = await loadCatalog(fake, { fresh: true, perCategory: 1000 })
+  assert.ok(ranges.length >= 2, 'read more than one page')
+  assert.equal(out.length, 750)
+})
+
 test('drops zero/blank prices and unknown categories, caps each category', () => {
   const rows = []
   for (let i = 0; i < 200; i++) rows.push(row('Item ' + i, 'Drinks', '2.00', '1'), row('Item ' + i, 'Drinks', '2.00', '2'))
