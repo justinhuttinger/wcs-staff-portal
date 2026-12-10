@@ -117,6 +117,14 @@ function renderPage(req, res, type) {
 
 router.get('/', (req, res) => renderPage(req, res, TYPES.meetjustin))
 
+// Transparent badge (no white disc) in black and white, for light and dark
+// backgrounds. Cut from the brand logo files.
+router.get('/badge-:color.webp', (req, res, next) => {
+  if (!['black', 'white'].includes(req.params.color)) return next()
+  res.set('Cache-Control', 'public, max-age=604800')
+  res.sendFile(path.join(__dirname, '..', 'assets', `badge-${req.params.color}.webp`))
+})
+
 router.get('/logo.png', (req, res) => {
   res.sendFile(path.join(__dirname, '..', 'assets', 'logo.png'))
 })
