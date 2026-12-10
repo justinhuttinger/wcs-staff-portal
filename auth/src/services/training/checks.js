@@ -143,4 +143,6 @@ function gradeAttempt(mission, seedWorld, finalState, actionLog) { // eslint-dis
   return { score, passed: score >= PASS_MARK, results }
 }
 
-module.exports = { gradeAttempt, PASS_MARK }
+const CHECK_TYPES = [...Object.keys(EVALUATORS), ...Object.keys(FRONT_DESK)]
+
+module.exports = { gradeAttempt, PASS_MARK, CHECK_TYPES }
