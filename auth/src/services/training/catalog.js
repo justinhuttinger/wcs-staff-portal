@@ -6,7 +6,7 @@ const { fetchAll } = require('../../lib/supabaseFetchAll')
 
 const CATEGORIES = ['Drinks', 'Snacks', 'PROTEIN BARS']
 
-function summarizeCatalog(rows, perCategory = 40) {
+function summarizeCatalog(rows, perCategory = Infinity) {
   const byName = new Map()
   for (const r of rows || []) {
     if (!r || !CATEGORIES.includes(r.category)) continue
@@ -19,10 +19,11 @@ function summarizeCatalog(rows, perCategory = 40) {
     e.prices.set(price, (e.prices.get(price) || 0) + 1)
     byName.set(key, e)
   }
+  const seen = {}
   return [...byName.values()]
     .filter(e => e.clubs.size >= 2)
     .sort((a, b) => b.clubs.size - a.clubs.size || a.name.localeCompare(b.name))
-    .filter((e, _i, all) => all.filter(x => x.category === e.category).indexOf(e) < perCategory)
+    .filter((e) => { const k = e.category; seen[k] = (seen[k] || 0) + 1; return seen[k] <= perCategory })
     .map(e => ({
       name: e.name,
       category: e.category,

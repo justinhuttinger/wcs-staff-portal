@@ -17,6 +17,7 @@ export default defineConfig({
         help: resolve(__dirname, 'help.html'),
         upload: resolve(__dirname, 'upload.html'),
         share: resolve(__dirname, 'share.html'),
+        training: resolve(__dirname, 'training.html'),
       },
     },
   },

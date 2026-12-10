@@ -43,3 +43,9 @@ test('drops zero/blank prices and unknown categories, caps each category', () =>
   assert.ok(out.some(c => c.name === 'Chips'), 'a less-stocked category still makes the list')
   assert.ok(out.every(c => c.category !== 'Apparel' && c.price > 0))
 })
+
+test('summarizeCatalog keeps every item by default (no 40-per-category cap)', () => {
+  const rows = []
+  for (let i = 0; i < 120; i++) rows.push(row('Drink ' + i, 'Drinks', '3.00', 'A'), row('Drink ' + i, 'Drinks', '3.00', 'B'))
+  assert.equal(summarizeCatalog(rows).length, 120)
+})

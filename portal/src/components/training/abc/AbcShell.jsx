@@ -23,7 +23,7 @@ function Icon({ d }) {
 
 export default function AbcShell({ club, active, onNav, panel, children }) {
   return (
-    <div className="flex flex-col h-full min-h-[600px] rounded-xl overflow-hidden border border-[#d6d6d6] bg-[#ebebeb] text-[#212121] text-[14px] font-[Roboto,Arial,sans-serif]">
+    <div className="flex flex-col h-full overflow-hidden bg-[#ebebeb] text-[#212121] text-[14px] font-[Roboto,Arial,sans-serif]">
       <header className="h-16 shrink-0 bg-[#1b1b1b] text-white flex items-center px-4 gap-4">
         <div className="w-10 h-10 rounded-full border-2 border-white/70 grid place-items-center text-[10px] font-bold tracking-tight">PC</div>
         <div className="text-[18px] font-bold ml-6">{club?.number}{club?.name}</div>

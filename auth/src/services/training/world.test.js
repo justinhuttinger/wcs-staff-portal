@@ -123,3 +123,14 @@ test('renderText fills {{ref.field}} and leaves unknown refs visible', () => {
   assert.equal(renderText('Hi {{nobody.name}}', w), 'Hi {{nobody.name}}')
   assert.equal(renderText(null, w), '')
 })
+
+test('a big sandbox has hundreds of unique people and every product it was given', () => {
+  const catalog = Array.from({ length: 600 }, (_, i) => ({ name: `Drink ${i}`, category: i % 2 ? 'Drinks' : 'Snacks', price: 2 + (i % 5) }))
+  const w = buildWorld({ members: [{ ref: 'a' }], extra_members: 400, extra_contacts: 300, contacts: [{ ref: 'lead' }], shelf: 'all' }, Math.random, new Date(), { catalog })
+  assert.equal(w.members.length, 401)
+  assert.equal(new Set(w.members.map(m => `${m.first_name} ${m.last_name}`)).size, 401)
+  assert.equal(w.contacts.length, 301)
+  assert.equal(new Set(w.contacts.map(c => c.phone)).size, 301, 'phones unique')
+  assert.ok(w.contacts.every(c => /^\(\d{3}\) 555-01\d{2}$/.test(c.phone) && c.email.endsWith('@example.com')))
+  assert.equal(w.products.length, 600 + require('./world').FALLBACK_CATALOG.length)
+})

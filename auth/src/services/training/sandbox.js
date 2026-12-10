@@ -14,6 +14,7 @@ const CRM_SANDBOX = {
     { ref: 'cold', tags: ['web lead'] },
     { ref: 'winback', tags: ['cancelled'] },
   ],
+  extra_contacts: 250,
   conversations: [
     { ref: 'lead1', unread: true, messages: [{ dir: 'in', body: 'Hi! Do you guys have a pool?', minutes_ago: 6 }] },
     { ref: 'lead2', unread: true, messages: [
@@ -44,15 +45,15 @@ const ABC_SANDBOX = {
     { ref: 'expired', membership_type: 'STUDENT', status: 'expired' },
     { ref: 'welcome', membership_type: 'PREMIUM', alerts: ['WELCOME'] },
   ],
-  feed: 8,
-  extra_members: 12,
+  feed: 12,
+  extra_members: 350,
   products: [
     { ref: 'drink1', category: 'Drinks' },
     { ref: 'drink2', category: 'Drinks' },
     { ref: 'snack1', category: 'Snacks' },
     { ref: 'bar1', category: 'PROTEIN BARS' },
   ],
-  shelf: 20,
+  shelf: 'all', // the whole live drinks / snacks / bars catalog
 }
 
 const SANDBOXES = { crm: CRM_SANDBOX, abc: ABC_SANDBOX }
