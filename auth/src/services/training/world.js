@@ -13,10 +13,19 @@ const crypto = require('node:crypto')
 
 const FIRST = ['Dana', 'Marcus', 'Priya', 'Tyler', 'Megan', 'Luis', 'Hannah', 'Jordan', 'Kayla', 'Devin',
   'Rosa', 'Caleb', 'Nina', 'Owen', 'Brianna', 'Eli', 'Sofia', 'Trevor', 'Alyssa', 'Mateo', 'Grace', 'Isaac',
-  'Chloe', 'Andre', 'Lena', 'Ruben', 'Tessa', 'Wyatt', 'Jada', 'Felix']
+  'Chloe', 'Andre', 'Lena', 'Ruben', 'Tessa', 'Wyatt', 'Jada', 'Felix', 'Amara', 'Blake', 'Camila', 'Dominic',
+  'Elena', 'Gavin', 'Harper', 'Ivan', 'Jasmine', 'Kai', 'Lauren', 'Miles', 'Natalie', 'Omar', 'Paige', 'Quinn',
+  'Riley', 'Sienna', 'Tobias', 'Uma', 'Victor', 'Willa', 'Xavier', 'Yara', 'Zane', 'Abby', 'Brandon', 'Cora',
+  'Derek', 'Emma', 'Finn', 'Gemma', 'Hector', 'Iris', 'Jace', 'Kendra', 'Logan', 'Maya', 'Nolan', 'Olivia',
+  'Preston', 'Rachel', 'Sam', 'Tara', 'Vince', 'Whitney', 'Aaron', 'Bella', 'Colin', 'Daisy', 'Ethan', 'Fiona',
+  'Garrett', 'Hailey', 'Jonah', 'Keira', 'Landon', 'Mia', 'Nathan', 'Piper']
 const LAST = ['Reyes', 'Nguyen', 'Carter', 'Brooks', 'Patel', 'Hughes', 'Foster', 'Ramirez', 'Kim', 'Sullivan',
   'Ortiz', 'Bennett', 'Walsh', 'Coleman', 'Price', 'Jenkins', 'Morales', 'Hayes', 'Fischer', 'Lam',
-  'Doyle', 'Vargas', 'Pruitt', 'Lindqvist']
+  'Doyle', 'Vargas', 'Pruitt', 'Lindqvist', 'Abbott', 'Barrett', 'Castillo', 'Dalton', 'Ellison', 'Fuentes',
+  'Garner', 'Holloway', 'Ingram', 'Jacobs', 'Keller', 'Lowery', 'Mercer', 'Nash', 'Osborne', 'Parsons', 'Quintero',
+  'Rhodes', 'Sandoval', 'Tran', 'Underwood', 'Vance', 'Whitaker', 'Yates', 'Zamora', 'Alvarez', 'Bishop', 'Crane',
+  'Delgado', 'Emerson', 'Fleming', 'Gibbs', 'Hensley', 'Iverson', 'Jensen', 'Kerr', 'Lucero', 'Maddox', 'Norris',
+  'Ochoa', 'Pittman', 'Rowe', 'Shepard', 'Tucker', 'Valdez', 'Weber', 'Young', 'Zimmer']
 
 const MEMBERSHIP_TYPES = ['SINGLE', 'SINGLE', 'SINGLE', 'PREMIUM', 'STUDENT', 'COUPLE', 'SENIOR']
 
@@ -60,15 +69,20 @@ function uniqueName(rand, used, last) {
 const money = (n) => `$${Number(n).toFixed(2)}`
 const ago = (now, minutes) => new Date(now.getTime() - minutes * 60000).toISOString()
 
+// Fictional numbers only: 555-0100..0199 in a few Oregon/Washington area codes.
+const AREA_CODES = ['503', '971', '541', '458', '360']
+const fakePhone = (i) => `(${AREA_CODES[Math.floor(i / 100) % AREA_CODES.length]}) 555-01${String(i % 100).padStart(2, '0')}`
+
 function buildContacts(seed, rand, used) {
-  return (seed.contacts || []).map((c, i) => {
+  const specs = [...(seed.contacts || []), ...Array.from({ length: Number(seed.extra_contacts || 0) }, () => ({}))]
+  return specs.map((c, i) => {
     const [first, last] = c.first_name && c.last_name ? [c.first_name, c.last_name] : uniqueName(rand, used)
     return {
       id: crypto.randomUUID(),
-      ref: c.ref,
+      ref: c.ref || null,
       first_name: first,
       last_name: last,
-      phone: `(503) 555-01${String(i % 100).padStart(2, '0')}`,
+      phone: fakePhone(i),
       email: `${first}.${last}`.toLowerCase().replace(/[^a-z.]/g, '') + '@example.com',
       tags: [...(c.tags || [])],
       notes: [...(c.notes || [])],
@@ -145,7 +159,9 @@ function buildProducts(seed, rand, catalog) {
     if (c) products.push(toProduct(c, p.ref))
   }
   const pool = [...live, ...FALLBACK_CATALOG].filter(c => !usedNames.has(c.name))
-  for (let i = 0; i < Number(seed.shelf || 0) && pool.length; i++) {
+  // shelf: N random extras, or 'all' for the whole catalog (free play).
+  const shelf = seed.shelf === 'all' ? pool.length : Number(seed.shelf || 0)
+  for (let i = 0; i < shelf && pool.length; i++) {
     const c = pool.splice(pickIndex(pool.length, rand), 1)[0]
     if (!usedNames.has(c.name)) products.push(toProduct(c))
   }

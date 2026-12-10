@@ -22,7 +22,7 @@ function Icon({ d, className = 'w-[18px] h-[18px]' }) {
 
 export default function CrmShell({ active = 'conversations', onNav, notice, children }) {
   return (
-    <div className="flex h-full min-h-[560px] rounded-xl overflow-hidden border border-[#d0d5dd] bg-white text-[#101828] text-[13px]">
+    <div className="flex h-full overflow-hidden bg-white text-[#101828] text-[13px]">
       <nav className="w-[208px] shrink-0 bg-[#1d2939] text-[#d0d5dd] flex flex-col">
         <div className="px-3 py-3 border-b border-white/10">
           <div className="rounded-md bg-white/10 px-2.5 py-2">
