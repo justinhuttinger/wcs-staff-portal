@@ -95,3 +95,81 @@ test('missing or garbage final state grades as zero without throwing', () => {
   assert.equal(gradeAttempt(mission, seedWorld, null, null).score, 0)
   assert.equal(gradeAttempt(mission, seedWorld, { conversations: 'x' }, []).score, 0)
 })
+
+// ---- Front desk (PR 2) ----
+const fdWorld = {
+  now: '2026-12-10T18:00:00.000Z',
+  contacts: [], conversations: [],
+  members: [
+    { id: 'm1', ref: 'target', first_name: 'Owen', last_name: 'Pruitt', barcode: '211111', status: 'active' },
+    { id: 'm2', ref: 'twin', first_name: 'Jada', last_name: 'Pruitt', barcode: '222222', status: 'active' },
+    { id: 'm9', ref: null, first_name: 'Eli', last_name: 'Kim', barcode: '299999', status: 'active' },
+  ],
+  products: [
+    { id: 'p1', ref: 'drink1', name: 'Drink', category: 'Drinks', price: 3.5 },
+    { id: 'p2', ref: 'snack1', name: 'Bar', category: 'Snacks', price: 2.75 },
+  ],
+  checkins: [{ member_id: 'm9', at: '2026-12-10T17:50:00.000Z', via: 'barcode' }],
+  sales: [],
+}
+const after = (patch) => ({ ...fdWorld, ...patch })
+const ci = (...ids) => [...fdWorld.checkins, ...ids.map(id => ({ member_id: id, at: '2026-12-10T18:01:00.000Z', via: 'search' }))]
+const fdCheck = (checks) => ({ checks: checks.map((c, i) => ({ id: 'c' + i, weight: 10, label: 'L' + i, ...c })) })
+
+test('checked_in + no_wrong_checkins: right twin passes, wrong twin fails both', () => {
+  const m = fdCheck([{ type: 'checked_in', ref: 'target' }, { type: 'no_wrong_checkins', ref: 'target' }])
+  assert.equal(gradeAttempt(m, fdWorld, after({ checkins: ci('m1') }), []).score, 100)
+  assert.equal(gradeAttempt(m, fdWorld, after({ checkins: ci('m2') }), []).score, 0)
+  assert.equal(gradeAttempt(m, fdWorld, after({ checkins: ci('m2', 'm1') }), []).score, 50)
+  // the seed feed's check-in of m9 doesn't count as a wrong one
+  assert.equal(gradeAttempt(m, fdWorld, fdWorld, []).results[1].ok, true)
+})
+
+const sale = (o) => ({ id: 's1', member_id: null, lines: [{ product_id: 'p2', qty: 1 }], tender: 'card', cash_tendered: null, ...o })
+
+test('sale_items matches exact items and quantities, merging repeated lines', () => {
+  const m = fdCheck([{ type: 'sale_items', items: [{ ref: 'drink1', qty: 2 }, { ref: 'snack1', qty: 1 }] }])
+  const good = sale({ lines: [{ product_id: 'p1', qty: 1 }, { product_id: 'p2', qty: 1 }, { product_id: 'p1', qty: 1 }] })
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [good] }), []).score, 100)
+  const extra = sale({ lines: [{ product_id: 'p1', qty: 2 }, { product_id: 'p2', qty: 2 }] })
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [extra] }), []).score, 0)
+  assert.equal(gradeAttempt(m, fdWorld, fdWorld, []).score, 0)
+})
+
+test('sale_member: ref must be attached; null means a walk-in guest', () => {
+  const m = fdCheck([{ type: 'sale_member', ref: 'target' }])
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [sale({ member_id: 'm1' })] }), []).score, 100)
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [sale({ member_id: 'm2' })] }), []).score, 0)
+  const g = fdCheck([{ type: 'sale_member', ref: null }])
+  assert.equal(gradeAttempt(g, fdWorld, after({ sales: [sale({ member_id: null })] }), []).score, 100)
+})
+
+test('sale_tender accepts any listed tender', () => {
+  const m = fdCheck([{ type: 'sale_tender', tender: ['card', 'card_on_file'] }])
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [sale({ tender: 'card_on_file' })] }), []).score, 100)
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [sale({ tender: 'cash' })] }), []).score, 0)
+})
+
+test('cash_tendered checks the amount entered and that it covers the seed-priced total', () => {
+  const m = fdCheck([{ type: 'cash_tendered', amount: 20 }])
+  const lines = [{ product_id: 'p1', qty: 2 }]
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [sale({ tender: 'cash', cash_tendered: 20, lines })] }), []).score, 100)
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [sale({ tender: 'cash', cash_tendered: 10, lines })] }), []).score, 0)
+  // posted state can't make the items cheaper: prices come from the seed world
+  const cheap = after({ products: [{ id: 'p1', price: 1 }], sales: [sale({ tender: 'cash', cash_tendered: 5, lines })] })
+  const r = gradeAttempt(fdCheck([{ type: 'cash_tendered', amount: 5 }]), fdWorld, cheap, [])
+  assert.equal(r.score, 0)
+})
+
+test('one_sale fails on a duplicate charge', () => {
+  const m = fdCheck([{ type: 'one_sale' }])
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [sale({})] }), []).score, 100)
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [sale({}), sale({ id: 's2' })] }), []).score, 0)
+  assert.equal(gradeAttempt(m, fdWorld, fdWorld, []).score, 0)
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [sale({ lines: [] })] }), []).score, 0)
+})
+
+test('a ref pointing at a product works for sale checks without a contact', () => {
+  const m = fdCheck([{ type: 'sale_items', ref: 'drink1', items: [{ ref: 'drink1', qty: 1 }] }])
+  assert.equal(gradeAttempt(m, fdWorld, after({ sales: [sale({ lines: [{ product_id: 'p1', qty: 1 }] })] }), []).score, 100)
+})
