@@ -59,7 +59,7 @@ export function simReducer(state, action) {
         sales: [...(state.sales || []), {
           id: action.sale_id || `sale-${(state.sales || []).length + 1}`,
           member_id: action.member_id || null,
-          lines: (action.lines || []).filter(l => l && l.product_id && Number(l.qty) > 0).map(l => ({ product_id: l.product_id, qty: Number(l.qty) })),
+          lines: (action.lines || []).filter(l => l && l.product_id && Number(l.qty) > 0).map(saleLine),
           tender: action.tender,
           cash_tendered: action.cash_tendered ?? null,
           at: action.at || new Date().toISOString(),
@@ -77,15 +77,71 @@ export function dispatchSim(sim, action) {
 }
 
 // Money helpers for the POS, in cents so $3.50 x 3 is exactly $10.50.
+// Same maths as the real register (and as auth/.../training/checks.js):
+//   extended = unit x qty (an extended price override replaces it)
+//   discount = percent: round(extended x pct / 100) per line; fixed: min(amount, extended)
+//   pre-tax  = extended - discount;  total = sum(pre-tax) + tax (no sales tax here)
 const cents = (n) => Math.round(Number(n) * 100)
+const isAmount = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0
+
+function discountCents(d, extendedCents) {
+  if (!d || typeof d !== 'object') return 0
+  if (isAmount(d.pct)) return Math.round(extendedCents * Math.min(d.pct, 100) / 100)
+  if (isAmount(d.amount)) return Math.min(cents(d.amount), extendedCents)
+  return 0
+}
+
+function lineCents(line, listPrice) {
+  const qty = Math.max(0, Number(line && line.qty) || 0)
+  const unit = isAmount(line && line.unit_price) ? cents(line.unit_price) : cents(listPrice)
+  const extended = isAmount(line && line.extended) ? cents(line.extended) : unit * qty
+  const shownUnit = isAmount(line && line.extended) && qty ? Math.round(extended / qty) : unit
+  const discount = discountCents(line && line.discount, extended)
+  return { unit: shownUnit, extended, discount, preTax: extended - discount }
+}
+
+export function lineAmounts(line, listPrice) {
+  const c = lineCents(line, listPrice)
+  return { unit: c.unit / 100, extended: c.extended / 100, discount: c.discount / 100, preTax: c.preTax / 100 }
+}
+
+// Footer totals for a cart. Lines for products not in the world count as 0.
+export function saleTotals(products, lines) {
+  const price = Object.fromEntries((products || []).map(p => [p.id, p.price]))
+  let extended = 0
+  let discounts = 0
+  for (const l of lines || []) {
+    if (!(l && Object.hasOwn(price, l.product_id))) continue
+    const c = lineCents(l, price[l.product_id])
+    extended += c.extended
+    discounts += c.discount
+  }
+  const tax = 0
+  const total = extended - discounts
+  return { extended: extended / 100, discounts: discounts / 100, tax: tax / 100, total: total / 100, grand: (total + tax) / 100 }
+}
 
 export function cartTotal(products, lines) {
-  const price = Object.fromEntries((products || []).map(p => [p.id, cents(p.price)]))
-  return (lines || []).reduce((sum, l) => sum + (price[l.product_id] || 0) * (Number(l.qty) || 0), 0) / 100
+  return saleTotals(products, lines).grand
 }
 
 // Change owed, or null when the cash doesn't cover the total.
 export function changeDue(total, tendered) {
   const diff = cents(tendered) - cents(total)
   return diff >= 0 ? diff / 100 : null
+}
+
+// A sale line as stored: product + qty, plus only the register edits made.
+function saleLine(l) {
+  const out = { product_id: l.product_id, qty: Number(l.qty) }
+  if (isAmount(l.unit_price)) out.unit_price = l.unit_price
+  if (isAmount(l.extended)) out.extended = l.extended
+  const d = l.discount
+  if (d && typeof d === 'object' && (isAmount(d.pct) || isAmount(d.amount))) {
+    out.discount = isAmount(d.pct) ? { name: String(d.name || ''), pct: d.pct } : { name: String(d.name || ''), amount: d.amount }
+  }
+  if (l.waive_tax === true) out.waive_tax = true
+  const comm = Array.isArray(l.commissions) ? l.commissions.filter(c => c && c.employee) : []
+  if (comm.length) out.commissions = comm.map(c => ({ employee: String(c.employee), pct: Number(c.pct) || 0 }))
+  return out
 }

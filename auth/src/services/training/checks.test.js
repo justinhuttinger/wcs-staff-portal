@@ -173,3 +173,26 @@ test('a ref pointing at a product works for sale checks without a contact', () =
   const m = fdCheck([{ type: 'sale_items', ref: 'drink1', items: [{ ref: 'drink1', qty: 1 }] }])
   assert.equal(gradeAttempt(m, fdWorld, after({ sales: [sale({ lines: [{ product_id: 'p1', qty: 1 }] })] }), []).score, 100)
 })
+
+// ---- Register edits (ABC build sheet 5.1) ----
+test('cash_tendered uses the register maths: per-line discount rounding and price overrides', () => {
+  const w = { ...fdWorld, products: [{ id: 'ff', ref: 'a', price: 59.99 }, { id: 'gm', ref: 'b', price: 3.49 }] }
+  const lines = [{ product_id: 'ff', qty: 1, discount: { name: '25%', pct: 25 } }, { product_id: 'gm', qty: 1, extended: 1 }]
+  // total is 45.99: $46 covers it, $45.98 would not
+  const m = (amount) => fdCheck([{ type: 'cash_tendered', amount }])
+  assert.equal(gradeAttempt(m(46), w, { ...w, sales: [sale({ tender: 'cash', cash_tendered: 46, lines })] }, []).score, 100)
+  assert.equal(gradeAttempt(m(45.98), w, { ...w, sales: [sale({ tender: 'cash', cash_tendered: 45.98, lines })] }, []).score, 0)
+  // without the edits the same lines cost 63.48
+  const plain = lines.map(({ product_id, qty }) => ({ product_id, qty }))
+  assert.equal(gradeAttempt(m(50), w, { ...w, sales: [sale({ tender: 'cash', cash_tendered: 50, lines: plain })] }, []).score, 0)
+})
+
+test('cash_tendered: fixed discounts cap at the line, unit overrides multiply by qty, junk edits are ignored', () => {
+  const w = { ...fdWorld, products: [{ id: 'gm', ref: 'b', price: 3.49 }] }
+  const m = fdCheck([{ type: 'cash_tendered', amount: 5 }])
+  const pass = (lines) => gradeAttempt(m, w, { ...w, sales: [sale({ tender: 'cash', cash_tendered: 5, lines })] }, []).score
+  assert.equal(pass([{ product_id: 'gm', qty: 3, discount: { name: '25 DOLLARS OFF', amount: 25 } }]), 100)
+  assert.equal(pass([{ product_id: 'gm', qty: 2, unit_price: 2.5 }]), 100)
+  assert.equal(pass([{ product_id: 'gm', qty: 2, unit_price: 2.51 }]), 0)
+  assert.equal(pass([{ product_id: 'gm', qty: 2, unit_price: 'free', extended: -4, discount: { pct: 'x' } }]), 0)
+})

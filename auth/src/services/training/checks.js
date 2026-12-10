@@ -60,9 +60,28 @@ const newSales = (seedWorld, state) => arr(state.sales).slice(arr(seedWorld && s
 const lastSale = (seedWorld, state) => newSales(seedWorld, state).at(-1) || null
 const cents = (n) => Math.round(Number(n) * 100)
 
+const isAmount = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0
+
+// Same maths as the practice register (portal .../training/sim/store.js):
+// list price from the SEED world, then the trainee's line edits: unit or
+// extended price override, item discount (percent rounded per line to the
+// cent, fixed amounts capped at the line). No sales tax.
+function lineCents(line, listCents) {
+  const qty = Math.max(0, Number(line && line.qty) || 0)
+  const unit = isAmount(line && line.unit_price) ? cents(line.unit_price) : listCents
+  const extended = isAmount(line && line.extended) ? cents(line.extended) : unit * qty
+  const d = line && line.discount
+  let discount = 0
+  if (d && typeof d === 'object') {
+    if (isAmount(d.pct)) discount = Math.round(extended * Math.min(d.pct, 100) / 100)
+    else if (isAmount(d.amount)) discount = Math.min(cents(d.amount), extended)
+  }
+  return extended - discount
+}
+
 function saleTotalCents(seedWorld, sale) {
   const price = Object.fromEntries(arr(seedWorld && seedWorld.products).map(p => [p.id, cents(p.price)]))
-  return arr(sale && sale.lines).reduce((sum, l) => sum + (price[l.product_id] ?? Infinity) * Math.max(0, Number(l.qty) || 0), 0)
+  return arr(sale && sale.lines).reduce((sum, l) => sum + (l && Object.hasOwn(price, l.product_id) ? lineCents(l, price[l.product_id]) : Infinity), 0)
 }
 
 const FRONT_DESK = {
