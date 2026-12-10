@@ -285,6 +285,8 @@ app.use('/till', require('./routes/till'))
 app.use('/member-app', require('./routes/memberApp'))
 app.use('/exercises', require('./routes/exercises'))
 app.use('/coaching', require('./routes/coaching'))
+// Training simulator (practice missions). Distinct from /reports/training.
+app.use('/training', require('./routes/trainingSim').defaultRouter())
 app.use('/media', require('./routes/media'))
 app.use('/custom-fields', require('./routes/customFields'))
 app.use('/custom-values', require('./routes/customValues'))
