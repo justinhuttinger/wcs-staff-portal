@@ -19,7 +19,7 @@ on conflict (perm_key) do nothing;
 
 insert into role_tool_visibility (role, tool_key, visible)
 select r.role, 'training', true
-from (values ('team_member'), ('lead'), ('manager'), ('director'), ('corporate'), ('admin')) as r(role)
+from (values ('team_member'), ('lead'), ('manager'), ('marketing'), ('director'), ('corporate'), ('admin')) as r(role)
 on conflict (role, tool_key) do nothing;
 
 create table if not exists public.training_missions (
@@ -113,3 +113,5 @@ insert into public.training_missions (key, system, title, sort, config) values (
     ]
   }$json$::jsonb
 ) on conflict (key) do nothing;
+
+notify pgrst, 'reload schema';

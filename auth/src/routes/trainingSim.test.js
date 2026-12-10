@@ -1,6 +1,7 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const express = require('express')
+const crypto = require('node:crypto')
 const { createTrainingRouter } = require('./trainingSim')
 
 const MISSION = {
@@ -14,12 +15,11 @@ const MISSION = {
 
 function fakeStore() {
   const attempts = new Map()
-  let n = 0
   return {
     attempts,
     listMissions: async () => [MISSION],
     getMission: async (key) => (key === MISSION.key ? MISSION : null),
-    createAttempt: async (row) => { const a = { id: `a${++n}`, status: 'open', ...row }; attempts.set(a.id, a); return a },
+    createAttempt: async (row) => { const a = { id: crypto.randomUUID(), status: 'open', ...row }; attempts.set(a.id, a); return a },
     getAttempt: async (id) => attempts.get(id) || null,
     gradeAttemptIfOpen: async (id, staffId, patch) => {
       const a = attempts.get(id)
@@ -125,5 +125,13 @@ test('history lists only my graded attempts with their results', async () => {
     assert.equal(r.body.attempts[0].score, 0)
     assert.equal(r.body.attempts[0].world, undefined)
     assert.equal((await call('GET', '/attempts', null, 'u2')).body.attempts.length, 0)
+  })
+})
+
+test('a malformed attempt id is a 404 and never reaches the store', async () => {
+  const store = fakeStore()
+  store.getAttempt = async () => { throw new Error('invalid input syntax for type uuid') }
+  await withServer(store, async (call) => {
+    assert.equal((await call('POST', '/attempts/abc/submit', { final_state: {}, action_log: [] })).status, 404)
   })
 })

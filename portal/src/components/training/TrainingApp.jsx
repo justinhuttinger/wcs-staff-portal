@@ -4,9 +4,10 @@
 // home (mission cards) -> runner (mission bar + practice screen) -> result.
 // The practice world lives in this component for the attempt; Submit sends
 // the final state + action log and the server grades it.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { trainingApi } from './trainingApi'
 import { initSim, dispatchSim } from './sim/store'
+import { singleFlight } from './sim/guard'
 import MissionBar from './MissionBar'
 import ResultPanel from './ResultPanel'
 import CrmShell from './crm/CrmShell'
@@ -61,15 +62,19 @@ export default function TrainingApp({ onBack }) {
 
   const dispatch = useCallback((action) => setSim(s => dispatchSim(s, action)), [])
 
-  const submit = async () => {
-    if (!attempt || submitting) return
+  // Latest attempt + sim for the guarded submit (it is created once).
+  const live = useRef({ attempt: null, sim: null })
+  live.current = { attempt, sim }
+  const submit = useMemo(() => singleFlight(async () => {
+    const { attempt: a, sim: s } = live.current
+    if (!a || !s) return
     setSubmitting(true)
     setError('')
     try {
-      setResult(await trainingApi.submit(attempt.id, sim.state, sim.log))
+      setResult(await trainingApi.submit(a.id, s.state, s.log))
     } catch (e) { setError(e.message) }
     setSubmitting(false)
-  }
+  }), [])
 
   const backToList = () => {
     setAttempt(null)

@@ -12,7 +12,7 @@ const { Router } = require('express')
 const { buildWorld } = require('../services/training/world')
 const { gradeAttempt } = require('../services/training/checks')
 
-const UUIDISH = /^[\w-]{1,64}$/
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_BODY_ITEMS = 2000
 
 function publicMission(m) {
@@ -55,7 +55,7 @@ function createTrainingRouter({ store, guards = [] }) {
 
   router.post('/attempts/:id/submit', async (req, res) => {
     try {
-      if (!UUIDISH.test(req.params.id)) return res.status(404).json({ error: 'Attempt not found' })
+      if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Attempt not found' })
       const attempt = await store.getAttempt(req.params.id)
       if (!attempt || attempt.staff_id !== req.staff.id) return res.status(404).json({ error: 'Attempt not found' })
       if (attempt.status !== 'open') return res.status(409).json({ error: 'Already submitted' })
