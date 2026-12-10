@@ -49,6 +49,66 @@ const EVALUATORS = {
   },
 }
 
+// ---- Front desk ----
+// "New" = beyond what the seed world held. Members and product prices always
+// come from the seed world; the posted state only says what the trainee did.
+const memberByRef = (seedWorld, ref) => arr(seedWorld && seedWorld.members).find(m => m.ref === ref) || null
+const productByRef = (seedWorld, ref) => arr(seedWorld && seedWorld.products).find(p => p.ref === ref) || null
+const newCheckins = (seedWorld, state) => arr(state.checkins).slice(arr(seedWorld && seedWorld.checkins).length)
+const newSales = (seedWorld, state) => arr(state.sales).slice(arr(seedWorld && seedWorld.sales).length)
+  .filter(s => s && arr(s.lines).length)
+const lastSale = (seedWorld, state) => newSales(seedWorld, state).at(-1) || null
+const cents = (n) => Math.round(Number(n) * 100)
+
+function saleTotalCents(seedWorld, sale) {
+  const price = Object.fromEntries(arr(seedWorld && seedWorld.products).map(p => [p.id, cents(p.price)]))
+  return arr(sale && sale.lines).reduce((sum, l) => sum + (price[l.product_id] ?? Infinity) * Math.max(0, Number(l.qty) || 0), 0)
+}
+
+const FRONT_DESK = {
+  checked_in: ({ seedWorld, state }, check) => {
+    const m = memberByRef(seedWorld, check.ref)
+    return !!m && newCheckins(seedWorld, state).some(c => c && c.member_id === m.id)
+  },
+  no_wrong_checkins: ({ seedWorld, state }, check) => {
+    const m = memberByRef(seedWorld, check.ref)
+    return !!m && newCheckins(seedWorld, state).every(c => c && c.member_id === m.id)
+  },
+  sale_items: ({ seedWorld, state }, check) => {
+    const sale = lastSale(seedWorld, state)
+    if (!sale) return false
+    const want = {}
+    for (const it of arr(check.items)) {
+      const p = productByRef(seedWorld, it.ref)
+      if (!p) return false
+      want[p.id] = (want[p.id] || 0) + Number(it.qty || 1)
+    }
+    const got = {}
+    for (const l of arr(sale.lines)) got[l.product_id] = (got[l.product_id] || 0) + (Number(l.qty) || 0)
+    const keys = new Set([...Object.keys(want), ...Object.keys(got)])
+    return [...keys].every(k => (want[k] || 0) === (got[k] || 0))
+  },
+  sale_member: ({ seedWorld, state }, check) => {
+    const sale = lastSale(seedWorld, state)
+    if (!sale) return false
+    if (check.ref == null) return !sale.member_id
+    const m = memberByRef(seedWorld, check.ref)
+    return !!m && sale.member_id === m.id
+  },
+  sale_tender: ({ seedWorld, state }, check) => {
+    const sale = lastSale(seedWorld, state)
+    const ok = arr(check.tender).length ? arr(check.tender) : [check.tender]
+    return !!sale && ok.includes(sale.tender)
+  },
+  cash_tendered: ({ seedWorld, state }, check) => {
+    const sale = lastSale(seedWorld, state)
+    if (!sale || sale.tender !== 'cash') return false
+    const given = cents(sale.cash_tendered)
+    return given === cents(check.amount) && given >= saleTotalCents(seedWorld, sale)
+  },
+  one_sale: ({ seedWorld, state }) => newSales(seedWorld, state).length === 1,
+}
+
 function gradeAttempt(mission, seedWorld, finalState, actionLog) { // eslint-disable-line no-unused-vars
   const checks = arr(mission && mission.checks)
   const state = finalState && typeof finalState === 'object' ? finalState : {}
@@ -57,17 +117,20 @@ function gradeAttempt(mission, seedWorld, finalState, actionLog) { // eslint-dis
   const results = checks.map(check => {
     const weight = Math.max(0, Number(check.weight) || 0)
     total += weight
-    const contact = arr(seedWorld && seedWorld.contacts).find(c => c.ref === check.ref)
-    const evaluate = EVALUATORS[check.type]
+    const crm = EVALUATORS[check.type]
+    const fd = FRONT_DESK[check.type]
+    const contact = crm ? arr(seedWorld && seedWorld.contacts).find(c => c.ref === check.ref) : null
     let ok = false
     let message
-    if (!evaluate) {
+    if (!crm && !fd) {
       message = `Unknown check type: ${check.type}`
-    } else if (!contact) {
+    } else if (crm && !contact) {
       message = `Mission setup error: no contact "${check.ref}"`
     } else {
       try {
-        ok = !!evaluate({ contact, reply: replyFor(seedWorld, state, contact.id), seedWorld, state }, check)
+        ok = crm
+          ? !!crm({ contact, reply: replyFor(seedWorld, state, contact.id), seedWorld, state }, check)
+          : !!fd({ seedWorld, state }, check)
       } catch {
         ok = false
       }
@@ -80,4 +143,6 @@ function gradeAttempt(mission, seedWorld, finalState, actionLog) { // eslint-dis
   return { score, passed: score >= PASS_MARK, results }
 }
 
-module.exports = { gradeAttempt, PASS_MARK }
+const CHECK_TYPES = [...Object.keys(EVALUATORS), ...Object.keys(FRONT_DESK)]
+
+module.exports = { gradeAttempt, PASS_MARK, CHECK_TYPES }

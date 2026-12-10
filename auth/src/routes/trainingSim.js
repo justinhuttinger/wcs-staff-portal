@@ -9,15 +9,38 @@
 //
 // Practice only: nothing here talks to GHL, ABC or Retell.
 const { Router } = require('express')
-const { buildWorld } = require('../services/training/world')
+const { buildWorld, renderText } = require('../services/training/world')
+const { SANDBOXES } = require('../services/training/sandbox')
 const { gradeAttempt } = require('../services/training/checks')
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_BODY_ITEMS = 2000
 
-function publicMission(m) {
+// For the mission list: a plain summary (prompts can hold {{placeholders}}
+// that only make sense once a world exists).
+function listedMission(m) {
   const c = m.config || {}
-  return { key: m.key, system: m.system, title: m.title, prompt: c.prompt || '', hints: c.hints || [] }
+  return { key: m.key, system: m.system, title: m.title, prompt: c.summary || c.prompt || '', hints: [] }
+}
+
+// For a started attempt: prompt + hints filled in from that attempt's world.
+function startedMission(m, world) {
+  const c = m.config || {}
+  return {
+    key: m.key, system: m.system, title: m.title,
+    prompt: renderText(c.prompt || '', world),
+    hints: (c.hints || []).map(h => renderText(h, world)),
+  }
+}
+
+// Live drink/snack names + prices for front desk worlds. A failure falls back
+// to world.js's built-in catalog so a mission always starts.
+async function catalogFor(store) {
+  if (typeof store.productCatalog !== 'function') return []
+  try { return await store.productCatalog() } catch (err) {
+    console.error('[training] catalog unavailable:', err.message)
+    return []
+  }
 }
 
 function createTrainingRouter({ store, guards = [] }) {
@@ -34,7 +57,7 @@ function createTrainingRouter({ store, guards = [] }) {
       const [missions, best] = await Promise.all([store.listMissions(), store.bestByMission(req.staff.id)])
       res.json({
         missions: (missions || []).map(m => ({
-          ...publicMission(m),
+          ...listedMission(m),
           best_score: best[m.key]?.best_score ?? null,
           attempts: best[m.key]?.attempts ?? 0,
           passed: !!best[m.key]?.passed,
@@ -47,9 +70,20 @@ function createTrainingRouter({ store, guards = [] }) {
     try {
       const mission = await store.getMission(req.params.key)
       if (!mission) return res.status(404).json({ error: 'Mission not found' })
-      const world = buildWorld(mission.config?.seed)
+      const catalog = mission.system === 'abc' ? await catalogFor(store) : []
+      const world = buildWorld(mission.config?.seed, Math.random, new Date(), { catalog })
       const row = await store.createAttempt({ staff_id: req.staff.id, mission_key: mission.key, world })
-      res.json({ attempt: { id: row.id, mission: publicMission(mission), world } })
+      res.json({ attempt: { id: row.id, mission: startedMission(mission, world), world } })
+    } catch (err) { fail(res, err) }
+  })
+
+  // Free-play environment: a fresh rich world, not graded, not stored.
+  router.get('/sandbox/:system', async (req, res) => {
+    try {
+      const seed = Object.prototype.hasOwnProperty.call(SANDBOXES, req.params.system) ? SANDBOXES[req.params.system] : null
+      if (!seed) return res.status(404).json({ error: 'Unknown practice environment' })
+      const catalog = req.params.system === 'abc' ? await catalogFor(store) : []
+      res.json({ world: buildWorld(seed, Math.random, new Date(), { catalog }) })
     } catch (err) { fail(res, err) }
   })
 

@@ -164,3 +164,11 @@ what people do, and one place to see everyone's progress.
   doesn't touch mission logic.
 - **ABC sale rules** (plans, prices, fees, PT packages, tax, per-club or not) are
   asked for before PR 4; not needed for PRs 1-3.
+
+## Change 2026-12-10 (Justin): environments first, missions embedded
+- The Training tile opens on a choice: **GHL** or **ABC**. Each opens a free-play practice
+  environment (a rich fake world, every built screen clickable) with a **Reset** button.
+- Missions live inside each environment (a Missions button/drawer filtered to that system).
+  Starting one swaps in the mission's own world + mission bar; after the result the trainee
+  returns to free play. Free play is not graded or stored.
+- The GHL/ABC words appear on the chooser only; the screens themselves stay unbranded.

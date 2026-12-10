@@ -2,6 +2,7 @@
 // Supabase reads/writes for the Training tile. The route takes this as an
 // injected dependency so its tests run against an in-memory fake.
 const { supabaseAdmin } = require('../supabase')
+const { loadCatalog } = require('./catalog')
 
 const MISSION_COLS = 'key, system, title, config, sort, is_active'
 const HISTORY_COLS = 'id, mission_key, score, passed, results, status, started_at, submitted_at'
@@ -12,6 +13,9 @@ function unwrap({ data, error }) {
 }
 
 const store = {
+  productCatalog() {
+    return loadCatalog(supabaseAdmin)
+  },
   async listMissions() {
     return unwrap(await supabaseAdmin.from('training_missions').select(MISSION_COLS)
       .eq('is_active', true).order('sort', { ascending: true }))
