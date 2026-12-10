@@ -2,229 +2,238 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#202020">
 <title>{{WIDGET_TITLE}}</title>
+<link rel="preload" href="https://westcoaststrength.com/wp-content/themes/wcs-custom/assets/fonts/display-upright.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <style>
+  @font-face {
+    font-family: "WCSDisplay";
+    src: url("https://westcoaststrength.com/wp-content/themes/wcs-custom/assets/fonts/display-upright.woff2?v=1") format("woff2");
+    font-weight: 400; font-style: normal; font-display: swap;
+  }
+  /* "Class pass": a printed paper slip on a dark counter. Flat colors only,
+     no gradients, no glows; rules are dashed like a ticket stub. */
   :root {
-    --ink: #111213; --text: #1f2328; --muted: #6b7280;
-    --line: #e5e7eb; --fill: #f3f4f6; --fill-2: #9ca3af;
-    --danger: #b42318; --ok: #2f7d4f;
+    --counter: #202020;
+    --paper: #fbfaf6;
+    --paper-2: #f0ede4;
+    --ink: #141414;
+    --text: #222;
+    --muted: #555;
+    --line: #141414;
+    --red: #d10000;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --display: "WCSDisplay", Impact, "Arial Narrow Bold", "Arial Narrow", sans-serif;
+    --ease: cubic-bezier(.2, .8, .2, 1);
   }
-  * { box-sizing: border-box; }
-  html, body { background: #fff; }
-  body {
-    margin: 0; color: var(--text);
-    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-  .wrap { max-width: 620px; margin: 0 auto; padding: 30px 20px 56px; }
-  body.compact .wrap { padding: 16px; }
-  .logo { width: 62px; height: 62px; display: block; margin: 0 auto 16px; }
-  body.compact .logo { width: 46px; height: 46px; margin-bottom: 10px; }
-  h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.02em; color: var(--ink); text-align: center; }
-  body.compact h1 { font-size: 20px; }
-  .sub { color: var(--muted); text-align: center; margin: 0 0 24px; font-size: 15px; }
-
-  /* Step rail */
-  .steps { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 22px; }
-  .step { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
-  .step .n {
-    width: 22px; height: 22px; border-radius: 50%; background: var(--fill); color: var(--muted);
-    display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600;
-  }
-  .step.on { color: var(--ink); font-weight: 600; }
-  .step.on .n { background: var(--ink); color: #fff; }
-  .step.done .n { background: var(--ok); color: #fff; }
-  .step-sep { width: 18px; height: 1px; background: var(--line); }
-  body.compact .steps { display: none; }
-
-  .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
-  .chosen-bar {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    background: var(--fill); border-radius: 10px; padding: 10px 13px; margin-bottom: 18px; font-size: 14px;
-  }
-  .chosen-bar b { color: var(--ink); }
-  .linkish {
-    background: none; border: 0; color: var(--muted); font: inherit; text-decoration: underline;
-    cursor: pointer; padding: 0; margin-left: auto;
-  }
-  .linkish:hover { color: var(--ink); }
-
-  /* Length options */
-  .opts { display: flex; flex-direction: column; gap: 10px; }
-  .opt-btn {
-    display: flex; align-items: center; gap: 13px; width: 100%; text-align: left;
-    border: 1px solid var(--line); border-radius: 11px; background: #fff; color: var(--text);
-    padding: 15px 16px; font: inherit; cursor: pointer;
-  }
-  .opt-btn:hover { border-color: var(--ink); background: #fafafa; }
-  .opt-btn .mins {
-    flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--ink); color: #fff;
-    display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px;
-  }
-  .opt-btn .t { flex: 1; }
-  .opt-btn .t .big { font-size: 16px; font-weight: 600; color: var(--ink); }
-  .opt-btn .t .small { font-size: 13px; color: var(--muted); }
-  .opt-btn .chev { color: var(--fill-2); flex: none; }
-
-  /* Week strip + times */
-  .week { display: flex; align-items: center; gap: 6px; margin-bottom: 16px; }
-  .week-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; flex: 1; }
-  .wd {
-    display: flex; flex-direction: column; align-items: center; gap: 1px;
-    border: 1px solid var(--line); border-radius: 9px; background: #fff;
-    padding: 8px 2px; font: inherit; cursor: pointer; color: var(--text);
-  }
-  .wd .dow-s { font-size: 11px; color: var(--muted); }
-  .wd .num { font-size: 15px; font-weight: 600; }
-  .wd:hover:not(:disabled) { background: var(--fill); }
-  .wd:disabled { color: #c8ccd2; border-color: #f0f1f3; cursor: default; }
-  .wd:disabled .dow-s { color: #d5d8dd; }
-  .wd[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
-  .wd[aria-pressed="true"] .dow-s { color: #cfd3d9; }
-  .nav {
-    width: 32px; height: 32px; flex: none; border-radius: 50%; border: 0; background: transparent;
-    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink);
-  }
-  .nav:hover:not(:disabled) { background: var(--fill); }
-  .nav:disabled { color: #d1d5db; cursor: default; }
-  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
-  .slot {
-    border: 1px solid var(--ink); border-radius: 9px; background: #fff; color: var(--ink);
-    padding: 12px 6px; font: inherit; font-size: 15px; cursor: pointer; text-align: center;
-  }
-  .slot:hover { background: var(--fill); }
-  .slot[aria-pressed="true"] { background: var(--ink); color: #fff; }
-
-  /* Form */
-  .field { margin-bottom: 13px; }
-  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
-  .field input, .field textarea {
-    width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 11px 13px;
-    font: inherit; color: var(--text); background: #fff; outline: none;
-  }
-  .field input:focus, .field textarea:focus { border-color: var(--ink); }
-  .field textarea { min-height: 82px; resize: vertical; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
-  body.compact .two { grid-template-columns: 1fr; gap: 0; }
-  .btn {
-    width: 100%; background: var(--ink); color: #fff; border: 0; border-radius: 9px;
-    padding: 14px 20px; font: inherit; font-weight: 600; cursor: pointer;
-  }
-  .btn:hover:not(:disabled) { background: #000; }
-  .btn:disabled { opacity: .45; cursor: not-allowed; }
-  .ghost-btn {
-    background: transparent; color: var(--muted); border: 1px solid var(--line);
-    font-weight: 500; padding: 10px 18px; width: auto;
-  }
-  .ghost-btn:hover { background: var(--fill); color: var(--text); }
-
-  /* Confirmation */
-  .done-wrap { text-align: center; padding: 14px 0 6px; }
-  .done-mark {
-    position: relative; width: 74px; height: 74px; border-radius: 50%; margin: 0 auto 20px;
-    background: #eaf6ee; color: var(--ok);
-    display: flex; align-items: center; justify-content: center;
-    animation: pop .42s cubic-bezier(.2,.9,.3,1.4) both;
-  }
-  .done-mark::after {
-    content: ''; position: absolute; width: 74px; height: 74px; border-radius: 50%;
-    border: 2px solid var(--ok); animation: ring .9s ease-out .18s both;
-  }
-  .done-tick { stroke-dasharray: 48; stroke-dashoffset: 48; animation: draw .38s ease-out .26s both; }
-  @keyframes pop { from { transform: scale(.4); opacity: 0 } to { transform: scale(1); opacity: 1 } }
-  @keyframes ring { from { transform: scale(1); opacity: .55 } to { transform: scale(1.85); opacity: 0 } }
-  @keyframes draw { to { stroke-dashoffset: 0 } }
-  @media (prefers-reduced-motion: reduce) {
-    .done-mark, .done-mark::after, .done-tick { animation: none; stroke-dashoffset: 0; }
-    .done-mark::after { display: none; }
-  }
-  .done-head { font-size: 25px; font-weight: 700; color: var(--ink); margin: 0 0 10px; letter-spacing: -0.02em; }
-  body.compact .done-head { font-size: 21px; }
-  .done-line { font-size: 17px; line-height: 1.5; margin: 0 0 14px; }
-  .done-line b { font-weight: 600; color: var(--ink); white-space: nowrap; }
-  .done-sub { font-size: 14px; color: var(--muted); margin: 0 0 22px; }
-
-  .muted { color: var(--muted); font-size: 14px; }
-  .err { color: var(--danger); font-size: 14px; margin-top: 12px; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--counter); overflow-x: clip; }
+  body { color: var(--text); font: 15px/1.5 var(--mono); -webkit-font-smoothing: antialiased; min-height: 100vh; min-height: 100dvh; }
+  button { font: inherit; color: inherit; }
   .hide { display: none !important; }
-  .spin {
-    display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line);
-    border-top-color: var(--ink); border-radius: 50%; animation: s .7s linear infinite; vertical-align: -2px;
+
+  .slip {
+    position: relative; max-width: 440px; margin: 24px auto calc(24px + env(safe-area-inset-bottom));
+    background: var(--paper); border-top: 10px solid var(--red); padding: 22px 20px 30px;
+    animation: print .6s var(--ease) both;
   }
-  @keyframes s { to { transform: rotate(360deg) } }
+  @keyframes print { from { opacity: 0; transform: translateY(-24px) } to { opacity: 1; transform: none } }
+  .brand { display: flex; align-items: center; justify-content: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px dashed var(--line); }
+  .brand img { width: 40px; height: 40px; display: block; }
+  .brand span { font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--ink); }
+
+  .hero { text-align: center; margin: 22px 0 20px; }
+  .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .32em; text-transform: uppercase; color: var(--ink); margin: 0 0 8px; }
+  .title { font-family: var(--display); font-weight: 400; text-transform: uppercase; margin: 0; line-height: .86; }
+  .title .l1 { display: block; font-size: 40px; color: var(--ink); }
+  .title .l2 { display: block; font-size: clamp(76px, 24vw, 112px); color: var(--red); }
+  .title .ch { display: inline-block; animation: type .45s var(--ease) both; animation-delay: calc(.15s + var(--i) * .05s); }
+  @keyframes type { from { opacity: 0; transform: translateY(40%) } to { opacity: 1; transform: none } }
+  .sub { margin: 12px auto 0; color: var(--muted); font-size: 13px; }
+
+  /* progress: four ticket stubs */
+  .prog { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 16px; }
+  .prog div { position: relative; padding-top: 10px; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #636363; transition: color .3s; }
+  .prog div::before, .prog div::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: #ddd; }
+  .prog div::after { background: var(--red); transform: scaleX(0); transform-origin: left; transition: transform .45s var(--ease); }
+  .prog div.on { color: var(--ink); }
+  .prog div.on::after { transform: scaleX(1); }
+
+  .panel { border-top: 1px dashed var(--line); padding-top: 18px; }
+  .screen { animation: in-right .35s var(--ease) both; }
+  .screen.back-in { animation-name: in-left; }
+  @keyframes in-right { from { opacity: 0; transform: translateX(22px) } to { opacity: 1; transform: none } }
+  @keyframes in-left { from { opacity: 0; transform: translateX(-22px) } to { opacity: 1; transform: none } }
+  .rise { animation: rise .4s var(--ease) both; animation-delay: calc(var(--i, 0) * .04s); }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px) } to { opacity: 1; transform: none } }
+  .h { font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: 30px; line-height: 1; color: var(--ink); margin: 0 0 4px; text-align: center; }
+  .hint { text-align: center; color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+
+  /* chosen summary row */
+  .chosen { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 16px; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); padding: 4px 4px 4px 10px; font-size: 13px; font-weight: 700; color: var(--ink); }
+  .pill svg { color: var(--red); }
+  .pill button { border: 0; background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; padding: 5px 10px; cursor: pointer; }
+  .pill button:hover { background: var(--red); }
+
+  /* step 1: lengths, as receipt rows */
+  .opt {
+    display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 14px; width: 100%; text-align: left;
+    background: transparent; border: 0; border-bottom: 1px dashed var(--line); padding: 14px 4px; cursor: pointer;
+    transition: background .15s;
+  }
+  .opt:first-child { border-top: 1px dashed var(--line); }
+  .opt:hover { background: var(--paper-2); }
+  .opt:focus-visible { outline: 2px solid var(--red); outline-offset: -2px; }
+  .opt .num { font-family: var(--display); font-size: 42px; line-height: .9; color: var(--ink); text-align: center; }
+  .opt .num small { display: block; font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: .14em; color: var(--red); margin-top: 3px; }
+  .opt .big { display: block; font-family: var(--display); font-size: 22px; line-height: 1; text-transform: uppercase; color: var(--ink); }
+  .opt .small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .opt .go { color: var(--ink); transition: transform .2s var(--ease); }
+  .opt:hover .go { transform: translateX(3px); color: var(--red); }
+
+  /* step 2: days */
+  .daygrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .dc {
+    border: 1px solid var(--line); background: #fff; padding: 10px 4px 9px; text-align: center; cursor: pointer;
+    transition: background .15s, color .15s, transform .12s;
+  }
+  .dc:hover { background: var(--paper-2); }
+  .dc:active { transform: scale(.96); }
+  .dc:focus-visible, .slot:focus-visible, .chg:focus-visible, .btn:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+  .dc .d1 { font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .dc .d2 { font-family: var(--display); font-size: 34px; line-height: 1.05; color: var(--ink); }
+  .dc .d3 { font-size: 11px; color: var(--muted); }
+  .dc .n { font-size: 11px; font-weight: 700; color: var(--red); margin-top: 2px; }
+  .dc.today .d1 { color: var(--red); }
+  .dc[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); }
+  .dc[aria-pressed="true"] * { color: #fff !important; }
+  .more { display: block; width: 100%; margin-top: 10px; border: 1px dashed var(--line); background: transparent; padding: 11px; font-size: 13px; font-weight: 700; color: var(--ink); cursor: pointer; }
+  .more:hover { background: var(--paper-2); }
+
+  /* step 3: times */
+  .day-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; }
+  .day-head .h { text-align: left; font-size: 26px; margin: 0; }
+  .day-head .h small { display: block; font-family: var(--mono); font-size: 12px; text-transform: none; color: var(--muted); margin-top: 4px; }
+  .gh { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .gh::after { content: ''; flex: 1; border-top: 1px dashed var(--line); }
+  .grp + .grp { margin-top: 16px; }
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .slot { border: 1px solid var(--line); background: #fff; padding: 12px 4px; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; transition: background .15s, color .15s, transform .12s; }
+  .slot:hover { background: var(--ink); color: #fff; }
+  .slot:active { transform: scale(.95); }
+  .slot.picked { background: var(--red); border-color: var(--red); color: #fff; }
+  .empty { text-align: center; color: var(--muted); padding: 22px 8px; font-size: 13px; }
+  .empty b { display: block; font-family: var(--display); font-weight: 400; font-size: 24px; text-transform: uppercase; color: var(--ink); margin-bottom: 4px; }
+
+  /* change buttons: outlined, full size, easy to hit */
+  .chg {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 14px;
+    border: 1.5px solid var(--ink); background: #fff; color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer;
+    transition: background .15s, color .15s, transform .12s;
+  }
+  .chg:hover { background: var(--ink); color: #fff; }
+  .chg:active { transform: scale(.97); }
+  .chg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 18px; }
+
+  /* step 4: stub + form */
+  .stub { display: grid; grid-template-columns: 58px 1fr; gap: 14px; align-items: center; border: 1px dashed var(--line); padding: 12px; margin: 0 0 10px; }
+  .cal { border: 1px solid var(--line); text-align: center; background: #fff; }
+  .cal b { display: block; background: var(--red); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .14em; padding: 2px 0; text-transform: uppercase; }
+  .cal span { display: block; font-family: var(--display); font-size: 30px; line-height: 1.15; color: var(--ink); }
+  .stub .t1 { font-family: var(--display); font-size: 22px; line-height: 1; text-transform: uppercase; color: var(--ink); }
+  .stub .t2 { font-size: 13px; color: var(--text); margin-top: 4px; }
+  .stub .t3 { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .fields .full { grid-column: 1 / -1; }
+  .f { position: relative; }
+  .f input, .f textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 0; background: #fff; color: var(--ink);
+    padding: 21px 12px 7px; font: inherit; font-size: 16px; outline: none; -webkit-appearance: none; appearance: none;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .f textarea { min-height: 90px; resize: vertical; padding-top: 25px; }
+  .f label { position: absolute; left: 13px; top: 14px; font-size: 15px; color: #666; pointer-events: none; transform-origin: left top; transition: transform .16s var(--ease), color .16s; }
+  .f input:focus, .f textarea:focus { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red); }
+  .f input:focus + label, .f input:not(:placeholder-shown) + label,
+  .f textarea:focus + label, .f textarea:not(:placeholder-shown) + label { transform: translateY(-8px) scale(.76); color: var(--red); }
+  .f .ok { position: absolute; right: 12px; top: 17px; color: #1f8a4c; opacity: 0; transform: scale(.4); transition: opacity .2s, transform .25s var(--ease); }
+  .f.good .ok { opacity: 1; transform: none; }
+  .fine { color: var(--muted); font-size: 12px; margin: 10px 0 16px; }
+  .btn {
+    width: 100%; border: 0; background: var(--red); color: #fff; cursor: pointer;
+    font-family: var(--display); font-weight: 400; font-size: 26px; letter-spacing: .04em; text-transform: uppercase;
+    padding: 15px 16px 13px; display: flex; align-items: center; justify-content: center; gap: 10px;
+    transition: background .15s, transform .12s, opacity .15s;
+  }
+  .btn:hover:not(:disabled) { background: #a80000; }
+  .btn:active:not(:disabled) { transform: scale(.98); }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  .err { border: 1px solid var(--red); color: var(--red); background: #fff; padding: 10px 12px; font-size: 13px; margin-top: 12px; animation: shake .35s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-5px) } 40%, 80% { transform: translateX(5px) } }
+  .sk { background: #e9e6dd; animation: blink 1s ease-in-out infinite alternate; }
+  @keyframes blink { from { opacity: .45 } to { opacity: 1 } }
+
+  /* done: a rubber stamp lands on the pass */
+  .done { text-align: center; }
+  .stamp {
+    display: inline-block; margin: 6px auto 16px; padding: 6px 16px 4px; border: 4px solid var(--red); color: var(--red);
+    font-family: var(--display); font-size: 44px; line-height: 1; letter-spacing: .06em; text-transform: uppercase;
+    transform: rotate(-7deg); animation: stamp .45s cubic-bezier(.5, 1.6, .5, 1) .1s both;
+  }
+  @keyframes stamp { from { opacity: 0; transform: rotate(-7deg) scale(2.4) } to { opacity: 1; transform: rotate(-7deg) scale(1) } }
+  .done .h { font-size: clamp(40px, 12vw, 54px); line-height: .9; }
+  .done .h em { font-style: normal; color: var(--red); }
+  .done-line { font-size: 14px; margin: 10px auto 18px; max-width: 360px; }
+  .done-line b { color: var(--ink); }
+  .pass { text-align: left; border: 1px dashed var(--line); margin: 0 0 12px; animation: rise .5s var(--ease) .35s both; }
+  .pass-top { background: var(--ink); color: #fff; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+  .pass-top img { width: 30px; height: 30px; display: block; }
+  .pass-top span { font-size: 11px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; }
+  .pass-top b { margin-left: auto; font-family: var(--display); font-weight: 400; font-size: 20px; color: #fff; background: var(--red); padding: 2px 8px 0; }
+  .pass-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; padding: 14px; }
+  .pass-body .k { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #666; }
+  .pass-body .v { font-family: var(--display); font-size: 24px; line-height: 1.05; text-transform: uppercase; color: var(--ink); }
+  .pass-foot { border-top: 1px dashed var(--line); padding: 10px 14px 12px; font-size: 12px; color: var(--muted); }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; animation: rise .5s var(--ease) .5s both; }
+  .act { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; border: 1px solid var(--line); background: #fff; color: var(--ink); font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; transition: background .15s, color .15s; }
+  .act:hover { background: var(--ink); color: #fff; }
+  .again { border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; cursor: pointer; }
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+
+  /* embedded (iframe): drop the counter, keep the slip */
+  body.compact { background: var(--paper); min-height: 0; }
+  body.compact .slip { margin: 0 auto; animation: none; }
+  body.compact .brand { display: none; }
+  body.compact .hero { margin-top: 4px; }
+
+  @media (max-width: 460px) {
+    .slip { margin: 0 auto; min-height: 100vh; min-height: 100dvh; }
+  }
+  @media (max-width: 360px) { .fields { grid-template-columns: 1fr; } .chg-row { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <img class="logo" id="logo" alt="West Coast Strength">
-  <h1 id="title">{{WIDGET_TITLE}}</h1>
-  <p class="sub" id="blurb">{{WIDGET_BLURB}}</p>
+<div class="slip">
+  <div class="brand"><img src="{{WIDGET_BASE}}/badge-black.webp" alt="" width="40" height="40"><span>West Coast Strength</span></div>
 
-  <div class="steps" id="steps">
-    <div class="step on" id="s1"><span class="n">1</span> Length</div>
-    <div class="step-sep"></div>
-    <div class="step" id="s2"><span class="n">2</span> Time</div>
-    <div class="step-sep"></div>
-    <div class="step" id="s3"><span class="n">3</span> Details</div>
+  <header class="hero">
+    <p class="eyebrow">One on one</p>
+    <h1 class="title" id="title">{{WIDGET_TITLE}}</h1>
+    <p class="sub" id="blurb">{{WIDGET_BLURB}}</p>
+  </header>
+
+  <div class="prog" aria-hidden="true">
+    <div id="p1">Length</div><div id="p2">Day</div><div id="p3">Time</div><div id="p4">Details</div>
   </div>
 
-  <div class="chosen-bar hide" id="chosen"></div>
-
-  <!-- STEP 1 -->
-  <div id="pane-length">
-    <div class="opts" id="opts"><span class="muted"><span class="spin"></span> Loading…</span></div>
-    <div class="err hide" id="opts-err"></div>
-  </div>
-
-  <!-- STEP 2 -->
-  <div id="pane-time" class="hide">
-    <div class="week" id="week">
-      <button class="nav" id="week-prev" aria-label="Previous week">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>
-      </button>
-      <div class="week-days" id="week-days"></div>
-      <button class="nav" id="week-next" aria-label="Next week">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
-      </button>
-    </div>
-    <div id="slots"><span class="muted"><span class="spin"></span> Loading times…</span></div>
-    <div class="err hide" id="time-err"></div>
-  </div>
-
-  <!-- STEP 3 -->
-  <div id="pane-form" class="hide">
-    <div class="two">
-      <div class="field"><label for="firstName">First name</label><input id="firstName" autocomplete="given-name"></div>
-      <div class="field"><label for="lastName">Last name</label><input id="lastName" autocomplete="family-name"></div>
-    </div>
-    <div class="two">
-      <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email"></div>
-      <div class="field"><label for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel"></div>
-    </div>
-    <div class="field">
-      <label for="notes">What would you like to talk about?</label>
-      <textarea id="notes" placeholder="Optional"></textarea>
-    </div>
-    <button class="btn" id="book" disabled>Confirm booking</button>
-    <div class="err hide" id="book-err"></div>
-  </div>
-
-  <!-- DONE -->
-  <div id="pane-done" class="hide">
-    <div class="done-wrap">
-      <div class="done-mark" aria-hidden="true">
-        <svg viewBox="0 0 52 52" width="38" height="38">
-          <path class="done-tick" d="M14 27l8 8 16-18" fill="none" stroke="currentColor"
-                stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </div>
-      <h2 class="done-head">You're booked!</h2>
-      <p class="done-line" id="done-line"></p>
-      <p class="done-sub">We've sent you a confirmation. Talk soon!</p>
-      <button class="btn ghost-btn" id="again">Book another</button>
-    </div>
-  </div>
+  <main class="panel" id="panel" aria-live="polite"></main>
 </div>
 
 <script>
@@ -232,19 +241,24 @@
   'use strict'
   var API = '{{WIDGET_BASE}}'
   var TZ = 'America/Los_Angeles'
-
-  var qp = new URLSearchParams(window.location.search)
-  var COMPACT = qp.get('embed') === '1' ||
-    (qp.get('embed') !== '0' && window.parent !== window)
+  var qp = new URLSearchParams(location.search)
+  var COMPACT = qp.get('embed') === '1' || (qp.get('embed') !== '0' && window.parent !== window)
   if (COMPACT) document.body.classList.add('compact')
+  var REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  var S = { option: null, days: {}, date: '', startTime: '', weekStart: null }
   var $ = function (id) { return document.getElementById(id) }
-  function show(el, on) { el.classList.toggle('hide', !on) }
-  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;') }
-  function fail(el, m) { el.textContent = m || ''; show(el, !!m) }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') }
+  function each(sel, fn) { Array.prototype.forEach.call($('panel').querySelectorAll(sel), fn) }
 
-  $('logo').src = API + '/logo.png'
+  var S = { title: '', options: [], option: null, days: {}, date: '', startTime: '', form: {}, booked: null, step: 1, allDays: false }
+  var ICON = {
+    clock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    cal: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    arrow: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    ok: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
+    dl: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
+    g: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M12 13v5M9.5 15.5h5"/></svg>',
+  }
 
   function api(path, opts) {
     opts = opts || {}
@@ -260,212 +274,324 @@
     })
   }
 
-  // --- formatting (in the displayed zone, so everything agrees) ------------
-  function fmtTime(iso) {
-    return new Intl.DateTimeFormat('en-US', {
-      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TZ }).format(new Date(iso))
-  }
-  function fmtDayName(iso) {
-    return new Intl.DateTimeFormat('en-US', {
-      weekday: 'long', month: 'long', day: 'numeric', timeZone: TZ }).format(new Date(iso))
-  }
-  function dateKey(d) {
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
-      String(d.getDate()).padStart(2, '0')
-  }
+  // --- formatting, all in the gym's zone so every label agrees ---------------
+  function fmt(iso, o) { o.timeZone = TZ; return new Intl.DateTimeFormat('en-US', o).format(new Date(iso)) }
+  function fmtTime(iso) { return fmt(iso, { hour: 'numeric', minute: '2-digit', hour12: true }) }
+  function fmtLong(iso) { return fmt(iso, { weekday: 'long', month: 'long', day: 'numeric' }) }
+  function hourOf(iso) { return +fmt(iso, { hour: 'numeric', hourCycle: 'h23' }) % 24 }
   function fromKey(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]) }
-  function startOfWeek(d) {
-    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-    x.setDate(x.getDate() - x.getDay()); return x
+  function keyOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') }
+  var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  var DOW_L = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  var MON_L = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  function todayKey() {
+    var p = fmt(Date.now(), { year: 'numeric', month: '2-digit', day: '2-digit' }).split('/')
+    return p[2] + '-' + p[0] + '-' + p[1]
   }
-  function addDays(d, n) {
-    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-    x.setDate(x.getDate() + n); return x
-  }
-  var DOW_S = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
-  function setStep(n) {
-    ;[1, 2, 3].forEach(function (i) {
-      var el = $('s' + i)
-      el.classList.toggle('on', i === n)
-      el.classList.toggle('done', i < n)
-    })
+  function dayName(k) {
+    var t = fromKey(todayKey()); t.setDate(t.getDate() + 1)
+    if (k === todayKey()) return 'Today'
+    if (k === keyOf(t)) return 'Tomorrow'
+    return DOW_L[fromKey(k).getDay()]
   }
 
-  function renderChosen() {
-    if (!S.option) return show($('chosen'), false)
-    var bits = '<b>' + esc(S.option.label) + '</b>'
-    if (S.startTime) {
-      bits += ' · <b>' + esc(fmtTime(S.startTime)) + '</b>, ' + esc(fmtDayName(S.startTime))
-    }
-    $('chosen').innerHTML = bits +
-      '<button type="button" class="linkish" id="change">Change</button>'
-    show($('chosen'), true)
-    $('change').addEventListener('click', backToStart)
-  }
-
-  function backToStart() {
-    S.option = null; S.startTime = ''; S.date = ''; S.days = {}
-    show($('pane-time'), false); show($('pane-form'), false); show($('pane-done'), false)
-    show($('pane-length'), true); show($('chosen'), false)
-    setStep(1)
-  }
-
-  // --- step 1: length ------------------------------------------------------
-  api('/api/options').then(function (d) {
-    if (d.title) { $('title').textContent = d.title; document.title = d.title }
-    if (d.blurb) $('blurb').textContent = d.blurb
-    $('opts').innerHTML = (d.options || []).map(function (o) {
-      return '<button type="button" class="opt-btn" data-id="' + esc(o.id) + '">' +
-        '<span class="mins">' + o.minutes + '<span style="font-size:10px">m</span></span>' +
-        '<span class="t"><span class="big">' + esc(o.label) + '</span><br>' +
-        '<span class="small">' + esc(o.name) + '</span></span>' +
-        '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-          'stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>' +
-        '</button>'
+  // --- hero title: last word on its own big red line ----------------------------
+  function letters(s) {
+    return s.split('').map(function (c, i) {
+      return c === ' ' ? ' ' : '<span class="ch" style="--i:' + i + '">' + esc(c) + '</span>'
     }).join('')
-    Array.prototype.forEach.call($('opts').querySelectorAll('.opt-btn'), function (b) {
-      b.addEventListener('click', function () {
-        S.option = (d.options || []).filter(function (o) {
-          return o.id === b.getAttribute('data-id') })[0]
-        chooseLength()
-      })
-    })
-  }).catch(function (e) { fail($('opts-err'), e.message) })
-
-  function chooseLength() {
-    show($('pane-length'), false); show($('pane-time'), true)
-    setStep(2); renderChosen()
-    $('slots').innerHTML = '<span class="muted"><span class="spin"></span> Loading times…</span>'
-    api('/api/slots?calendarId=' + encodeURIComponent(S.option.id) +
-        '&days=31&timezone=' + encodeURIComponent(TZ))
-      .then(function (d) {
-        S.days = d.days || {}
-        var keys = Object.keys(S.days).sort()
-        S.date = keys[0] || ''
-        S.weekStart = startOfWeek(S.date ? fromKey(S.date) : new Date())
-        renderWeek(); renderTimes()
-      })
-      .catch(function (e) { fail($('time-err'), e.message) })
   }
+  function renderTitle(t) {
+    S.title = t
+    var words = String(t).trim().split(/\s+/), last = words.pop() || ''
+    $('title').setAttribute('aria-label', t)
+    $('title').innerHTML = (words.length ? '<span class="l1" aria-hidden="true">' + esc(words.join(' ')) + '</span>' : '') +
+      '<span class="l2" aria-hidden="true">' + letters(last) + '</span>'
+    document.title = t
+  }
+  renderTitle($('title').textContent)
 
-  // --- step 2: week + times ------------------------------------------------
-  function renderWeek() {
-    if (!S.weekStart) return
-    var html = ''
-    for (var i = 0; i < 7; i++) {
-      var d = addDays(S.weekStart, i), key = dateKey(d), open = !!S.days[key]
-      html += '<button class="wd" data-key="' + key + '"' + (open ? '' : ' disabled') +
-        ' aria-pressed="' + (key === S.date) + '">' +
-        '<span class="dow-s">' + DOW_S[d.getDay()] + '</span>' +
-        '<span class="num">' + d.getDate() + '</span></button>'
+  function setProg(n) {
+    ;[1, 2, 3, 4].forEach(function (i) { $('p' + i).classList.toggle('on', i <= n) })
+    document.querySelector('.prog').classList.toggle('hide', n > 4)
+  }
+  function paint(html, back) {
+    var p = $('panel')
+    p.innerHTML = '<div class="screen' + (back ? ' back-in' : '') + '">' + html + '</div>'
+    if (!COMPACT && S.step > 1) {
+      var top = p.getBoundingClientRect().top + window.scrollY - 12
+      if (window.scrollY > top) window.scrollTo({ top: top, behavior: REDUCED ? 'auto' : 'smooth' })
     }
-    $('week-days').innerHTML = html
-    Array.prototype.forEach.call($('week-days').querySelectorAll('.wd'), function (b) {
-      if (b.disabled) return
-      b.addEventListener('click', function () {
-        S.date = b.getAttribute('data-key'); S.startTime = ''
-        renderWeek(); renderTimes(); renderChosen()
-      })
+  }
+  function fail(e) { $('panel').insertAdjacentHTML('beforeend', '<div class="err">' + esc(e.message) + '</div>') }
+  function go(step, back) { S.step = step; setProg(step); VIEWS[step](back) }
+
+  function lengthPill() {
+    return '<div class="chosen"><span class="pill">' + ICON.clock + esc(S.option.label) +
+      '<button type="button" data-go="1">Change</button></span></div>'
+  }
+  function bindGo() {
+    each('[data-go]', function (b) {
+      b.addEventListener('click', function () { go(+b.getAttribute('data-go'), true) })
     })
-    // Only weeks that contain bookable days — arrowing past the calendar's
-    // booking window would just show empty rows.
-    var keys = Object.keys(S.days).sort()
-    var first = keys.length ? startOfWeek(fromKey(keys[0])) : null
-    var last = keys.length ? startOfWeek(fromKey(keys[keys.length - 1])) : null
-    $('week-prev').disabled = !first || S.weekStart <= first
-    $('week-next').disabled = !last || S.weekStart >= last
   }
 
-  $('week-prev').addEventListener('click', function () {
-    S.weekStart = addDays(S.weekStart, -7); renderWeek()
+  // --- step 1: length --------------------------------------------------------------
+  var optionsReq = api('/api/options').then(function (d) {
+    if (d.title) renderTitle(d.title)
+    if (d.blurb) $('blurb').textContent = d.blurb
+    S.options = d.options || []
   })
-  $('week-next').addEventListener('click', function () {
-    S.weekStart = addDays(S.weekStart, 7); renderWeek()
-  })
-
-  function renderTimes() {
-    var list = (S.date && S.days[S.date]) || []
-    if (!list.length) {
-      $('slots').innerHTML = '<span class="muted">No open times that day.</span>'
+  function blurbFor(m) {
+    if (m <= 15) return 'A quick hello or one question'
+    if (m <= 30) return 'Room to dig into an idea'
+    return 'Plenty of time to cover it all'
+  }
+  function viewLength(back) {
+    if (!S.options.length) {
+      paint('<h2 class="h">Pick a length</h2><p class="hint">How long should we talk?</p>' +
+        [0, 1, 2].map(function () { return '<div class="sk" style="height:66px;margin-bottom:8px"></div>' }).join(''), back)
+      optionsReq.then(function () { if (S.step === 1) viewLength() }).catch(fail)
       return
     }
-    $('slots').innerHTML = '<div class="slots">' + list.map(function (iso) {
-      return '<button class="slot" data-iso="' + iso + '">' + fmtTime(iso) + '</button>'
-    }).join('') + '</div>'
-    Array.prototype.forEach.call($('slots').querySelectorAll('.slot'), function (b) {
+    paint('<h2 class="h">Pick a length</h2><p class="hint">How long should we talk?</p><div>' +
+      S.options.map(function (o, i) {
+        var hrs = o.minutes >= 60 && o.minutes % 60 === 0
+        return '<button type="button" class="opt rise" style="--i:' + i + '" data-id="' + esc(o.id) + '">' +
+          '<span class="num">' + (hrs ? o.minutes / 60 : o.minutes) + '<small>' + (hrs ? (o.minutes === 60 ? 'HOUR' : 'HOURS') : 'MIN') + '</small></span>' +
+          '<span><span class="big">' + esc(o.label) + '</span><span class="small">' + esc(blurbFor(o.minutes)) + '</span></span>' +
+          '<span class="go">' + ICON.arrow + '</span></button>'
+      }).join('') + '</div>', back)
+    each('.opt', function (b) {
       b.addEventListener('click', function () {
-        S.startTime = b.getAttribute('data-iso')
-        renderChosen()
-        show($('pane-time'), false); show($('pane-form'), true)
-        setStep(3); syncBook()
+        var id = b.getAttribute('data-id')
+        var o = S.options.filter(function (x) { return x.id === id })[0]
+        if (!o) return
+        if (!S.option || S.option.id !== o.id) { S.date = ''; S.startTime = ''; S.allDays = false }
+        S.option = o
+        go(2)
       })
     })
   }
 
-  // --- step 3: details -----------------------------------------------------
-  function syncBook() {
-    $('book').disabled = !(S.startTime && $('firstName').value.trim() &&
-      ($('email').value.trim() || $('phone').value.trim()))
+  // --- step 2: day -------------------------------------------------------------------
+  var slotsCache = {}
+  function loadSlots() {
+    var id = S.option.id
+    if (slotsCache[id]) return Promise.resolve(slotsCache[id])
+    return api('/api/slots?calendarId=' + encodeURIComponent(id) + '&days=31&timezone=' + encodeURIComponent(TZ))
+      .then(function (d) { slotsCache[id] = d.days || {}; return slotsCache[id] })
   }
-  ;['firstName', 'email', 'phone'].forEach(function (id) {
-    $(id).addEventListener('input', syncBook)
-  })
-
-  $('book').addEventListener('click', function () {
-    fail($('book-err'), '')
-    $('book').disabled = true
-    $('book').innerHTML = '<span class="spin"></span> Booking…'
-    api('/api/book', { method: 'POST', body: {
-      calendarId: S.option.id,
-      startTime: S.startTime,
-      firstName: $('firstName').value.trim(),
-      lastName: $('lastName').value.trim(),
-      email: $('email').value.trim(),
-      phone: $('phone').value.trim(),
-      notes: $('notes').value.trim(),
-    }}).then(function (r) {
-      var first = ($('firstName').value.trim().split(/\s+/)[0]) || ''
-      $('done-line').innerHTML = (first ? 'Thanks, ' + esc(first) + '! ' : 'Thank you! ') +
-        'Your <b>' + esc(S.option.label) + '</b> with Justin is booked for <b>' +
-        esc(fmtTime(r.startTime)) + '</b> on <b>' + esc(fmtDayName(r.startTime)) + '</b>.'
-      show($('pane-form'), false); show($('chosen'), false); show($('pane-done'), true)
-      show($('steps'), false)
-    }).catch(function (e) {
-      fail($('book-err'), e.message)
-      $('book').disabled = false
-      $('book').textContent = 'Confirm booking'
+  function openKeys() {
+    return Object.keys(S.days).filter(function (k) { return (S.days[k] || []).length }).sort()
+  }
+  function viewDay(back) {
+    var id = S.option.id
+    if (!slotsCache[id]) {
+      paint(lengthPill() + '<h2 class="h">Pick a day</h2><p class="hint">Loading open days…</p><div class="daygrid">' +
+        [0, 1, 2, 3, 4, 5].map(function () { return '<div class="sk" style="height:84px"></div>' }).join('') + '</div>', back)
+      bindGo()
+      loadSlots().then(function () { if (S.step === 2 && S.option.id === id) viewDay() }).catch(fail)
+      return
+    }
+    S.days = slotsCache[id]
+    var keys = openKeys()
+    if (!keys.length) {
+      paint(lengthPill() + '<div class="empty"><b>Fully booked</b>Try a different length, or check back soon.</div>', back)
+      return bindGo()
+    }
+    var LIMIT = 9, shown = S.allDays ? keys : keys.slice(0, LIMIT), tk = todayKey()
+    paint(lengthPill() + '<h2 class="h">Pick a day</h2><p class="hint">Only days with open times are shown.</p><div class="daygrid">' +
+      shown.map(function (k, i) {
+        var d = fromKey(k), n = S.days[k].length
+        return '<button type="button" class="dc rise' + (k === tk ? ' today' : '') + '" style="--i:' + Math.min(i, 10) + '" data-key="' + k + '" aria-pressed="' + (k === S.date) + '">' +
+          '<div class="d1">' + (k === tk ? 'Today' : DOW[d.getDay()]) + '</div><div class="d2">' + d.getDate() + '</div>' +
+          '<div class="d3">' + MON[d.getMonth()] + '</div><div class="n">' + n + ' open</div></button>'
+      }).join('') + '</div>' +
+      (keys.length > shown.length ? '<button type="button" class="more" id="more">Show more days (' + (keys.length - shown.length) + ')</button>' : ''), back)
+    bindGo()
+    each('.dc', function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-key')
+        if (k !== S.date) S.startTime = ''
+        S.date = k
+        b.setAttribute('aria-pressed', 'true')
+        setTimeout(function () { go(3) }, REDUCED ? 0 : 140)
+      })
     })
-  })
+    if ($('more')) $('more').addEventListener('click', function () { S.allDays = true; viewDay() })
+  }
 
-  $('again').addEventListener('click', function () {
-    ;['firstName', 'lastName', 'email', 'phone', 'notes'].forEach(function (id) { $(id).value = '' })
-    $('book').textContent = 'Confirm booking'
-    show($('steps'), true)
-    backToStart()
-  })
+  // --- step 3: time ------------------------------------------------------------------
+  function viewTime(back) {
+    var list = S.days[S.date] || []
+    var d = fromKey(S.date)
+    var groups = [['Morning', []], ['Afternoon', []], ['Evening', []]]
+    list.forEach(function (iso) { var h = hourOf(iso); groups[h < 12 ? 0 : h < 17 ? 1 : 2][1].push(iso) })
+    var n = 0
+    paint(lengthPill() +
+      '<div class="day-head"><h2 class="h">' + esc(dayName(S.date)) + '<small>' + MON_L[d.getMonth()] + ' ' + d.getDate() + ' · Pacific time</small></h2>' +
+        '<button type="button" class="chg" data-go="2">' + ICON.cal + ' Change day</button></div>' +
+      (list.length ? groups.filter(function (g) { return g[1].length }).map(function (g) {
+        return '<div class="grp"><div class="gh">' + g[0] + '</div><div class="slots">' + g[1].map(function (iso) {
+          return '<button type="button" class="slot rise" style="--i:' + Math.min(n++, 10) + '" data-iso="' + esc(iso) + '">' + fmtTime(iso) + '</button>'
+        }).join('') + '</div></div>'
+      }).join('') : '<div class="empty"><b>No times left</b>Pick another day.</div>'), back)
+    bindGo()
+    each('.slot', function (b) {
+      b.addEventListener('click', function () {
+        S.startTime = b.getAttribute('data-iso')
+        b.classList.add('picked')
+        setTimeout(function () { go(4) }, REDUCED ? 0 : 180)
+      })
+    })
+  }
 
-  // --- height for embeds ---------------------------------------------------
-  // Without this an embed picks between a fixed height that clips the times and
-  // height:100%, which collapses to ~150px when the container has only a
-  // min-height. Snippet in docs/day-one-embed.md.
+  // --- step 4: details ---------------------------------------------------------------
+  var FIELDS = [
+    ['firstName', 'First name', 'given-name', 'text', ''],
+    ['lastName', 'Last name', 'family-name', 'text', ''],
+    ['email', 'Email', 'email', 'email', 'full'],
+    ['phone', 'Phone', 'tel', 'tel', 'full'],
+  ]
+  function viewDetails(back) {
+    var d = fromKey(S.date)
+    paint(lengthPill() +
+      '<div class="stub rise"><div class="cal"><b>' + MON[d.getMonth()] + '</b><span>' + d.getDate() + '</span></div>' +
+        '<div><div class="t1">' + esc(fmtTime(S.startTime)) + ' · ' + esc(S.option.label) + '</div>' +
+        '<div class="t2">' + esc(fmtLong(S.startTime)) + '</div><div class="t3">With Justin · Pacific time</div></div></div>' +
+      '<div class="chg-row rise" style="--i:1"><button type="button" class="chg" data-go="2">' + ICON.cal + ' Change day</button>' +
+        '<button type="button" class="chg" data-go="3">' + ICON.clock + ' Change time</button></div>' +
+      '<h2 class="h rise" style="--i:2">Your details</h2><p class="hint rise" style="--i:2">So Justin knows who he\'s meeting.</p>' +
+      '<div class="fields">' + FIELDS.map(function (f, i) {
+        return '<div class="f rise ' + f[4] + '" style="--i:' + (3 + i) + '"><input id="' + f[0] + '" type="' + f[3] + '" autocomplete="' + f[2] + '" placeholder=" "' +
+          (f[3] === 'tel' ? ' inputmode="tel"' : '') + ' value="' + esc(S.form[f[0]] || '') + '">' +
+          '<label for="' + f[0] + '">' + f[1] + '</label><span class="ok">' + ICON.ok + '</span></div>'
+      }).join('') +
+      '<div class="f full rise" style="--i:7"><textarea id="notes" placeholder=" " maxlength="1000">' + esc(S.form.notes || '') + '</textarea>' +
+        '<label for="notes">What\'s on your mind? (optional)</label></div></div>' +
+      '<p class="fine">Email or phone is fine, we just need one way to reach you.</p>' +
+      '<button type="button" class="btn rise" style="--i:8" id="book" disabled>Book it ' + ICON.arrow + '</button>' +
+      '<div id="book-err"></div>', back)
+    bindGo()
+    ;['firstName', 'lastName', 'email', 'phone', 'notes'].forEach(function (id) {
+      $(id).addEventListener('input', function () { S.form[id] = $(id).value; sync() })
+    })
+    $('book').addEventListener('click', book)
+    sync()
+  }
+  function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) }
+  function validPhone(v) { return v.replace(/\D/g, '').length >= 10 }
+  function sync() {
+    var f = S.form, first = (f.firstName || '').trim(), em = (f.email || '').trim(), ph = (f.phone || '').trim()
+    mark('firstName', !!first); mark('lastName', !!(f.lastName || '').trim())
+    mark('email', validEmail(em)); mark('phone', validPhone(ph))
+    $('book').disabled = !(first && (validEmail(em) || validPhone(ph)))
+  }
+  function mark(id, ok) { var el = $(id); if (el) el.parentNode.classList.toggle('good', ok) }
+
+  function book() {
+    var btn = $('book'), f = S.form
+    $('book-err').innerHTML = ''
+    btn.disabled = true
+    btn.innerHTML = '<span class="spin"></span> Booking…'
+    api('/api/book', { method: 'POST', body: {
+      calendarId: S.option.id, startTime: S.startTime,
+      firstName: (f.firstName || '').trim(), lastName: (f.lastName || '').trim(),
+      email: (f.email || '').trim(), phone: (f.phone || '').trim(), notes: (f.notes || '').trim(),
+    }}).then(function (r) {
+      S.booked = r
+      go(5)
+    }).catch(function (e) {
+      $('book-err').innerHTML = '<div class="err">' + esc(e.message) + '</div>'
+      btn.innerHTML = 'Book it ' + ICON.arrow
+      sync()
+    })
+  }
+
+  // --- done ----------------------------------------------------------------------------
+  function icsStamp(iso) { return new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '') }
+  function viewDone() {
+    var r = S.booked, start = r.startTime
+    var end = r.endTime || new Date(new Date(start).getTime() + S.option.minutes * 60000).toISOString()
+    var first = ((S.form.firstName || '').trim().split(/\s+/)[0]) || ''
+    var what = S.title || 'Meet with Justin'
+    var gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(what) +
+      '&dates=' + icsStamp(start) + '/' + icsStamp(end) + '&details=' + encodeURIComponent((S.form.notes || '').trim())
+    paint('<div class="done">' +
+      '<div class="stamp">Booked</div>' +
+      '<h2 class="h">' + (first ? 'You\'re in, <em>' + esc(first) + '</em>!' : 'You\'re <em>in</em>!') + '</h2>' +
+      '<p class="done-line">Your <b>' + esc(S.option.label) + '</b> with Justin is set. A confirmation is on its way.</p>' +
+      '<div class="pass"><div class="pass-top"><img src="' + API + '/badge-white.webp" alt="" width="30" height="30"><span>West Coast Strength</span><b>1:1</b></div>' +
+        '<div class="pass-body">' +
+          '<div><div class="k">Date</div><div class="v">' + esc(fmt(start, { weekday: 'short', month: 'short', day: 'numeric' })) + '</div></div>' +
+          '<div><div class="k">Time</div><div class="v">' + esc(fmtTime(start)) + '</div></div>' +
+          '<div><div class="k">Length</div><div class="v">' + esc(S.option.label) + '</div></div>' +
+          '<div><div class="k">With</div><div class="v">Justin</div></div>' +
+        '</div><div class="pass-foot">All times are Pacific. See you then!</div></div>' +
+      '<div class="acts"><a class="act" id="ics" href="#">' + ICON.dl + ' Apple / Outlook</a>' +
+        '<a class="act" href="' + esc(gcal) + '" target="_blank" rel="noopener">' + ICON.g + ' Google Calendar</a></div>' +
+      '<button type="button" class="again" id="again">Book another</button></div>')
+    $('ics').addEventListener('click', function (e) {
+      e.preventDefault()
+      var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//West Coast Strength//Meet//EN', 'BEGIN:VEVENT',
+        'UID:' + (r.appointmentId || Date.now()) + '@westcoaststrength.com', 'DTSTAMP:' + icsStamp(new Date().toISOString()),
+        'DTSTART:' + icsStamp(start), 'DTEND:' + icsStamp(end), 'SUMMARY:' + what.replace(/[,;]/g, ' '),
+        'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+      var a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
+      a.download = 'meet-with-justin.ics'; document.body.appendChild(a); a.click(); a.remove()
+    })
+    $('again').addEventListener('click', function () {
+      S.option = null; S.date = ''; S.startTime = ''; S.form = {}; S.booked = null; S.allDays = false
+      go(1, true)
+    })
+    if (!REDUCED) setTimeout(confetti, 250)
+  }
+
+  // Paper confetti in brand colors, from the stamp. One canvas, under 3 seconds.
+  function confetti() {
+    var c = document.createElement('canvas'); c.id = 'confetti'; document.body.appendChild(c)
+    var ctx = c.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1)
+    var W = c.width = innerWidth * dpr, H = c.height = innerHeight * dpr
+    var cols = ['#d10000', '#141414', '#d10000', '#ffffff', '#8a8a8a']
+    var st = $('panel').querySelector('.stamp'), r = st ? st.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 3, width: 0, height: 0 }
+    var ox = (r.left + r.width / 2) * dpr, oy = (r.top + r.height / 2) * dpr, P = []
+    for (var i = 0; i < 110; i++) {
+      var a = Math.random() * Math.PI * 2, v = (4 + Math.random() * 8) * dpr
+      P.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 5 * dpr, w: (5 + Math.random() * 5) * dpr, h: (7 + Math.random() * 7) * dpr,
+        r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[i % cols.length] })
+    }
+    var t0 = performance.now()
+    ;(function frame(t) {
+      var k = (t - t0) / 2400
+      ctx.clearRect(0, 0, W, H)
+      P.forEach(function (p) {
+        p.vy += .3 * dpr; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.r += p.vr
+        ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k); ctx.translate(p.x, p.y); ctx.rotate(p.r)
+        ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2))); ctx.restore()
+      })
+      if (k < 1) requestAnimationFrame(frame); else c.remove()
+    })(t0)
+  }
+
+  var VIEWS = { 1: viewLength, 2: viewDay, 3: viewTime, 4: viewDetails, 5: viewDone }
+  go(1)
+
+  // --- height for embeds ------------------------------------------------------------------
   if (window.parent !== window) {
     var lastHeight = 0
     var postHeight = function () {
-      var h = Math.max(
-        document.body ? document.body.scrollHeight : 0,
-        document.documentElement ? document.documentElement.scrollHeight : 0)
+      var h = Math.max(document.body ? document.body.scrollHeight : 0, document.documentElement ? document.documentElement.scrollHeight : 0)
       if (!h || Math.abs(h - lastHeight) < 2) return
       lastHeight = h
       window.parent.postMessage({ type: 'wcs-dayone-height', height: h }, '*')
     }
     window.addEventListener('load', postHeight)
     window.addEventListener('resize', postHeight)
-    if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(postHeight).observe(document.documentElement)
-    } else {
-      setInterval(postHeight, 500)
-    }
+    if (typeof ResizeObserver === 'function') new ResizeObserver(postHeight).observe(document.documentElement)
+    else setInterval(postHeight, 500)
   }
 })()
 </script>
