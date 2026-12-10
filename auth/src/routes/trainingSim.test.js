@@ -135,3 +135,64 @@ test('a malformed attempt id is a 404 and never reaches the store', async () => 
     assert.equal((await call('POST', '/attempts/abc/submit', { final_state: {}, action_log: [] })).status, 404)
   })
 })
+
+// ---- Front desk + environments (PR 2) ----
+const FD_MISSION = {
+  key: 'fd_pos_card', system: 'abc', title: 'Card sale', sort: 20, is_active: true,
+  config: {
+    summary: 'Ring up a drink on a member card.',
+    prompt: '{{target.name}} wants a {{drink1.name}}.', hints: ['It costs {{drink1.price}}.'],
+    seed: { members: [{ ref: 'target' }], products: [{ ref: 'drink1', category: 'Drinks' }] },
+    checks: [{ id: 'one', type: 'one_sale', weight: 100, label: 'One sale' }],
+  },
+}
+
+function fdStore(catalogImpl) {
+  const s = fakeStore()
+  s.listMissions = async () => [MISSION, FD_MISSION]
+  s.getMission = async (key) => ({ [MISSION.key]: MISSION, [FD_MISSION.key]: FD_MISSION })[key] || null
+  s.productCatalog = catalogImpl || (async () => [{ name: 'Live Drink', category: 'Drinks', price: 4.25 }])
+  return s
+}
+
+test('starting a front desk mission fills the prompt and hints from its world, using the live catalog', async () => {
+  await withServer(fdStore(), async (call) => {
+    const { body } = await call('POST', '/missions/fd_pos_card/attempts')
+    const t = body.attempt.world.members.find(m => m.ref === 'target')
+    assert.equal(body.attempt.mission.prompt, `${t.first_name} ${t.last_name} wants a Live Drink.`)
+    assert.deepEqual(body.attempt.mission.hints, ['It costs $4.25.'])
+  })
+})
+
+test('a failing catalog lookup still starts the mission on the fallback catalog', async () => {
+  await withServer(fdStore(async () => { throw new Error('db down') }), async (call) => {
+    const r = await call('POST', '/missions/fd_pos_card/attempts')
+    assert.equal(r.status, 200)
+    assert.equal(r.body.attempt.world.products.length, 1)
+  })
+})
+
+test('the mission list shows the summary, not unfilled {{placeholders}}', async () => {
+  await withServer(fdStore(), async (call) => {
+    const r = await call('GET', '/missions')
+    const fd = r.body.missions.find(m => m.key === 'fd_pos_card')
+    assert.equal(fd.prompt, 'Ring up a drink on a member card.')
+    assert.equal(fd.system, 'abc')
+  })
+})
+
+test('sandbox worlds exist for crm and abc only, and are not stored as attempts', async () => {
+  const store = fdStore()
+  await withServer(store, async (call) => {
+    const crm = await call('GET', '/sandbox/crm')
+    assert.equal(crm.status, 200)
+    assert.ok(crm.body.world.contacts.length >= 5)
+    assert.ok(crm.body.world.conversations.some(c => c.unread))
+    const abc = await call('GET', '/sandbox/abc')
+    assert.ok(abc.body.world.members.length >= 20)
+    assert.ok(abc.body.world.products.length >= 10)
+    assert.ok(abc.body.world.checkins.length >= 5)
+    assert.equal((await call('GET', '/sandbox/nope')).status, 404)
+    assert.equal(store.attempts.size, 0)
+  })
+})
