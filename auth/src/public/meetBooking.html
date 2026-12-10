@@ -2,229 +2,345 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0e">
 <title>{{WIDGET_TITLE}}</title>
+<link rel="preload" href="https://westcoaststrength.com/wp-content/themes/wcs-custom/assets/fonts/display-upright.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <style>
-  :root {
-    --ink: #111213; --text: #1f2328; --muted: #6b7280;
-    --line: #e5e7eb; --fill: #f3f4f6; --fill-2: #9ca3af;
-    --danger: #b42318; --ok: #2f7d4f;
+  @font-face {
+    font-family: "WCSDisplay";
+    src: url("https://westcoaststrength.com/wp-content/themes/wcs-custom/assets/fonts/display-upright.woff2?v=1") format("woff2");
+    font-weight: 400; font-style: normal; font-display: swap;
   }
-  * { box-sizing: border-box; }
-  html, body { background: #fff; }
+  :root {
+    --bg: #0a0b0e;
+    --ink: #fff;
+    --text: #e7e8ec;
+    --muted: #a3a8b3;
+    --faint: #8b919c;
+    --glass: rgba(255,255,255,.045);
+    --glass-2: rgba(255,255,255,.08);
+    --edge: rgba(255,255,255,.10);
+    --edge-2: rgba(255,255,255,.22);
+    --red: #ff1f1f;
+    --red-2: #ff4d3d;
+    --red-glow: rgba(255,31,31,.45);
+    --ok: #3ddc84;
+    --danger: #ff6b6b;
+    --display: "WCSDisplay", Impact, "Arial Narrow Bold", "Arial Narrow", sans-serif;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+    --spring: cubic-bezier(.3, 1.5, .5, 1);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); overflow-x: clip; }
   body {
-    margin: 0; color: var(--text);
-    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text); min-height: 100vh; min-height: 100dvh; overflow-x: hidden;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 620px; margin: 0 auto; padding: 30px 20px 56px; }
-  body.compact .wrap { padding: 16px; }
-  .logo { width: 62px; height: 62px; display: block; margin: 0 auto 16px; }
-  body.compact .logo { width: 46px; height: 46px; margin-bottom: 10px; }
-  h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.02em; color: var(--ink); text-align: center; }
-  body.compact h1 { font-size: 20px; }
-  .sub { color: var(--muted); text-align: center; margin: 0 0 24px; font-size: 15px; }
-
-  /* Step rail */
-  .steps { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 22px; }
-  .step { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
-  .step .n {
-    width: 22px; height: 22px; border-radius: 50%; background: var(--fill); color: var(--muted);
-    display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600;
-  }
-  .step.on { color: var(--ink); font-weight: 600; }
-  .step.on .n { background: var(--ink); color: #fff; }
-  .step.done .n { background: var(--ok); color: #fff; }
-  .step-sep { width: 18px; height: 1px; background: var(--line); }
-  body.compact .steps { display: none; }
-
-  .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
-  .chosen-bar {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    background: var(--fill); border-radius: 10px; padding: 10px 13px; margin-bottom: 18px; font-size: 14px;
-  }
-  .chosen-bar b { color: var(--ink); }
-  .linkish {
-    background: none; border: 0; color: var(--muted); font: inherit; text-decoration: underline;
-    cursor: pointer; padding: 0; margin-left: auto;
-  }
-  .linkish:hover { color: var(--ink); }
-
-  /* Length options */
-  .opts { display: flex; flex-direction: column; gap: 10px; }
-  .opt-btn {
-    display: flex; align-items: center; gap: 13px; width: 100%; text-align: left;
-    border: 1px solid var(--line); border-radius: 11px; background: #fff; color: var(--text);
-    padding: 15px 16px; font: inherit; cursor: pointer;
-  }
-  .opt-btn:hover { border-color: var(--ink); background: #fafafa; }
-  .opt-btn .mins {
-    flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--ink); color: #fff;
-    display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px;
-  }
-  .opt-btn .t { flex: 1; }
-  .opt-btn .t .big { font-size: 16px; font-weight: 600; color: var(--ink); }
-  .opt-btn .t .small { font-size: 13px; color: var(--muted); }
-  .opt-btn .chev { color: var(--fill-2); flex: none; }
-
-  /* Week strip + times */
-  .week { display: flex; align-items: center; gap: 6px; margin-bottom: 16px; }
-  .week-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; flex: 1; }
-  .wd {
-    display: flex; flex-direction: column; align-items: center; gap: 1px;
-    border: 1px solid var(--line); border-radius: 9px; background: #fff;
-    padding: 8px 2px; font: inherit; cursor: pointer; color: var(--text);
-  }
-  .wd .dow-s { font-size: 11px; color: var(--muted); }
-  .wd .num { font-size: 15px; font-weight: 600; }
-  .wd:hover:not(:disabled) { background: var(--fill); }
-  .wd:disabled { color: #c8ccd2; border-color: #f0f1f3; cursor: default; }
-  .wd:disabled .dow-s { color: #d5d8dd; }
-  .wd[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
-  .wd[aria-pressed="true"] .dow-s { color: #cfd3d9; }
-  .nav {
-    width: 32px; height: 32px; flex: none; border-radius: 50%; border: 0; background: transparent;
-    display: inline-flex; align-items: center; justify-content: center; cursor: pointer; color: var(--ink);
-  }
-  .nav:hover:not(:disabled) { background: var(--fill); }
-  .nav:disabled { color: #d1d5db; cursor: default; }
-  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
-  .slot {
-    border: 1px solid var(--ink); border-radius: 9px; background: #fff; color: var(--ink);
-    padding: 12px 6px; font: inherit; font-size: 15px; cursor: pointer; text-align: center;
-  }
-  .slot:hover { background: var(--fill); }
-  .slot[aria-pressed="true"] { background: var(--ink); color: #fff; }
-
-  /* Form */
-  .field { margin-bottom: 13px; }
-  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 5px; }
-  .field input, .field textarea {
-    width: 100%; border: 1px solid var(--line); border-radius: 9px; padding: 11px 13px;
-    font: inherit; color: var(--text); background: #fff; outline: none;
-  }
-  .field input:focus, .field textarea:focus { border-color: var(--ink); }
-  .field textarea { min-height: 82px; resize: vertical; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; }
-  body.compact .two { grid-template-columns: 1fr; gap: 0; }
-  .btn {
-    width: 100%; background: var(--ink); color: #fff; border: 0; border-radius: 9px;
-    padding: 14px 20px; font: inherit; font-weight: 600; cursor: pointer;
-  }
-  .btn:hover:not(:disabled) { background: #000; }
-  .btn:disabled { opacity: .45; cursor: not-allowed; }
-  .ghost-btn {
-    background: transparent; color: var(--muted); border: 1px solid var(--line);
-    font-weight: 500; padding: 10px 18px; width: auto;
-  }
-  .ghost-btn:hover { background: var(--fill); color: var(--text); }
-
-  /* Confirmation */
-  .done-wrap { text-align: center; padding: 14px 0 6px; }
-  .done-mark {
-    position: relative; width: 74px; height: 74px; border-radius: 50%; margin: 0 auto 20px;
-    background: #eaf6ee; color: var(--ok);
-    display: flex; align-items: center; justify-content: center;
-    animation: pop .42s cubic-bezier(.2,.9,.3,1.4) both;
-  }
-  .done-mark::after {
-    content: ''; position: absolute; width: 74px; height: 74px; border-radius: 50%;
-    border: 2px solid var(--ok); animation: ring .9s ease-out .18s both;
-  }
-  .done-tick { stroke-dasharray: 48; stroke-dashoffset: 48; animation: draw .38s ease-out .26s both; }
-  @keyframes pop { from { transform: scale(.4); opacity: 0 } to { transform: scale(1); opacity: 1 } }
-  @keyframes ring { from { transform: scale(1); opacity: .55 } to { transform: scale(1.85); opacity: 0 } }
-  @keyframes draw { to { stroke-dashoffset: 0 } }
-  @media (prefers-reduced-motion: reduce) {
-    .done-mark, .done-mark::after, .done-tick { animation: none; stroke-dashoffset: 0; }
-    .done-mark::after { display: none; }
-  }
-  .done-head { font-size: 25px; font-weight: 700; color: var(--ink); margin: 0 0 10px; letter-spacing: -0.02em; }
-  body.compact .done-head { font-size: 21px; }
-  .done-line { font-size: 17px; line-height: 1.5; margin: 0 0 14px; }
-  .done-line b { font-weight: 600; color: var(--ink); white-space: nowrap; }
-  .done-sub { font-size: 14px; color: var(--muted); margin: 0 0 22px; }
-
-  .muted { color: var(--muted); font-size: 14px; }
-  .err { color: var(--danger); font-size: 14px; margin-top: 12px; }
+  button { font: inherit; color: inherit; }
   .hide { display: none !important; }
-  .spin {
-    display: inline-block; width: 14px; height: 14px; border: 2px solid var(--line);
-    border-top-color: var(--ink); border-radius: 50%; animation: s .7s linear infinite; vertical-align: -2px;
+
+  /* ---- living background ------------------------------------------------ */
+  .bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .orb { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; will-change: transform; }
+  .orb.a { width: 520px; height: 520px; background: radial-gradient(circle, #ff1f1f 0%, rgba(255,31,31,0) 70%); top: -180px; left: -140px; animation: drift-a 18s ease-in-out infinite alternate; }
+  .orb.b { width: 460px; height: 460px; background: radial-gradient(circle, #8a0f2a 0%, rgba(138,15,42,0) 70%); bottom: -160px; right: -120px; animation: drift-b 22s ease-in-out infinite alternate; }
+  .orb.c { width: 300px; height: 300px; background: radial-gradient(circle, #ff7a3d 0%, rgba(255,122,61,0) 70%); top: 40%; left: 55%; opacity: .25; animation: drift-c 16s ease-in-out infinite alternate; }
+  @keyframes drift-a { to { transform: translate(120px, 90px) scale(1.15) } }
+  @keyframes drift-b { to { transform: translate(-110px, -80px) scale(1.1) } }
+  @keyframes drift-c { to { transform: translate(-160px, 60px) scale(.85) } }
+  .grid {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 0%, #000 10%, transparent 70%);
+            mask-image: radial-gradient(ellipse at 50% 0%, #000 10%, transparent 70%);
   }
-  @keyframes s { to { transform: rotate(360deg) } }
+  .grain {
+    position: absolute; inset: -50%; opacity: .07; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    animation: grain 1.2s steps(4) infinite;
+  }
+  @keyframes grain { 0%{transform:translate(0,0)} 25%{transform:translate(-3%,2%)} 50%{transform:translate(2%,-3%)} 75%{transform:translate(-2%,-1%)} 100%{transform:translate(0,0)} }
+
+  /* ---- frame ------------------------------------------------------------- */
+  .app { position: relative; z-index: 1; max-width: 600px; margin: 0 auto; padding: 22px 18px calc(48px + env(safe-area-inset-bottom)); }
+  .brand { display: flex; align-items: center; gap: 10px; animation: fade-down .6s var(--ease) both; }
+  .brand img { width: 34px; height: 34px; border-radius: 9px; background: #fff; }
+  .brand span { white-space: nowrap; font-size: 11px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+  .live { white-space: nowrap; letter-spacing: .02em !important; text-transform: none !important; margin-left: auto; display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--muted);
+    border: 1px solid var(--edge); border-radius: 999px; padding: 5px 11px 5px 9px; background: var(--glass); }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(61,220,132,.6); animation: beat 2s infinite; }
+  @keyframes beat { 0% { box-shadow: 0 0 0 0 rgba(61,220,132,.55) } 70% { box-shadow: 0 0 0 9px rgba(61,220,132,0) } 100% { box-shadow: 0 0 0 0 rgba(61,220,132,0) } }
+
+  /* ---- hero -------------------------------------------------------------- */
+  .hero { position: relative; margin: 34px 0 26px; }
+  .eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: var(--red-2); margin: 0 0 10px; animation: fade-up .6s var(--ease) .1s both; }
+  .title { font-family: var(--display); font-weight: 400; text-transform: uppercase; margin: 0; line-height: .86; letter-spacing: .005em; }
+  .title .l1 { display: block; font-size: clamp(34px, 9vw, 52px); color: var(--text); }
+  .title .l2 { display: block; font-size: clamp(76px, 25vw, 150px); color: var(--red); text-shadow: 0 0 40px rgba(255,31,31,.35); }
+  .title .ch { display: inline-block; animation: letter .7s var(--spring) both; animation-delay: calc(.18s + var(--i) * .06s); }
+  @keyframes letter { from { opacity: 0; transform: translateY(60%) rotate(8deg) scale(.8); filter: blur(6px) } to { opacity: 1; transform: none; filter: none } }
+  .title .l1 .ch { animation-delay: calc(.05s + var(--i) * .03s); }
+  .sub { color: var(--muted); font-size: 17px; margin: 16px 0 0; max-width: 440px; animation: fade-up .6s var(--ease) .7s both; }
+  .outline {
+    position: absolute; right: 0; top: -14px; font-family: var(--display); font-size: 160px; line-height: 1;
+    color: transparent; -webkit-text-stroke: 1px rgba(255,255,255,.07); pointer-events: none; user-select: none;
+    animation: fade-in 1.2s ease .5s both;
+  }
+  @keyframes fade-up { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+  @keyframes fade-down { from { opacity: 0; transform: translateY(-10px) } to { opacity: 1; transform: none } }
+  @keyframes fade-in { from { opacity: 0 } to { opacity: 1 } }
+
+  /* ---- progress ------------------------------------------------------------ */
+  .prog { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 18px; animation: fade-up .6s var(--ease) .8s both; }
+  .prog div { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--faint); transition: color .3s; }
+  .prog div::before {
+    content: ''; display: block; height: 4px; border-radius: 3px; margin-bottom: 8px;
+    background: linear-gradient(90deg, var(--red) 0 var(--p, 0%), rgba(255,255,255,.1) var(--p, 0%));
+    transition: --p .5s var(--ease);
+  }
+  .prog div.on { color: var(--text); --p: 100%; }
+  .prog div.on::before { box-shadow: 0 0 14px var(--red-glow); }
+  @property --p { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+
+  /* ---- panel --------------------------------------------------------------- */
+  .panel {
+    position: relative; border-radius: 22px; padding: 22px 18px;
+    background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.025));
+    border: 1px solid var(--edge);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    box-shadow: 0 30px 60px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .screen { animation: in-right .45s var(--ease) both; }
+  .screen.back-in { animation-name: in-left; }
+  @keyframes in-right { from { opacity: 0; transform: translateX(34px) scale(.985) } to { opacity: 1; transform: none } }
+  @keyframes in-left { from { opacity: 0; transform: translateX(-34px) scale(.985) } to { opacity: 1; transform: none } }
+  .h { font-family: var(--display); font-weight: 400; text-transform: uppercase; font-size: 30px; line-height: 1; color: var(--ink); margin: 0 0 4px; letter-spacing: .01em; }
+  .hint { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+  .rise { animation: rise .5s var(--ease) both; animation-delay: calc(var(--i, 0) * .06s); }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px) } to { opacity: 1; transform: none } }
+
+  /* ---- step 1: lengths ----------------------------------------------------- */
+  .opts { display: grid; gap: 12px; perspective: 900px; }
+  .opt {
+    --mx: 50%; --my: 50%; --rx: 0deg; --ry: 0deg;
+    position: relative; display: grid; grid-template-columns: 78px 1fr auto; align-items: center; gap: 16px;
+    width: 100%; text-align: left; cursor: pointer; overflow: hidden;
+    padding: 16px 18px 16px 14px; border-radius: 18px; border: 1px solid var(--edge);
+    background: radial-gradient(260px circle at var(--mx) var(--my), rgba(255,31,31,.18), transparent 60%), rgba(255,255,255,.035);
+    transform: rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d;
+    transition: border-color .2s, box-shadow .25s, transform .25s var(--ease);
+  }
+  .opt:hover { border-color: rgba(255,31,31,.55); box-shadow: 0 18px 40px -18px var(--red-glow); }
+  .opt:active { transform: scale(.98); }
+  .opt:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+  .ring { position: relative; width: 78px; height: 78px; }
+  .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .ring .trk { stroke: rgba(255,255,255,.09); }
+  .ring .val { stroke: var(--red); stroke-linecap: round; stroke-dasharray: 220; stroke-dashoffset: 220; filter: drop-shadow(0 0 6px var(--red-glow));
+    animation: fill 1.1s var(--ease) both; animation-delay: calc(.35s + var(--i, 0) * .12s); }
+  @keyframes fill { to { stroke-dashoffset: var(--off) } }
+  .ring b { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--display); font-weight: 400; font-size: 30px; line-height: .9; color: var(--ink); }
+  .ring b small { font-family: inherit; font-size: 11px; letter-spacing: .12em; color: var(--muted); margin-top: 3px; }
+  .opt .big { display: block; font-family: var(--display); font-size: 26px; line-height: 1; text-transform: uppercase; color: var(--ink); }
+  .opt .small { display: block; font-size: 13px; color: var(--muted); margin-top: 5px; }
+  .opt .go { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,.06); color: var(--ink); transition: background .2s, transform .3s var(--spring); }
+  .opt:hover .go { background: var(--red); transform: translateX(3px) rotate(-8deg); }
+
+  /* ---- chosen strip -------------------------------------------------------- */
+  .chosen { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+  .pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--edge); background: rgba(255,255,255,.05);
+    border-radius: 999px; padding: 7px 8px 7px 13px; font-size: 14px; font-weight: 600; color: var(--ink); animation: pop-in .4s var(--spring) both; }
+  .pill svg { color: var(--red-2); }
+  .pill button { border: 0; background: rgba(255,255,255,.08); color: var(--text); border-radius: 999px; font-size: 12px; font-weight: 700; padding: 4px 10px; cursor: pointer; transition: background .2s; }
+  .pill button:hover { background: var(--red); color: #fff; }
+  @keyframes pop-in { from { opacity: 0; transform: scale(.85) } to { opacity: 1; transform: none } }
+
+  /* ---- step 2: days + times ------------------------------------------------ */
+  .days-wrap { position: relative; margin: 0 -18px 6px; }
+  .days { display: flex; gap: 9px; overflow-x: auto; padding: 4px 18px 12px; scroll-snap-type: x proximity; scrollbar-width: none; scroll-behavior: smooth; }
+  .days::-webkit-scrollbar { display: none; }
+  .days-wrap::before, .days-wrap::after { content: ''; position: absolute; top: 0; bottom: 8px; width: 26px; z-index: 2; pointer-events: none; }
+  .days-wrap::before { left: 0; background: linear-gradient(90deg, rgba(20,21,26,.95), transparent); }
+  .days-wrap::after { right: 0; background: linear-gradient(-90deg, rgba(20,21,26,.95), transparent); }
+  .day {
+    flex: none; width: 68px; scroll-snap-align: start; cursor: pointer; text-align: center;
+    border: 1px solid var(--edge); border-radius: 16px; background: rgba(255,255,255,.04); padding: 10px 0 9px;
+    transition: border-color .2s, background .2s, transform .2s var(--spring), box-shadow .25s;
+  }
+  .day:hover { border-color: var(--edge-2); transform: translateY(-2px); }
+  .day:active { transform: scale(.94); }
+  .day .d1 { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .day .d2 { font-family: var(--display); font-size: 32px; line-height: 1.05; color: var(--ink); }
+  .day .d3 { font-size: 11px; color: var(--faint); }
+  .day .dot { display: block; width: 5px; height: 5px; border-radius: 50%; background: var(--ok); margin: 5px auto 0; }
+  .day[aria-pressed="true"] { background: var(--red); border-color: var(--red); box-shadow: 0 12px 28px -10px var(--red-glow); transform: translateY(-3px); }
+  .day[aria-pressed="true"] * { color: #fff !important; }
+  .day[aria-pressed="true"] .dot { background: #fff; }
+  .day:focus-visible, .slot:focus-visible, .btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  .day-head { display: flex; align-items: baseline; justify-content: space-between; margin: 10px 0 12px; }
+  .day-head .h { font-size: 24px; }
+  .day-head span { font-size: 13px; color: var(--muted); }
+  .grp + .grp { margin-top: 16px; }
+  .gh { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-bottom: 9px; }
+  .gh::after { content: ''; flex: 1; height: 1px; background: var(--edge); }
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  .slot {
+    position: relative; overflow: hidden; cursor: pointer; border-radius: 13px; padding: 13px 4px;
+    border: 1px solid var(--edge); background: rgba(255,255,255,.04); font-size: 15px; font-weight: 700; color: var(--ink);
+    transition: border-color .2s, background .2s, transform .15s, box-shadow .25s;
+  }
+  .slot:hover { border-color: var(--red); box-shadow: inset 0 0 0 1px var(--red), 0 10px 24px -14px var(--red-glow); }
+  .slot:active { transform: scale(.95); }
+  .slot.picked { background: var(--red); border-color: var(--red); animation: zap .45s var(--spring); }
+  @keyframes zap { 0% { transform: scale(.9) } 60% { transform: scale(1.06) } 100% { transform: none } }
+  .empty { text-align: center; color: var(--muted); padding: 24px 8px; }
+  .empty b { display: block; color: var(--ink); font-size: 16px; margin-bottom: 4px; }
+
+  /* ---- step 3: ticket + form ----------------------------------------------- */
+  .ticket {
+    position: relative; display: grid; grid-template-columns: 62px 1fr; gap: 14px; align-items: center;
+    border-radius: 16px; padding: 14px; margin-bottom: 12px;
+    background: linear-gradient(120deg, rgba(255,31,31,.22), rgba(255,31,31,.05) 60%), rgba(255,255,255,.03);
+    border: 1px solid rgba(255,31,31,.35);
+  }
+  .cal { width: 62px; border-radius: 11px; overflow: hidden; text-align: center; background: #fff; box-shadow: 0 8px 18px -8px rgba(0,0,0,.6); }
+  .cal b { display: block; background: var(--red); color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: 3px 0; }
+  .cal span { display: block; font-family: var(--display); font-size: 30px; line-height: 1.15; color: #111; }
+  .ticket .t1 { font-family: var(--display); font-size: 24px; line-height: 1; text-transform: uppercase; color: var(--ink); }
+  .ticket .t2 { font-size: 14px; color: var(--text); margin-top: 4px; }
+  .ticket .t3 { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .chg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 20px; }
+  .chg {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; cursor: pointer;
+    border: 1px solid var(--edge-2); border-radius: 13px; background: rgba(255,255,255,.04); color: var(--ink);
+    font-size: 15px; font-weight: 700; transition: background .2s, border-color .2s, transform .15s;
+  }
+  .chg:hover { background: #fff; color: #111; border-color: #fff; }
+  .chg:active { transform: scale(.97); }
+  .chg:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fields .full { grid-column: 1 / -1; }
+  .f { position: relative; }
+  .f input, .f textarea {
+    width: 100%; border: 1px solid var(--edge); border-radius: 13px; background: rgba(0,0,0,.25);
+    padding: 22px 13px 8px; font: inherit; font-size: 16px; color: var(--ink); outline: none;
+    transition: border-color .2s, box-shadow .2s, background .2s; -webkit-appearance: none; appearance: none;
+  }
+  .f textarea { min-height: 96px; resize: vertical; padding-top: 26px; }
+  .f label { position: absolute; left: 14px; top: 15px; font-size: 16px; color: var(--muted); pointer-events: none; transform-origin: left top; transition: transform .18s var(--ease), color .18s; }
+  .f input:focus, .f textarea:focus { border-color: var(--red); background: rgba(0,0,0,.35); box-shadow: 0 0 0 4px rgba(255,31,31,.15); }
+  .f input:focus + label, .f input:not(:placeholder-shown) + label,
+  .f textarea:focus + label, .f textarea:not(:placeholder-shown) + label { transform: translateY(-9px) scale(.74); color: var(--red-2); }
+  .f .ok { position: absolute; right: 13px; top: 18px; color: var(--ok); opacity: 0; transform: scale(.4); transition: opacity .2s, transform .3s var(--spring); }
+  .f.good .ok { opacity: 1; transform: none; }
+  .fine { color: var(--faint); font-size: 12px; margin: 10px 2px 18px; }
+
+  .btn {
+    position: relative; overflow: hidden; width: 100%; border: 0; border-radius: 15px; cursor: pointer;
+    background: linear-gradient(180deg, #ff3a2e, #e30000); color: #fff;
+    font-family: var(--display); font-weight: 400; font-size: 25px; letter-spacing: .04em; text-transform: uppercase;
+    padding: 16px 18px 14px; display: flex; align-items: center; justify-content: center; gap: 10px;
+    box-shadow: 0 16px 34px -12px var(--red-glow), inset 0 1px 0 rgba(255,255,255,.3);
+    transition: transform .2s var(--ease), box-shadow .25s, opacity .2s, filter .2s;
+  }
+  .btn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.35) 50%, transparent 65%); transform: translateX(-120%); }
+  .btn:not(:disabled)::after { animation: shine 2.8s ease-in-out 1s infinite; }
+  @keyframes shine { 0% { transform: translateX(-120%) } 45%, 100% { transform: translateX(120%) } }
+  .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 22px 40px -12px var(--red-glow), inset 0 1px 0 rgba(255,255,255,.3); }
+  .btn:active:not(:disabled) { transform: scale(.98); }
+  .btn:disabled { opacity: .35; filter: saturate(.4); cursor: not-allowed; box-shadow: none; }
+  .spin { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,.3); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  .err { background: rgba(255,80,80,.12); border: 1px solid rgba(255,80,80,.35); color: #ffb4b4; border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-top: 12px; animation: shake .4s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px) } 40%, 80% { transform: translateX(6px) } }
+
+  /* ---- skeleton ------------------------------------------------------------ */
+  .sk { border-radius: 16px; background: linear-gradient(90deg, rgba(255,255,255,.04) 25%, rgba(255,255,255,.1) 50%, rgba(255,255,255,.04) 75%); background-size: 200% 100%; animation: shimmer 1.3s infinite; }
+  @keyframes shimmer { to { background-position: -200% 0 } }
+
+  /* ---- done ---------------------------------------------------------------- */
+  .done { text-align: center; padding-top: 8px; }
+  .mark { position: relative; width: 96px; height: 96px; margin: 4px auto 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff5a4a, #d10000);
+    display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 18px 40px -10px var(--red-glow); animation: boom .7s var(--spring) both; }
+  .mark::before, .mark::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--red); animation: ring 1.4s ease-out .25s both; }
+  .mark::after { animation-delay: .55s; }
+  .tick { stroke-dasharray: 48; stroke-dashoffset: 48; animation: draw .45s ease-out .35s both; }
+  @keyframes boom { 0% { transform: scale(0) rotate(-25deg) } 100% { transform: none } }
+  @keyframes ring { from { transform: scale(1); opacity: .7 } to { transform: scale(2.2); opacity: 0 } }
+  @keyframes draw { to { stroke-dashoffset: 0 } }
+  .done .h { font-size: clamp(42px, 12vw, 60px); line-height: .9; }
+  .done .h em { font-style: normal; color: var(--red); }
+  .done-line { font-size: 17px; color: var(--text); margin: 12px auto 20px; max-width: 420px; }
+  .done-line b { color: var(--ink); }
+  .pass { position: relative; text-align: left; border-radius: 18px; overflow: hidden; margin: 0 0 14px; background: #fff; color: #111; animation: rise .6s var(--ease) .3s both; }
+  .pass-top { background: #111; color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 10px; }
+  .pass-top img { width: 28px; height: 28px; border-radius: 7px; background: #fff; }
+  .pass-top span { font-size: 11px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; }
+  .pass-top b { margin-left: auto; font-family: var(--display); font-weight: 400; font-size: 20px; color: var(--red); }
+  .pass-body { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; padding: 16px; }
+  .pass-body .k { font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #8a8f99; }
+  .pass-body .v { font-family: var(--display); font-size: 24px; line-height: 1.05; text-transform: uppercase; }
+  .pass-cut { position: relative; height: 0; border-top: 2px dashed #d9dbe0; margin: 0 16px; }
+  .pass-cut::before, .pass-cut::after { content: ''; position: absolute; top: -12px; width: 22px; height: 22px; border-radius: 50%; background: #14151a; }
+  .pass-cut::before { left: -28px; } .pass-cut::after { right: -28px; }
+  .pass-foot { padding: 12px 16px 14px; font-size: 13px; color: #555; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; animation: rise .6s var(--ease) .45s both; }
+  .act { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; text-decoration: none; cursor: pointer;
+    border: 1px solid var(--edge-2); border-radius: 13px; background: rgba(255,255,255,.05); color: var(--ink); font-size: 14px; font-weight: 700; transition: background .2s, color .2s; }
+  .act:hover { background: #fff; color: #111; }
+  .again { border: 0; background: none; color: var(--muted); font-size: 14px; text-decoration: underline; cursor: pointer; margin-top: 4px; }
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+
+  /* ---- embedded (iframe) ----------------------------------------------------- */
+  body.compact { min-height: 0; }
+  body.compact .app { padding: 14px 12px 20px; }
+  body.compact .brand { display: none; }
+  body.compact .hero { margin: 6px 0 16px; }
+  body.compact .title .l2 { font-size: clamp(60px, 20vw, 100px); }
+  body.compact .outline { display: none; }
+
+  @media (min-width: 640px) {
+    .app { padding-top: 34px; }
+    .panel { padding: 28px 26px; }
+    .days-wrap { margin: 0 -26px 6px; }
+    .days { padding: 4px 26px 12px; }
+    .slots { grid-template-columns: repeat(4, 1fr); }
+  }
+  @media (max-width: 420px) { .brand > span:not(.live) { font-size: 10px; letter-spacing: .14em; } }
+  @media (max-width: 380px) { .live { display: none; } .fields { grid-template-columns: 1fr; } .opt { grid-template-columns: 64px 1fr auto; } .ring { width: 64px; height: 64px; } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    .ring .val { stroke-dashoffset: var(--off); }
+    .tick { stroke-dashoffset: 0; }
+    .orb, .grain { animation: none !important; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <img class="logo" id="logo" alt="West Coast Strength">
-  <h1 id="title">{{WIDGET_TITLE}}</h1>
-  <p class="sub" id="blurb">{{WIDGET_BLURB}}</p>
+<div class="bg" aria-hidden="true"><div class="orb a"></div><div class="orb b"></div><div class="orb c"></div><div class="grid"></div><div class="grain"></div></div>
 
-  <div class="steps" id="steps">
-    <div class="step on" id="s1"><span class="n">1</span> Length</div>
-    <div class="step-sep"></div>
-    <div class="step" id="s2"><span class="n">2</span> Time</div>
-    <div class="step-sep"></div>
-    <div class="step" id="s3"><span class="n">3</span> Details</div>
+<div class="app">
+  <div class="brand">
+    <img id="logo" src="{{WIDGET_BASE}}/logo.png" alt="" width="34" height="34"><span>West Coast Strength</span>
+    <span class="live"><i></i> Booking open</span>
   </div>
 
-  <div class="chosen-bar hide" id="chosen"></div>
+  <header class="hero">
+    <div class="outline" aria-hidden="true">1:1</div>
+    <p class="eyebrow">One on one</p>
+    <h1 class="title" id="title">{{WIDGET_TITLE}}</h1>
+    <p class="sub" id="blurb">{{WIDGET_BLURB}}</p>
+  </header>
 
-  <!-- STEP 1 -->
-  <div id="pane-length">
-    <div class="opts" id="opts"><span class="muted"><span class="spin"></span> Loading…</span></div>
-    <div class="err hide" id="opts-err"></div>
+  <div class="prog" id="prog" aria-hidden="true">
+    <div id="p1">Length</div><div id="p2">Time</div><div id="p3">Details</div>
   </div>
 
-  <!-- STEP 2 -->
-  <div id="pane-time" class="hide">
-    <div class="week" id="week">
-      <button class="nav" id="week-prev" aria-label="Previous week">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 6l-6 6 6 6"/></svg>
-      </button>
-      <div class="week-days" id="week-days"></div>
-      <button class="nav" id="week-next" aria-label="Next week">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
-      </button>
-    </div>
-    <div id="slots"><span class="muted"><span class="spin"></span> Loading times…</span></div>
-    <div class="err hide" id="time-err"></div>
-  </div>
-
-  <!-- STEP 3 -->
-  <div id="pane-form" class="hide">
-    <div class="two">
-      <div class="field"><label for="firstName">First name</label><input id="firstName" autocomplete="given-name"></div>
-      <div class="field"><label for="lastName">Last name</label><input id="lastName" autocomplete="family-name"></div>
-    </div>
-    <div class="two">
-      <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="email"></div>
-      <div class="field"><label for="phone">Phone</label><input id="phone" type="tel" autocomplete="tel"></div>
-    </div>
-    <div class="field">
-      <label for="notes">What would you like to talk about?</label>
-      <textarea id="notes" placeholder="Optional"></textarea>
-    </div>
-    <button class="btn" id="book" disabled>Confirm booking</button>
-    <div class="err hide" id="book-err"></div>
-  </div>
-
-  <!-- DONE -->
-  <div id="pane-done" class="hide">
-    <div class="done-wrap">
-      <div class="done-mark" aria-hidden="true">
-        <svg viewBox="0 0 52 52" width="38" height="38">
-          <path class="done-tick" d="M14 27l8 8 16-18" fill="none" stroke="currentColor"
-                stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </div>
-      <h2 class="done-head">You're booked!</h2>
-      <p class="done-line" id="done-line"></p>
-      <p class="done-sub">We've sent you a confirmation. Talk soon!</p>
-      <button class="btn ghost-btn" id="again">Book another</button>
-    </div>
-  </div>
+  <main class="panel" id="panel" aria-live="polite"></main>
 </div>
 
 <script>
@@ -232,19 +348,24 @@
   'use strict'
   var API = '{{WIDGET_BASE}}'
   var TZ = 'America/Los_Angeles'
-
-  var qp = new URLSearchParams(window.location.search)
-  var COMPACT = qp.get('embed') === '1' ||
-    (qp.get('embed') !== '0' && window.parent !== window)
+  var qp = new URLSearchParams(location.search)
+  var COMPACT = qp.get('embed') === '1' || (qp.get('embed') !== '0' && window.parent !== window)
   if (COMPACT) document.body.classList.add('compact')
+  var REDUCED = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches
+  var FINE = window.matchMedia && matchMedia('(pointer: fine)').matches
 
-  var S = { option: null, days: {}, date: '', startTime: '', weekStart: null }
   var $ = function (id) { return document.getElementById(id) }
-  function show(el, on) { el.classList.toggle('hide', !on) }
-  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;') }
-  function fail(el, m) { el.textContent = m || ''; show(el, !!m) }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') }
 
-  $('logo').src = API + '/logo.png'
+  var S = { title: '', options: [], option: null, days: {}, date: '', startTime: '', form: {}, booked: null, step: 1 }
+  var ICON = {
+    clock: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    cal: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+    arrow: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>',
+    ok: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
+    dl: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
+    g: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M12 13v5M9.5 15.5h5"/></svg>',
+  }
 
   function api(path, opts) {
     opts = opts || {}
@@ -260,212 +381,324 @@
     })
   }
 
-  // --- formatting (in the displayed zone, so everything agrees) ------------
-  function fmtTime(iso) {
-    return new Intl.DateTimeFormat('en-US', {
-      hour: 'numeric', minute: '2-digit', hour12: true, timeZone: TZ }).format(new Date(iso))
-  }
-  function fmtDayName(iso) {
-    return new Intl.DateTimeFormat('en-US', {
-      weekday: 'long', month: 'long', day: 'numeric', timeZone: TZ }).format(new Date(iso))
-  }
-  function dateKey(d) {
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' +
-      String(d.getDate()).padStart(2, '0')
-  }
+  // --- formatting, all in the gym's zone so every label agrees ---------------
+  function fmt(iso, o) { o.timeZone = TZ; return new Intl.DateTimeFormat('en-US', o).format(new Date(iso)) }
+  function fmtTime(iso) { return fmt(iso, { hour: 'numeric', minute: '2-digit', hour12: true }) }
+  function fmtLong(iso) { return fmt(iso, { weekday: 'long', month: 'long', day: 'numeric' }) }
+  function hourOf(iso) { return +fmt(iso, { hour: 'numeric', hourCycle: 'h23' }) % 24 }
   function fromKey(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]) }
-  function startOfWeek(d) {
-    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-    x.setDate(x.getDate() - x.getDay()); return x
-  }
-  function addDays(d, n) {
-    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-    x.setDate(x.getDate() + n); return x
-  }
-  var DOW_S = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-
-  function setStep(n) {
-    ;[1, 2, 3].forEach(function (i) {
-      var el = $('s' + i)
-      el.classList.toggle('on', i === n)
-      el.classList.toggle('done', i < n)
-    })
+  var DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  function todayKey() {
+    var p = fmt(Date.now(), { year: 'numeric', month: '2-digit', day: '2-digit' }).split('/')
+    return p[2] + '-' + p[0] + '-' + p[1]
   }
 
-  function renderChosen() {
-    if (!S.option) return show($('chosen'), false)
-    var bits = '<b>' + esc(S.option.label) + '</b>'
-    if (S.startTime) {
-      bits += ' · <b>' + esc(fmtTime(S.startTime)) + '</b>, ' + esc(fmtDayName(S.startTime))
-    }
-    $('chosen').innerHTML = bits +
-      '<button type="button" class="linkish" id="change">Change</button>'
-    show($('chosen'), true)
-    $('change').addEventListener('click', backToStart)
-  }
-
-  function backToStart() {
-    S.option = null; S.startTime = ''; S.date = ''; S.days = {}
-    show($('pane-time'), false); show($('pane-form'), false); show($('pane-done'), false)
-    show($('pane-length'), true); show($('chosen'), false)
-    setStep(1)
-  }
-
-  // --- step 1: length ------------------------------------------------------
-  api('/api/options').then(function (d) {
-    if (d.title) { $('title').textContent = d.title; document.title = d.title }
-    if (d.blurb) $('blurb').textContent = d.blurb
-    $('opts').innerHTML = (d.options || []).map(function (o) {
-      return '<button type="button" class="opt-btn" data-id="' + esc(o.id) + '">' +
-        '<span class="mins">' + o.minutes + '<span style="font-size:10px">m</span></span>' +
-        '<span class="t"><span class="big">' + esc(o.label) + '</span><br>' +
-        '<span class="small">' + esc(o.name) + '</span></span>' +
-        '<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" ' +
-          'stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>' +
-        '</button>'
+  // --- hero title: last word becomes the giant red line, letter by letter ----
+  function letters(s) {
+    return s.split('').map(function (c, i) {
+      return c === ' ' ? ' ' : '<span class="ch" style="--i:' + i + '">' + esc(c) + '</span>'
     }).join('')
-    Array.prototype.forEach.call($('opts').querySelectorAll('.opt-btn'), function (b) {
-      b.addEventListener('click', function () {
-        S.option = (d.options || []).filter(function (o) {
-          return o.id === b.getAttribute('data-id') })[0]
-        chooseLength()
-      })
-    })
-  }).catch(function (e) { fail($('opts-err'), e.message) })
+  }
+  function renderTitle(t) {
+    S.title = t
+    var words = String(t).trim().split(/\s+/)
+    var last = words.pop() || ''
+    $('title').setAttribute('aria-label', t)
+    $('title').innerHTML = (words.length ? '<span class="l1" aria-hidden="true">' + letters(words.join(' ')) + '</span>' : '') +
+      '<span class="l2" aria-hidden="true">' + letters(last) + '</span>'
+    document.title = t
+  }
+  renderTitle($('title').textContent)
 
-  function chooseLength() {
-    show($('pane-length'), false); show($('pane-time'), true)
-    setStep(2); renderChosen()
-    $('slots').innerHTML = '<span class="muted"><span class="spin"></span> Loading times…</span>'
-    api('/api/slots?calendarId=' + encodeURIComponent(S.option.id) +
-        '&days=31&timezone=' + encodeURIComponent(TZ))
-      .then(function (d) {
-        S.days = d.days || {}
-        var keys = Object.keys(S.days).sort()
-        S.date = keys[0] || ''
-        S.weekStart = startOfWeek(S.date ? fromKey(S.date) : new Date())
-        renderWeek(); renderTimes()
-      })
-      .catch(function (e) { fail($('time-err'), e.message) })
+  function setProg(n) {
+    ;[1, 2, 3].forEach(function (i) { $('p' + i).classList.toggle('on', i <= n) })
+    $('prog').classList.toggle('hide', n > 3)
   }
 
-  // --- step 2: week + times ------------------------------------------------
-  function renderWeek() {
-    if (!S.weekStart) return
-    var html = ''
-    for (var i = 0; i < 7; i++) {
-      var d = addDays(S.weekStart, i), key = dateKey(d), open = !!S.days[key]
-      html += '<button class="wd" data-key="' + key + '"' + (open ? '' : ' disabled') +
-        ' aria-pressed="' + (key === S.date) + '">' +
-        '<span class="dow-s">' + DOW_S[d.getDay()] + '</span>' +
-        '<span class="num">' + d.getDate() + '</span></button>'
+  function paint(html, back) {
+    var p = $('panel')
+    p.innerHTML = '<div class="screen' + (back ? ' back-in' : '') + '">' + html + '</div>'
+    if (!COMPACT && S.step > 1) {
+      var top = p.getBoundingClientRect().top + window.scrollY - 16
+      if (window.scrollY > top) window.scrollTo({ top: top, behavior: REDUCED ? 'auto' : 'smooth' })
     }
-    $('week-days').innerHTML = html
-    Array.prototype.forEach.call($('week-days').querySelectorAll('.wd'), function (b) {
-      if (b.disabled) return
-      b.addEventListener('click', function () {
-        S.date = b.getAttribute('data-key'); S.startTime = ''
-        renderWeek(); renderTimes(); renderChosen()
-      })
-    })
-    // Only weeks that contain bookable days — arrowing past the calendar's
-    // booking window would just show empty rows.
-    var keys = Object.keys(S.days).sort()
-    var first = keys.length ? startOfWeek(fromKey(keys[0])) : null
-    var last = keys.length ? startOfWeek(fromKey(keys[keys.length - 1])) : null
-    $('week-prev').disabled = !first || S.weekStart <= first
-    $('week-next').disabled = !last || S.weekStart >= last
   }
+  function go(step, back) { S.step = step; setProg(step); VIEWS[step](back) }
 
-  $('week-prev').addEventListener('click', function () {
-    S.weekStart = addDays(S.weekStart, -7); renderWeek()
-  })
-  $('week-next').addEventListener('click', function () {
-    S.weekStart = addDays(S.weekStart, 7); renderWeek()
+  // --- step 1 ------------------------------------------------------------------
+  var optionsReq = api('/api/options').then(function (d) {
+    if (d.title) renderTitle(d.title)
+    if (d.blurb) $('blurb').textContent = d.blurb
+    S.options = d.options || []
+    return S.options
   })
 
-  function renderTimes() {
-    var list = (S.date && S.days[S.date]) || []
-    if (!list.length) {
-      $('slots').innerHTML = '<span class="muted">No open times that day.</span>'
+  function viewLength(back) {
+    if (!S.options.length) {
+      paint('<h2 class="h">Pick a length</h2><p class="hint">How long should we talk?</p>' +
+        '<div class="opts"><div class="sk" style="height:110px"></div><div class="sk" style="height:110px"></div><div class="sk" style="height:110px"></div></div>', back)
+      optionsReq.then(function () { if (S.step === 1) viewLength() })
+        .catch(function (e) { $('panel').insertAdjacentHTML('beforeend', '<div class="err">' + esc(e.message) + '</div>') })
       return
     }
-    $('slots').innerHTML = '<div class="slots">' + list.map(function (iso) {
-      return '<button class="slot" data-iso="' + iso + '">' + fmtTime(iso) + '</button>'
-    }).join('') + '</div>'
-    Array.prototype.forEach.call($('slots').querySelectorAll('.slot'), function (b) {
+    var max = Math.max.apply(null, S.options.map(function (o) { return o.minutes })) || 60
+    paint('<h2 class="h">Pick a length</h2><p class="hint">How long should we talk?</p><div class="opts">' +
+      S.options.map(function (o, i) {
+        var frac = Math.max(.12, Math.min(1, o.minutes / Math.max(60, max)))
+        var big = o.minutes >= 60 && o.minutes % 60 === 0 ? (o.minutes / 60) : o.minutes
+        var unit = o.minutes >= 60 && o.minutes % 60 === 0 ? (o.minutes === 60 ? 'HOUR' : 'HOURS') : 'MIN'
+        return '<button type="button" class="opt rise" style="--i:' + i + '" data-id="' + esc(o.id) + '">' +
+          '<span class="ring" style="--i:' + i + '"><svg viewBox="0 0 78 78" width="100%" height="100%">' +
+            '<circle class="trk" cx="39" cy="39" r="35" fill="none" stroke-width="5"/>' +
+            '<circle class="val" cx="39" cy="39" r="35" fill="none" stroke-width="5" style="--off:' + (220 - 220 * frac).toFixed(1) + '"/></svg>' +
+            '<b>' + big + '<small>' + unit + '</small></b></span>' +
+          '<span><span class="big">' + esc(o.label) + '</span><span class="small">' + esc(blurbFor(o.minutes)) + '</span></span>' +
+          '<span class="go">' + ICON.arrow + '</span></button>'
+      }).join('') + '</div>', back)
+    Array.prototype.forEach.call($('panel').querySelectorAll('.opt'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-id')
+        var o = S.options.filter(function (x) { return x.id === id })[0]
+        if (!o) return
+        if (!S.option || S.option.id !== o.id) { S.days = {}; S.date = ''; S.startTime = '' }
+        S.option = o
+        go(2)
+      })
+      if (FINE && !REDUCED) tilt(b)
+    })
+  }
+  function blurbFor(m) {
+    if (m <= 15) return 'A quick hello or one question'
+    if (m <= 30) return 'Room to dig into an idea'
+    return 'The deep dive, bring it all'
+  }
+  // Cursor-following glow + a few degrees of tilt. Desktop only.
+  function tilt(el) {
+    el.addEventListener('pointermove', function (e) {
+      var r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height
+      el.style.setProperty('--mx', (x * 100) + '%'); el.style.setProperty('--my', (y * 100) + '%')
+      el.style.setProperty('--ry', ((x - .5) * 6).toFixed(2) + 'deg'); el.style.setProperty('--rx', ((.5 - y) * 6).toFixed(2) + 'deg')
+    })
+    el.addEventListener('pointerleave', function () { el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg') })
+  }
+
+  // --- step 2 ------------------------------------------------------------------
+  var slotsCache = {}
+  function viewTime(back) {
+    var chosen = '<div class="chosen"><span class="pill">' + ICON.clock + esc(S.option.label) +
+      '<button type="button" data-act="len">Change</button></span></div>'
+    if (!slotsCache[S.option.id]) {
+      paint(chosen + '<h2 class="h">Pick a day</h2><p class="hint">Loading open times…</p>' +
+        '<div style="display:flex;gap:9px;margin-bottom:16px">' + [0,1,2,3,4].map(function () { return '<div class="sk" style="width:68px;height:84px;flex:none"></div>' }).join('') + '</div>' +
+        '<div class="slots">' + [0,1,2,3,4,5].map(function () { return '<div class="sk" style="height:48px"></div>' }).join('') + '</div>', back)
+      bindChosen()
+      var id = S.option.id
+      api('/api/slots?calendarId=' + encodeURIComponent(id) + '&days=31&timezone=' + encodeURIComponent(TZ))
+        .then(function (d) { slotsCache[id] = d.days || {}; if (S.step === 2 && S.option.id === id) viewTime() })
+        .catch(function (e) { $('panel').insertAdjacentHTML('beforeend', '<div class="err">' + esc(e.message) + '</div>') })
+      return
+    }
+    S.days = slotsCache[S.option.id]
+    var keys = Object.keys(S.days).filter(function (k) { return (S.days[k] || []).length }).sort()
+    if (!keys.length) {
+      paint(chosen + '<div class="empty"><b>Fully booked right now</b>Try a different length, or check back soon.</div>', back)
+      return bindChosen()
+    }
+    if (!S.date || !S.days[S.date]) S.date = keys[0]
+    var tk = todayKey(), lastMon = -1
+    var days = keys.map(function (k, i) {
+      var d = fromKey(k)
+      var lbl = k === tk ? 'Today' : DOW[d.getDay()]
+      var mon = d.getMonth() !== lastMon ? MON[d.getMonth()] : '&nbsp;'
+      lastMon = d.getMonth()
+      return '<button type="button" class="day rise" style="--i:' + Math.min(i, 8) + '" data-key="' + k + '" aria-pressed="' + (k === S.date) + '">' +
+        '<div class="d1">' + lbl + '</div><div class="d2">' + d.getDate() + '</div><div class="d3">' + mon + '</div><span class="dot"></span></button>'
+    }).join('')
+    paint(chosen + '<h2 class="h">Pick a day</h2><p class="hint">Times shown in Pacific time.</p>' +
+      '<div class="days-wrap"><div class="days" id="days">' + days + '</div></div>' +
+      '<div id="times"></div>', back)
+    bindChosen()
+    Array.prototype.forEach.call($('days').querySelectorAll('.day'), function (b) {
+      b.addEventListener('click', function () {
+        S.date = b.getAttribute('data-key'); S.startTime = ''
+        Array.prototype.forEach.call($('days').querySelectorAll('.day'), function (x) { x.setAttribute('aria-pressed', String(x === b)) })
+        renderTimes()
+      })
+    })
+    var sel = $('days').querySelector('[aria-pressed="true"]')
+    if (sel) $('days').scrollLeft = Math.max(0, sel.offsetLeft - 18)
+    renderTimes()
+  }
+
+  function renderTimes() {
+    var list = S.days[S.date] || []
+    var groups = [['Morning', []], ['Afternoon', []], ['Evening', []]]
+    list.forEach(function (iso) { var h = hourOf(iso); groups[h < 12 ? 0 : h < 17 ? 1 : 2][1].push(iso) })
+    var n = 0
+    $('times').innerHTML = '<div class="day-head"><h3 class="h">' + esc(fmt(list[0], { weekday: 'long', month: 'short', day: 'numeric' })) + '</h3>' +
+      '<span>' + list.length + ' open</span></div>' +
+      groups.filter(function (g) { return g[1].length }).map(function (g) {
+        return '<div class="grp"><div class="gh">' + g[0] + '</div><div class="slots">' + g[1].map(function (iso) {
+          return '<button type="button" class="slot rise" style="--i:' + Math.min(n++, 10) + '" data-iso="' + esc(iso) + '">' + fmtTime(iso) + '</button>'
+        }).join('') + '</div></div>'
+      }).join('')
+    Array.prototype.forEach.call($('times').querySelectorAll('.slot'), function (b) {
       b.addEventListener('click', function () {
         S.startTime = b.getAttribute('data-iso')
-        renderChosen()
-        show($('pane-time'), false); show($('pane-form'), true)
-        setStep(3); syncBook()
+        b.classList.add('picked')
+        setTimeout(function () { go(3) }, REDUCED ? 0 : 260)
       })
     })
   }
 
-  // --- step 3: details -----------------------------------------------------
-  function syncBook() {
-    $('book').disabled = !(S.startTime && $('firstName').value.trim() &&
-      ($('email').value.trim() || $('phone').value.trim()))
+  function bindChosen() {
+    var b = $('panel').querySelector('[data-act="len"]')
+    if (b) b.addEventListener('click', function () { go(1, true) })
   }
-  ;['firstName', 'email', 'phone'].forEach(function (id) {
-    $(id).addEventListener('input', syncBook)
-  })
 
-  $('book').addEventListener('click', function () {
-    fail($('book-err'), '')
-    $('book').disabled = true
-    $('book').innerHTML = '<span class="spin"></span> Booking…'
-    api('/api/book', { method: 'POST', body: {
-      calendarId: S.option.id,
-      startTime: S.startTime,
-      firstName: $('firstName').value.trim(),
-      lastName: $('lastName').value.trim(),
-      email: $('email').value.trim(),
-      phone: $('phone').value.trim(),
-      notes: $('notes').value.trim(),
-    }}).then(function (r) {
-      var first = ($('firstName').value.trim().split(/\s+/)[0]) || ''
-      $('done-line').innerHTML = (first ? 'Thanks, ' + esc(first) + '! ' : 'Thank you! ') +
-        'Your <b>' + esc(S.option.label) + '</b> with Justin is booked for <b>' +
-        esc(fmtTime(r.startTime)) + '</b> on <b>' + esc(fmtDayName(r.startTime)) + '</b>.'
-      show($('pane-form'), false); show($('chosen'), false); show($('pane-done'), true)
-      show($('steps'), false)
-    }).catch(function (e) {
-      fail($('book-err'), e.message)
-      $('book').disabled = false
-      $('book').textContent = 'Confirm booking'
+  // --- step 3 ------------------------------------------------------------------
+  var FIELDS = [
+    ['firstName', 'First name', 'given-name', 'text', ''],
+    ['lastName', 'Last name', 'family-name', 'text', ''],
+    ['email', 'Email', 'email', 'email', 'full'],
+    ['phone', 'Phone', 'tel', 'tel', 'full'],
+  ]
+  function viewDetails(back) {
+    var d = fromKey(S.date)
+    paint('<div class="ticket rise">' +
+        '<div class="cal"><b>' + MON[d.getMonth()] + '</b><span>' + d.getDate() + '</span></div>' +
+        '<div><div class="t1">' + esc(fmtTime(S.startTime)) + ' · ' + esc(S.option.label) + '</div>' +
+        '<div class="t2">' + esc(fmtLong(S.startTime)) + '</div><div class="t3">with Justin · Pacific time</div></div></div>' +
+      '<div class="chg-row rise" style="--i:1"><button type="button" class="chg" data-act="time">' + ICON.cal + ' Change time</button>' +
+        '<button type="button" class="chg" data-act="len">' + ICON.clock + ' Change length</button></div>' +
+      '<h2 class="h rise" style="--i:2">Your details</h2><p class="hint rise" style="--i:2">So Justin knows who he\'s meeting.</p>' +
+      '<div class="fields">' + FIELDS.map(function (f, i) {
+        return '<div class="f rise ' + f[4] + '" style="--i:' + (3 + i) + '"><input id="' + f[0] + '" type="' + f[3] + '" autocomplete="' + f[2] + '" placeholder=" "' +
+          (f[3] === 'tel' ? ' inputmode="tel"' : '') + ' value="' + esc(S.form[f[0]] || '') + '">' +
+          '<label for="' + f[0] + '">' + f[1] + '</label><span class="ok">' + ICON.ok + '</span></div>'
+      }).join('') +
+      '<div class="f full rise" style="--i:7"><textarea id="notes" placeholder=" " maxlength="1000">' + esc(S.form.notes || '') + '</textarea>' +
+        '<label for="notes">What\'s on your mind? (optional)</label></div></div>' +
+      '<p class="fine">Email or phone is fine, we just need one way to reach you.</p>' +
+      '<button type="button" class="btn rise" style="--i:8" id="book" disabled>Lock it in ' + ICON.arrow + '</button>' +
+      '<div id="book-err"></div>', back)
+    $('panel').querySelector('[data-act="time"]').addEventListener('click', function () { go(2, true) })
+    $('panel').querySelector('[data-act="len"]').addEventListener('click', function () { go(1, true) })
+    ;['firstName', 'lastName', 'email', 'phone', 'notes'].forEach(function (id) {
+      $(id).addEventListener('input', function () { S.form[id] = $(id).value; sync() })
     })
-  })
+    $('book').addEventListener('click', book)
+    sync()
+  }
+  function validEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) }
+  function validPhone(v) { return v.replace(/\D/g, '').length >= 10 }
+  function sync() {
+    var f = S.form, first = (f.firstName || '').trim(), em = (f.email || '').trim(), ph = (f.phone || '').trim()
+    mark('firstName', !!first); mark('lastName', !!(f.lastName || '').trim())
+    mark('email', validEmail(em)); mark('phone', validPhone(ph))
+    $('book').disabled = !(first && (validEmail(em) || validPhone(ph)))
+  }
+  function mark(id, ok) { var el = $(id); if (el) el.parentNode.classList.toggle('good', ok) }
 
-  $('again').addEventListener('click', function () {
-    ;['firstName', 'lastName', 'email', 'phone', 'notes'].forEach(function (id) { $(id).value = '' })
-    $('book').textContent = 'Confirm booking'
-    show($('steps'), true)
-    backToStart()
-  })
+  function book() {
+    var btn = $('book'), f = S.form
+    $('book-err').innerHTML = ''
+    btn.disabled = true
+    btn.innerHTML = '<span class="spin"></span> Booking…'
+    api('/api/book', { method: 'POST', body: {
+      calendarId: S.option.id, startTime: S.startTime,
+      firstName: (f.firstName || '').trim(), lastName: (f.lastName || '').trim(),
+      email: (f.email || '').trim(), phone: (f.phone || '').trim(), notes: (f.notes || '').trim(),
+    }}).then(function (r) {
+      S.booked = r
+      go(4)
+    }).catch(function (e) {
+      $('book-err').innerHTML = '<div class="err">' + esc(e.message) + '</div>'
+      btn.innerHTML = 'Lock it in ' + ICON.arrow
+      sync()
+    })
+  }
 
-  // --- height for embeds ---------------------------------------------------
-  // Without this an embed picks between a fixed height that clips the times and
-  // height:100%, which collapses to ~150px when the container has only a
-  // min-height. Snippet in docs/day-one-embed.md.
+  // --- done --------------------------------------------------------------------
+  function icsStamp(iso) { return new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '') }
+  function viewDone() {
+    var r = S.booked, start = r.startTime, end = r.endTime || new Date(new Date(start).getTime() + S.option.minutes * 60000).toISOString()
+    var first = ((S.form.firstName || '').trim().split(/\s+/)[0]) || ''
+    var what = S.title || 'Meet with Justin'
+    var gcal = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(what) +
+      '&dates=' + icsStamp(start) + '/' + icsStamp(end) + '&details=' + encodeURIComponent((S.form.notes || '').trim())
+    paint('<div class="done">' +
+      '<div class="mark"><svg viewBox="0 0 52 52" width="44" height="44"><path class="tick" d="M14 27l8 8 16-18" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>' +
+      '<h2 class="h">' + (first ? 'You\'re in, <em>' + esc(first) + '</em>!' : 'You\'re <em>in</em>!') + '</h2>' +
+      '<p class="done-line">Your <b>' + esc(S.option.label) + '</b> with Justin is locked in. A confirmation is on its way.</p>' +
+      '<div class="pass"><div class="pass-top"><img src="' + API + '/logo.png" alt=""><span>West Coast Strength</span><b>1:1</b></div>' +
+        '<div class="pass-body">' +
+          '<div><div class="k">Date</div><div class="v">' + esc(fmt(start, { weekday: 'short', month: 'short', day: 'numeric' })) + '</div></div>' +
+          '<div><div class="k">Time</div><div class="v">' + esc(fmtTime(start)) + '</div></div>' +
+          '<div><div class="k">Length</div><div class="v">' + esc(S.option.label) + '</div></div>' +
+          '<div><div class="k">With</div><div class="v">Justin</div></div>' +
+        '</div><div class="pass-cut"></div><div class="pass-foot">All times are Pacific. See you then!</div></div>' +
+      '<div class="acts"><a class="act" id="ics" href="#">' + ICON.dl + ' Apple / Outlook</a>' +
+        '<a class="act" href="' + esc(gcal) + '" target="_blank" rel="noopener">' + ICON.g + ' Google Calendar</a></div>' +
+      '<button type="button" class="again" id="again">Book another</button></div>')
+    $('ics').addEventListener('click', function (e) {
+      e.preventDefault()
+      var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//West Coast Strength//Meet//EN', 'BEGIN:VEVENT',
+        'UID:' + (r.appointmentId || Date.now()) + '@westcoaststrength.com', 'DTSTAMP:' + icsStamp(new Date().toISOString()),
+        'DTSTART:' + icsStamp(start), 'DTEND:' + icsStamp(end), 'SUMMARY:' + what.replace(/[,;]/g, ' '),
+        'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+      var a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
+      a.download = 'meet-with-justin.ics'; document.body.appendChild(a); a.click(); a.remove()
+    })
+    $('again').addEventListener('click', function () { S.option = null; S.date = ''; S.startTime = ''; S.form = {}; S.booked = null; go(1, true) })
+    if (!REDUCED) confetti()
+  }
+
+  // Lightweight confetti: one canvas, ~140 pieces, gone in under 3 seconds.
+  function confetti() {
+    var c = document.createElement('canvas'); c.id = 'confetti'; document.body.appendChild(c)
+    var ctx = c.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1)
+    var W = c.width = innerWidth * dpr, H = c.height = innerHeight * dpr
+    var cols = ['#ff1f1f', '#ffffff', '#ff7a3d', '#ffd1d1', '#8a0f2a']
+    var mark = $('panel').querySelector('.mark'), mr = mark ? mark.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 3, width: 0, height: 0 }
+    var ox = (mr.left + mr.width / 2) * dpr, oy = (mr.top + mr.height / 2) * dpr
+    var P = []
+    for (var i = 0; i < 140; i++) {
+      var a = Math.random() * Math.PI * 2, v = (4 + Math.random() * 9) * dpr
+      P.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6 * dpr, w: (5 + Math.random() * 6) * dpr, h: (8 + Math.random() * 8) * dpr,
+        r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[i % cols.length] })
+    }
+    var t0 = performance.now()
+    ;(function frame(t) {
+      var k = (t - t0) / 2600
+      ctx.clearRect(0, 0, W, H)
+      P.forEach(function (p) {
+        p.vy += .32 * dpr; p.vx *= .985; p.vy *= .985; p.x += p.vx; p.y += p.vy; p.r += p.vr
+        ctx.save(); ctx.globalAlpha = Math.max(0, 1 - k); ctx.translate(p.x, p.y); ctx.rotate(p.r)
+        ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2))); ctx.restore()
+      })
+      if (k < 1) requestAnimationFrame(frame); else c.remove()
+    })(t0)
+  }
+
+  var VIEWS = { 1: viewLength, 2: viewTime, 3: viewDetails, 4: viewDone }
+  go(1)
+
+  // --- height for embeds ---------------------------------------------------------
   if (window.parent !== window) {
     var lastHeight = 0
     var postHeight = function () {
-      var h = Math.max(
-        document.body ? document.body.scrollHeight : 0,
-        document.documentElement ? document.documentElement.scrollHeight : 0)
+      var h = Math.max(document.body ? document.body.scrollHeight : 0, document.documentElement ? document.documentElement.scrollHeight : 0)
       if (!h || Math.abs(h - lastHeight) < 2) return
       lastHeight = h
       window.parent.postMessage({ type: 'wcs-dayone-height', height: h }, '*')
     }
     window.addEventListener('load', postHeight)
     window.addEventListener('resize', postHeight)
-    if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(postHeight).observe(document.documentElement)
-    } else {
-      setInterval(postHeight, 500)
-    }
+    if (typeof ResizeObserver === 'function') new ResizeObserver(postHeight).observe(document.documentElement)
+    else setInterval(postHeight, 500)
   }
 })()
 </script>
