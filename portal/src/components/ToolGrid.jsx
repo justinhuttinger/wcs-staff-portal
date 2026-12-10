@@ -12,6 +12,7 @@ import { getTiles, getDayOneTrackerAppointments, getTours, getLeaderboard, getAp
 const DRIVE_ICON = 'M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z'
 
 const TILE_ICONS = {
+  training: 'M4.26 10.147a60.438 60.438 0 0 0-.491 6.347A48.62 48.62 0 0 1 12 20.904a48.62 48.62 0 0 1 8.232-4.41 60.46 60.46 0 0 0-.491-6.347m-15.482 0a50.636 50.636 0 0 0-2.658-.813A59.906 59.906 0 0 1 12 3.493a59.903 59.903 0 0 1 10.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.717 50.717 0 0 1 12 13.489a50.702 50.702 0 0 1 7.74-3.342M6.75 15a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm0 0v-3.675A55.378 55.378 0 0 1 12 8.443m-7.007 11.55A5.981 5.981 0 0 0 6.75 15.75v-1.5',
   dayOne: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9 2 2 4-4',
   facility: 'M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 0 1 2.25-2.25h13.5A2.25 2.25 0 0 1 21 7.5v11.25m-18 0A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75m-18 0v-7.5A2.25 2.25 0 0 1 5.25 9h13.5A2.25 2.25 0 0 1 21 11.25v7.5M12 12.75h.008v.008H12v-.008z',
   more: 'M6.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM12.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0ZM18.75 12a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z',
@@ -137,7 +138,7 @@ function getMotivationalMessage() {
   return MOTIVATIONAL_MESSAGES[slot % MOTIVATIONAL_MESSAGES.length]
 }
 
-export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location, visibleTools, locationId, onCalendar, onTrainerAvail, onLeaderboard, onHR, onHelpCenter, onTicketsBoard, onDrive, onCommunicationNotes, onReporting, onMarketingSection, onEventCalendar, onMemos, onInventory, onForms, onQuizzes, onNps, onAdsManager, onWorkflowTransfer, onHub, onProjects, onGroupX, onFacility, onTill, onCoaching, onGhlScripts, userRole, userName, marketingAddon, marketingCaps, customReports }) {
+export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location, visibleTools, locationId, onCalendar, onTrainerAvail, onLeaderboard, onHR, onHelpCenter, onTicketsBoard, onDrive, onCommunicationNotes, onReporting, onMarketingSection, onEventCalendar, onMemos, onInventory, onForms, onQuizzes, onNps, onAdsManager, onWorkflowTransfer, onHub, onProjects, onGroupX, onFacility, onTill, onCoaching, onTraining, onGhlScripts, userRole, userName, marketingAddon, marketingCaps, customReports }) {
   // DECLARED HERE, ABOVE EVERY READER. It used to sit ~200 lines further down,
   // next to the leaderboard score card that first needed it, which was fine
   // until marketingCells started reading it from further up: a `const` is in
@@ -495,6 +496,8 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
           return onTrainerAvail && <SvgTileButton href="#open/trainerAvail" key={key} onClick={onTrainerAvail} iconPath={TILE_ICONS.availability} label="D1 Availability" desc="Trainers" />
         case 'coaching':
           return onCoaching && <SvgTileButton href="#open/coaching" key={key} onClick={onCoaching} iconPath={TILE_ICONS.coaching} label="Coaching" desc="Clients & programs" />
+        case 'training':
+          return onTraining && <SvgTileButton href="#open/training" key={key} onClick={onTraining} iconPath={TILE_ICONS.training} label="Training" desc="Practice missions" />
         case 'reporting':
           return onReporting && <SvgTileButton key={key} href="#reporting" onClick={() => { window.location.hash = '#reporting'; onReporting() }} iconPath={TILE_ICONS.reporting} label="Reporting" desc="Reports" />
         case 'forms':
@@ -825,6 +828,8 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
               via 'coaching' (seeded trainer+ in migration 240); the API gates
               on the same key and scopes every client to the caller. */}
           {onCoaching && (visibleTools || []).includes('coaching') && <SvgTileButton href="#open/coaching" onClick={onCoaching} iconPath={TILE_ICONS.coaching} label="Coaching" desc="Clients & programs" />}
+          {/* 6.15. Training: practice missions for every role (seeded in migration 284). */}
+          {onTraining && (visibleTools || []).includes('training') && <SvgTileButton href="#open/training" onClick={onTraining} iconPath={TILE_ICONS.training} label="Training" desc="Practice missions" />}
           {/* 6.2. Workflows & Scripts (GHL) moved INSIDE the Marketing folder. */}
           {/* 6.4. Group X — role/override-driven via 'groupX' (seeded for every
               built-in role in migration 174). What the tile can DO inside is

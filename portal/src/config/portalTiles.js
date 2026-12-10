@@ -33,6 +33,9 @@ export const PORTAL_TILE_CATALOG = [
   { key: 'coaching',        label: 'Coaching',         desc: 'Clients & programs', group: 'tools' },
   // Monthly club memo: read and print your club's memo. The API gates on this key.
   { key: 'memos',           label: 'Memos',            desc: 'Monthly club memo', group: 'tools' },
+  // Training simulator: practice missions. The API gates on this key
+  // (requireTile('training') in routes/trainingSim.js); seeded for every role.
+  { key: 'training',        label: 'Training',         desc: 'Practice missions', group: 'tools' },
   { key: 'reporting',       label: 'Reporting',        desc: 'Reports',       group: 'tools' },
   { key: 'forms',           label: 'Forms',            desc: 'Signups',       group: 'tools' },
   { key: 'quizzes',         label: 'Quiz Funnels',     desc: 'Lead quizzes',  group: 'tools' },
