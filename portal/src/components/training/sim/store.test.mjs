@@ -127,3 +127,63 @@ test('complete_sale keeps register edits on lines but adds no keys to plain line
     { product_id: 'p1', qty: 2 },
   ])
 })
+
+// ---- CRM contact screens (GHL exact copy) ----
+test('open_contact is logged but leaves the world alone', () => {
+  const sim = dispatchSim(initSim(world), { type: 'open_contact', contact_id: 'c1', from: 'list' })
+  assert.deepEqual(sim.state, initSim(world).state)
+  assert.equal(sim.log.length, 1)
+  assert.equal(sim.log[0].type, 'open_contact')
+  assert.equal(dispatchSim(initSim(world), { type: 'open_contact' }).log.length, 0)
+})
+
+test('update_field sets core fields on the contact and custom ones under fields', () => {
+  let sim = dispatchSim(initSim(world), { type: 'update_field', contact_id: 'c1', field: 'email', value: ' dana@example.com ' })
+  sim = dispatchSim(sim, { type: 'update_field', contact_id: 'c1', field: 'contact_type', value: 'Customer' })
+  const c = sim.state.contacts[0]
+  assert.equal(c.email, 'dana@example.com')
+  assert.deepEqual(c.fields, { contact_type: 'Customer' })
+  assert.equal(c.first_name, 'Dana')
+  assert.equal(sim.log.length, 2)
+})
+
+test('update_field without a field name is ignored', () => {
+  const sim = dispatchSim(initSim(world), { type: 'update_field', contact_id: 'c1', field: ' ', value: 'x' })
+  assert.equal(sim.log.length, 0)
+})
+
+test('add_note appends a trimmed note with a time; blank notes are ignored', () => {
+  let sim = dispatchSim(initSim(world), { type: 'add_note', contact_id: 'c1', body: '  Asked about price  ' })
+  sim = dispatchSim(sim, { type: 'add_note', contact_id: 'c1', body: '  ' })
+  const notes = sim.state.contacts[0].notes
+  assert.equal(notes.length, 1)
+  assert.equal(notes[0].body, 'Asked about price')
+  assert.ok(notes[0].at)
+  assert.equal(sim.log.length, 1)
+})
+
+test('set_owner assigns and unassigns', () => {
+  let sim = dispatchSim(initSim(world), { type: 'set_owner', contact_id: 'c1', owner: 'Staff One' })
+  assert.equal(sim.state.contacts[0].owner, 'Staff One')
+  sim = dispatchSim(sim, { type: 'set_owner', contact_id: 'c1', owner: null })
+  assert.equal(sim.state.contacts[0].owner, null)
+  assert.equal(sim.log.length, 2)
+})
+
+test('add_follower dedupes and remove_follower drops', () => {
+  let sim = dispatchSim(initSim(world), { type: 'add_follower', contact_id: 'c1', follower: 'Staff One' })
+  sim = dispatchSim(sim, { type: 'add_follower', contact_id: 'c1', follower: 'Staff One' })
+  sim = dispatchSim(sim, { type: 'add_follower', contact_id: 'c1', follower: 'Staff Two' })
+  assert.deepEqual(sim.state.contacts[0].followers, ['Staff One', 'Staff Two'])
+  sim = dispatchSim(sim, { type: 'remove_follower', contact_id: 'c1', follower: 'Staff One' })
+  assert.deepEqual(sim.state.contacts[0].followers, ['Staff Two'])
+})
+
+test('a reply sent from Contact Details is the same send_message action', () => {
+  let sim = dispatchSim(initSim(world), { type: 'open_contact', contact_id: 'c1' })
+  sim = dispatchSim(sim, { type: 'open_conversation', contact_id: 'c1' })
+  sim = dispatchSim(sim, { type: 'send_message', contact_id: 'c1', body: 'Hi Dana!' })
+  assert.deepEqual(sim.log.map(a => a.type), ['open_contact', 'open_conversation', 'send_message'])
+  assert.equal(sim.state.conversations[0].unread, false)
+  assert.equal(sim.state.conversations[0].messages.at(-1).body, 'Hi Dana!')
+})

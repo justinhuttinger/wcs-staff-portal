@@ -2,10 +2,12 @@
 // Pure: simReducer(state, action) -> state. dispatchSim also appends each
 // action to the log the server stores with the attempt.
 //
-// Actions: open_conversation, send_message, add_tag, remove_tag (CRM);
+// Actions: open_conversation, send_message, add_tag, remove_tag, open_contact,
+// update_field, add_note, set_owner, add_follower, remove_follower (CRM);
 // check_in, complete_sale (front desk).
-// A send with a blank body, a blank tag, a check-in with no member or a sale
-// with an empty cart is ignored and not logged.
+// A send with a blank body, a blank tag, a blank note, a field update with no
+// field name, an open_contact with no contact, a check-in with no member or a
+// sale with an empty cart is ignored and not logged.
 
 const clone = (v) => JSON.parse(JSON.stringify(v))
 
@@ -23,8 +25,14 @@ function updateContact(state, contactId, fn) {
   return { ...state, contacts: state.contacts.map(c => (c.id === contactId ? fn(c) : c)) }
 }
 
+// Fields stored on the contact itself; anything else lives in contact.fields.
+const CORE_FIELDS = ['first_name', 'last_name', 'email', 'phone']
+
 function isNoop(action) {
-  if (action.type === 'send_message') return !String(action.body || '').trim()
+  if (action.type === 'send_message' || action.type === 'add_note') return !String(action.body || '').trim()
+  if (action.type === 'open_contact') return !action.contact_id
+  if (action.type === 'update_field') return !String(action.field || '').trim()
+  if (action.type === 'add_follower' || action.type === 'remove_follower') return !String(action.follower || '').trim()
   if (action.type === 'add_tag' || action.type === 'remove_tag') return !String(action.tag || '').trim()
   if (action.type === 'check_in') return !action.member_id
   if (action.type === 'complete_sale') return !(action.lines || []).some(l => l && l.product_id && Number(l.qty) > 0)
@@ -50,6 +58,31 @@ export function simReducer(state, action) {
     case 'remove_tag': {
       const tag = String(action.tag).trim().toLowerCase()
       return updateContact(state, action.contact_id, c => ({ ...c, tags: (c.tags || []).filter(t => t.toLowerCase() !== tag) }))
+    }
+    case 'open_contact':
+      return state
+    case 'update_field': {
+      const field = String(action.field).trim()
+      const value = typeof action.value === 'string' ? action.value.trim() : action.value ?? null
+      return updateContact(state, action.contact_id, c => (CORE_FIELDS.includes(field)
+        ? { ...c, [field]: value ?? '' }
+        : { ...c, fields: { ...(c.fields || {}), [field]: value } }))
+    }
+    case 'add_note':
+      return updateContact(state, action.contact_id, c => ({
+        ...c,
+        notes: [...(c.notes || []), { body: String(action.body).trim(), at: action.at || new Date().toISOString() }],
+      }))
+    case 'set_owner':
+      return updateContact(state, action.contact_id, c => ({ ...c, owner: action.owner ? String(action.owner) : null }))
+    case 'add_follower': {
+      const f = String(action.follower).trim()
+      return updateContact(state, action.contact_id, c =>
+        (c.followers || []).includes(f) ? c : { ...c, followers: [...(c.followers || []), f] })
+    }
+    case 'remove_follower': {
+      const f = String(action.follower).trim()
+      return updateContact(state, action.contact_id, c => ({ ...c, followers: (c.followers || []).filter(x => x !== f) }))
     }
     case 'check_in':
       return { ...state, checkins: [...(state.checkins || []), { member_id: action.member_id, via: action.via || 'search', at: action.at || new Date().toISOString() }] }

@@ -144,21 +144,21 @@ export default function PracticeSession({ system, onExit }) {
   return (
     <div className="fixed inset-0 bg-white overflow-hidden">
       {attempt && sim ? (
-        <PracticeWorkspace key={attempt.id} system={system} state={sim.state} dispatch={missionDispatch} />
+        <PracticeWorkspace key={`ws-${attempt.id}`} system={system} state={sim.state} dispatch={missionDispatch} />
       ) : sandbox ? (
         <PracticeWorkspace key={sandboxKey} system={system} state={sandbox.state} dispatch={playDispatch} />
       ) : (
         <div className={`h-full grid place-items-center text-gray-500 ${ui}`}>{error ? '' : `Setting up ${LABEL[system]} practice…`}</div>
       )}
 
-      {attempt && sim && !result && <MissionCard key={attempt.id} mission={attempt.mission} onSubmit={submit} onQuit={leaveMission} submitting={submitting} />}
+      {attempt && sim && !result && <MissionCard key={`card-${attempt.id}`} mission={attempt.mission} onSubmit={submit} onQuit={leaveMission} submitting={submitting} />}
 
       {!attempt && (
         <button type="button" onClick={() => setMenu(true)}
           // Top-center tab: the one spot neither app puts a button (their corners hold Pay / Check Out).
           className={`fixed top-0 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2 px-3 py-1 rounded-b-lg bg-[#111827]/90 text-white text-[12px] shadow-lg ring-1 ring-white/10 hover:bg-black ${ui} font-semibold`}>
           <span className="w-2 h-2 rounded-full bg-[#22c55e]" aria-hidden="true" />
-          Practice mode{missions.length ? ` · ${missions.length} missions` : ''} ▾
+          Practice mode{missions.length ? ` · ${missions.length} ${missions.length === 1 ? 'mission' : 'missions'}` : ''} ▾
         </button>
       )}
 
