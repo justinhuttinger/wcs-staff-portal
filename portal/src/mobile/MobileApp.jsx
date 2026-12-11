@@ -31,6 +31,7 @@ import MobilePayroll from './components/reports/MobilePayroll'
 import MobileRevenue from './components/reports/MobileRevenue'
 import MobileMarketingTracker from './components/MobileMarketingTracker'
 import MobileInventory from './components/MobileInventory'
+import ReceiptsApp from '../components/receipts/ReceiptsApp'
 import MobileRenderStatus from './components/MobileRenderStatus'
 // KPIs + Audits reuse the (responsive) desktop report components on mobile.
 import KpiReport from '../components/reports/KpiReport'
@@ -648,6 +649,8 @@ export default function MobileApp() {
         return <MobileMarketingTracker access={marketingAccess(user)} />
       case 'inventory':
         return <MobileInventory user={user} />
+      case 'receipts':
+        return <ReceiptsApp Header={MobileHeader} onBack={() => navigate('home')} />
       case 'render-status':
         // Admin-only. The tile is hidden below admin and /render-status is
         // gated with requireRole('admin') server-side, so a hand-typed route

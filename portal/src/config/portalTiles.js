@@ -48,6 +48,9 @@ export const PORTAL_TILE_CATALOG = [
   // Inventory is lead-tier on the API side too (requireTile('inventory')); the
   // Sales/margin views stay manager+, so a custom member gets restock/adjust.
   { key: 'inventory',       label: 'Inventory',        desc: 'Stock & Costs', group: 'tools' },
+  // Receipt logbook: snap + log your own purchase receipts. The API gates on
+  // this key (or receipts-accounting) in routes/receipts.js.
+  { key: 'receipts',        label: 'Receipts',         desc: 'Receipt logbook', group: 'tools' },
   // The GHL custom value editor: drip SMS copy and call scripts. The API gates
   // on this exact key (requireTile('ghlScripts') in routes/customValues.js).
   { key: 'ghlScripts',      label: 'Workflows & Scripts (GHL)', desc: 'SMS & call scripts', group: 'tools' },
@@ -58,6 +61,9 @@ export const PORTAL_TILE_CATALOG = [
   { key: 'groupX:schedule-edit',   label: 'Group X — Edit Schedule',       group: 'tools', capability: true },
   { key: 'groupX:attendance',      label: 'Group X — Log Attendance',      group: 'tools', capability: true },
   { key: 'facility:schedule-edit', label: 'Courts & Pool — Edit Schedule', group: 'tools', capability: true },
+  // Bookkeeping view of the receipt logbook: every person's receipts, review,
+  // reimburse, void, export. Opens the Receipts tile on its own if needed.
+  { key: 'receipts-accounting',    label: 'Receipts — Accounting',         group: 'tools', capability: true },
   // Note: the Marketing Tracker tile is NOT listed here — it is controlled by
   // the marketing add-on toggle (with its own club/type scope), not the custom
   // tile picker, so the tile and its API gate never disagree.

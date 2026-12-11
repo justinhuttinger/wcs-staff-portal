@@ -37,6 +37,7 @@ const TILE_ICONS = {
   helpCenter: 'M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z',
   notifications: 'M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0',
   ordering: 'M2.25 3h1.386c.51 0 .955.343 1.087.835l.383 1.437M7.5 14.25a3 3 0 0 0-3 3h15.75m-12.75-3h11.218c1.121-2.3 2.1-4.684 2.924-7.138a60.114 60.114 0 0 0-16.536-1.84M7.5 14.25 5.106 5.272M6 20.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm12.75 0a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Z',
+  receipts: 'M9 14.25l6-6m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0c1.1.128 1.907 1.077 1.907 2.185zM9.75 9h.008v.008H9.75V9zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm4.125 4.5h.008v.008h-.008V13.5zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z',
   inventory: 'm20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z',
   media: 'M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z',
   // arrows-right-left
@@ -138,7 +139,7 @@ function getMotivationalMessage() {
   return MOTIVATIONAL_MESSAGES[slot % MOTIVATIONAL_MESSAGES.length]
 }
 
-export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location, visibleTools, locationId, onCalendar, onTrainerAvail, onLeaderboard, onHR, onHelpCenter, onTicketsBoard, onDrive, onCommunicationNotes, onReporting, onMarketingSection, onEventCalendar, onMemos, onInventory, onForms, onQuizzes, onNps, onAdsManager, onWorkflowTransfer, onHub, onProjects, onGroupX, onFacility, onTill, onCoaching, onTraining, onGhlScripts, userRole, userName, marketingAddon, marketingCaps, customReports }) {
+export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location, visibleTools, locationId, onCalendar, onTrainerAvail, onLeaderboard, onHR, onHelpCenter, onTicketsBoard, onDrive, onCommunicationNotes, onReporting, onMarketingSection, onEventCalendar, onMemos, onInventory, onReceipts, onForms, onQuizzes, onNps, onAdsManager, onWorkflowTransfer, onHub, onProjects, onGroupX, onFacility, onTill, onCoaching, onTraining, onGhlScripts, userRole, userName, marketingAddon, marketingCaps, customReports }) {
   // DECLARED HERE, ABOVE EVERY READER. It used to sit ~200 lines further down,
   // next to the leaderboard score card that first needed it, which was fine
   // until marketingCells started reading it from further up: a `const` is in
@@ -512,6 +513,8 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
         // short by construction and has no "More" drawer to nest Till in.
         case 'inventory':
           return onInventory && <SvgTileButton href="#open/inventory" key={key} onClick={onInventory} iconPath={TILE_ICONS.inventory} label="Inventory" desc="Stock & Costs" />
+        case 'receipts':
+          return onReceipts && <SvgTileButton href="#open/receipts" key={key} onClick={onReceipts} iconPath={TILE_ICONS.receipts} label="Receipts" desc="Receipt logbook" />
         case 'memos':
           return onMemos && <SvgTileButton href="#open/memos" key={key} onClick={onMemos} iconPath={TILE_ICONS.memos} label="Memos" desc="Monthly club memo" />
         case 'till':
@@ -544,6 +547,10 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
     // no More drawer, so members get it here (on the Apps side).
     if (onProjects && only !== 'tools') {
       cells.push(<SvgTileButton key="projects" href="#open/projects" onClick={onProjects} iconPath={TILE_ICONS.projects} label="Projects" desc="Team tasks" />)
+    }
+    // A bookkeeper granted only the accounting capability still needs the tile.
+    if (onReceipts && granted.has('receipts-accounting') && !granted.has('receipts') && only !== 'apps') {
+      cells.push(tile('receipts'))
     }
     // The Marketing folder rides on its contents (capabilities and the
     // forms/quizzes/ghlScripts grants), not the custom tile list.
@@ -854,6 +861,9 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
           {/* 6.6. Inventory — role/override-driven (seeded lead+ in migration 203).
               Sales/margin stay manager+ inside the view and on the API. */}
           {onInventory && (visibleTools || []).includes('inventory') && <SvgTileButton href="#open/inventory" onClick={onInventory} iconPath={TILE_ICONS.inventory} label="Inventory" desc="Stock & Costs" />}
+          {/* 6.7. Receipts — the receipt logbook. 'receipts' (seeded lead+ in
+              migration 287) or the bookkeeping-only 'receipts-accounting'. */}
+          {onReceipts && <SvgTileButton href="#open/receipts" onClick={onReceipts} iconPath={TILE_ICONS.receipts} label="Receipts" desc="Receipt logbook" />}
           {/* Ads Manager and Forms moved INSIDE the Marketing folder above.
               Feedback moved into the Admin panel — it is survey setup, which is
               configuration, and it was the only admin-shaped thing left sitting

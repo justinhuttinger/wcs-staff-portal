@@ -101,6 +101,14 @@ function BoxIcon() {
   )
 }
 
+function ReceiptIcon() {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-7 h-7 text-wcs-red">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 14.25l6-6m4.5-3.493V21.75l-3.75-1.5-3.75 1.5-3.75-1.5-3.75 1.5V4.757c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0c1.1.128 1.907 1.077 1.907 2.185zM9.75 9h.008v.008H9.75V9zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm4.125 4.5h.008v.008h-.008V13.5zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+    </svg>
+  )
+}
+
 function ServerIcon() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-7 h-7 text-wcs-red">
@@ -172,6 +180,7 @@ export default function HomeScreen({ user, navigate, onLogout }) {
     { label: 'Leaderboard', icon: <PodiumIcon />, route: 'leaderboard', desc: 'Top performers' },
     { label: 'Marketing', icon: <MegaphoneIcon />, route: 'marketing-tracker', desc: 'Campaign tracker' },
     { label: 'Inventory', icon: <BoxIcon />, route: 'inventory', desc: 'Scan & track stock' },
+    { label: 'Receipts', icon: <ReceiptIcon />, route: 'receipts', desc: 'Snap & log purchases' },
     { label: 'Tickets', icon: <TicketIcon />, route: 'ticketing', desc: 'Submit & track tickets' },
     { label: 'HR', icon: <HRIcon />, route: 'hr', desc: 'Resources & docs' },
     { label: 'Coaching', icon: <ChatIcon />, route: 'coaching', desc: 'Clients & programs' },
@@ -194,6 +203,9 @@ export default function HomeScreen({ user, navigate, onLogout }) {
     if (tile.label === 'Tickets' && !(visibleTools || []).includes('ticketing')) return false
     // Inventory — role/override-driven via 'inventory', same as desktop.
     if (tile.label === 'Inventory' && !(visibleTools || []).includes('inventory')) return false
+    // Receipts — role/override-driven via 'receipts' (snap your own) or
+    // 'receipts-accounting' (bookkeepers see everyone's), same as the API gate.
+    if (tile.label === 'Receipts' && !(visibleTools || []).some(k => k === 'receipts' || k === 'receipts-accounting')) return false
     // HR tile only for manager+
     if (tile.label === 'HR' && roleIdx < ROLE_LEVELS.manager) return false
     // Coaching — role/override-driven via 'coaching', same as desktop.
