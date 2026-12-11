@@ -23,6 +23,7 @@ const PAYMENT_METHODS = {
   personal: 'Personal (reimburse me)',
   cash: 'Company cash / till',
   check: 'Check',
+  ach: 'Bank transfer / ACH',
   other: 'Other',
 }
 
@@ -220,6 +221,9 @@ function mergeExtraction(receipt, extracted) {
   if (extracted.category && CATEGORIES.includes(extracted.category)) fill('category', extracted.category)
   const last4 = extracted.card_last4 ? String(extracted.card_last4).replace(/\D/g, '') : ''
   if (last4.length === 4) fill('card_last4', last4)
+  // Invoices: keep the invoice/order number somewhere searchable + exported.
+  const inv = cleanText(extracted.invoice_number, 80)
+  if (inv) fill('notes', `Invoice # ${inv}`)
   return out
 }
 

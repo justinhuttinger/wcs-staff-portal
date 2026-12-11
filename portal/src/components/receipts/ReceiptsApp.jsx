@@ -108,6 +108,7 @@ const labelCls = 'block text-xs font-semibold text-text-muted mb-1'
 // --- List ---------------------------------------------------------------------
 
 const PAGE = 50
+const ALLOWED_UPLOAD = /^image\/(?!svg)|^application\/pdf$/
 
 function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
   const [rows, setRows] = useState([])
@@ -120,6 +121,10 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
   const [uploadError, setUploadError] = useState(null)
   const [showFilters, setShowFilters] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [queue, setQueue] = useState([])
+  const [dragging, setDragging] = useState(false)
+  const [asPages, setAsPages] = useState(false)
+  const queueSeq = useRef(0)
   const cameraRef = useRef(null)
   const pickRef = useRef(null)
 
@@ -146,18 +151,88 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
     } catch { /* keep what we have */ } finally { setLoadingMore(false) }
   }
 
+  // One file: open it straight away so the person can confirm the details.
+  // Several files (a batch of emailed invoices): each becomes its own receipt,
+  // uploaded and read in the background, and lands as a draft to finish —
+  // unless "pages of one receipt" is ticked, then they are one receipt.
+  async function handleFiles(files) {
+    files = files.filter(f => ALLOWED_UPLOAD.test(f.type || '') || /\.(pdf|jpe?g|png|heic|webp)$/i.test(f.name || ''))
+    if (!files.length) { setUploadError({ message: 'Only PDFs and images can be uploaded' }); return }
+    setUploadError(null)
+    if (files.length === 1 || asPages) {
+      setUploading(true)
+      try {
+        const res = await api.create(files)
+        onOpen(res.receipt.id, true)
+      } catch (err) {
+        setUploadError({ message: err.message || 'Upload failed', duplicate_of: err.duplicate_of || null })
+      } finally { setUploading(false) }
+      return
+    }
+    const start = queueSeq.current
+    queueSeq.current += files.length
+    setQueue(q => [...q, ...files.map((f, i) => ({ key: start + i, name: f.name || 'file', status: 'waiting' }))])
+    const patch = (key, p) => setQueue(q => q.map(it => (it.key === key ? { ...it, ...p } : it)))
+    let next = 0
+    const worker = async () => {
+      while (next < files.length) {
+        const i = next++
+        const key = start + i
+        patch(key, { status: 'uploading' })
+        try {
+          const res = await api.create([files[i]])
+          patch(key, { status: 'reading', id: res.receipt.id })
+          try {
+            const ex = await api.extract(res.receipt.id)
+            patch(key, { status: 'done', vendor: ex.receipt?.vendor, total: ex.receipt?.total })
+          } catch {
+            patch(key, { status: 'done', note: 'Couldn\u2019t read it — fill in by hand' })
+          }
+        } catch (err) {
+          patch(key, { status: 'error', error: err.message || 'Upload failed', duplicate_of: err.duplicate_of || null })
+        }
+      }
+    }
+    await Promise.all([worker(), worker()])
+    load()
+  }
+
   async function onFiles(e) {
     const files = Array.from(e.target.files || [])
     e.target.value = ''
-    if (!files.length) return
-    setUploading(true); setUploadError(null)
-    try {
-      const res = await api.create(files)
-      onOpen(res.receipt.id, true)
-    } catch (err) {
-      setUploadError({ message: err.message || 'Upload failed', duplicate_of: err.duplicate_of || null })
-    } finally { setUploading(false) }
+    if (files.length) handleFiles(files)
   }
+
+  // Drag-and-drop anywhere on the screen, and Ctrl/Cmd+V of a screenshot.
+  const dragDepth = useRef(0)
+  function onDragEnter(e) {
+    if (!meta.can_snap || !Array.from(e.dataTransfer?.types || []).includes('Files')) return
+    e.preventDefault(); dragDepth.current++; setDragging(true)
+  }
+  function onDragLeave() { dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false) }
+  function onDragOver(e) { if (meta.can_snap) e.preventDefault() }
+  function onDrop(e) {
+    if (!meta.can_snap) return
+    e.preventDefault(); dragDepth.current = 0; setDragging(false)
+    const files = Array.from(e.dataTransfer?.files || [])
+    if (files.length) handleFiles(files)
+  }
+  const handleFilesRef = useRef(handleFiles)
+  handleFilesRef.current = handleFiles
+  useEffect(() => {
+    if (!meta.can_snap) return
+    const onPaste = (e) => {
+      const t = e.target
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      const files = Array.from(e.clipboardData?.files || []).filter(f => ALLOWED_UPLOAD.test(f.type || ''))
+      if (!files.length) return
+      e.preventDefault()
+      handleFilesRef.current(files.map((f, i) => (f.name && f.name !== 'image.png' ? f
+        : new File([f], `pasted-${new Date().toISOString().replace(/[:.]/g, '-')}-${i}.${(f.type.split('/')[1] || 'png')}`, { type: f.type }))))
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [meta.can_snap])
 
   async function exportCsv() {
     setExporting(true)
@@ -178,6 +253,7 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
   }
 
   return (
+    <div onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={onDragOver} onDrop={onDrop} className="min-h-full">
     <Shell>
       <Header title="Receipts" subtitle={everyone ? 'Everyone' : 'Digital receipt folder'} onBack={onBack} rightAction={
         <button onClick={exportCsv} disabled={exporting || !rows.length}
@@ -186,23 +262,78 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
         </button>
       } />
 
-      {/* Capture — the thing people come here to do. */}
+      {/* Capture — the thing people come here to do. Phones get the camera
+          first; desktops get a drop zone for emailed invoices and PDFs. */}
       {meta.can_snap && (
-        <div className="grid grid-cols-[1fr_auto] gap-2">
-          <button onClick={() => cameraRef.current?.click()} disabled={uploading}
-            className="flex items-center justify-center gap-2 py-4 rounded-2xl bg-wcs-red text-white font-bold text-base shadow-sm active:scale-[0.99] transition-transform disabled:opacity-60">
-            <CameraIcon />
-            {uploading ? 'Uploading…' : 'Snap a receipt'}
-          </button>
-          <button onClick={() => pickRef.current?.click()} disabled={uploading}
-            className="flex flex-col items-center justify-center px-4 rounded-2xl bg-surface border border-border text-text-primary text-xs font-semibold disabled:opacity-60">
-            <DocIcon className="w-5 h-5 mb-0.5" />
-            Upload
-          </button>
+        <>
+          <div className="grid grid-cols-[1fr_auto] gap-2 md:hidden">
+            <button onClick={() => cameraRef.current?.click()} disabled={uploading}
+              className="flex items-center justify-center gap-2 py-4 rounded-2xl bg-wcs-red text-white font-bold text-base shadow-sm active:scale-[0.99] transition-transform disabled:opacity-60">
+              <CameraIcon />
+              {uploading ? 'Uploading…' : 'Snap a receipt'}
+            </button>
+            <button onClick={() => pickRef.current?.click()} disabled={uploading}
+              className="flex flex-col items-center justify-center px-4 rounded-2xl bg-surface border border-border text-text-primary text-xs font-semibold disabled:opacity-60">
+              <DocIcon className="w-5 h-5 mb-0.5" />
+              Upload
+            </button>
+          </div>
+          <div className="hidden md:block">
+            <button onClick={() => pickRef.current?.click()} disabled={uploading}
+              className={`w-full flex flex-col items-center justify-center gap-1.5 py-7 rounded-2xl border-2 border-dashed transition-colors disabled:opacity-60 bg-surface ${dragging ? 'border-wcs-red ring-4 ring-wcs-red/20' : 'border-border hover:border-wcs-red/60'}`}>
+              <DocIcon className="w-8 h-8 text-wcs-red" />
+              <span className="text-base font-bold text-text-primary">{uploading ? 'Uploading…' : 'Drop receipts & invoices here, or click to choose'}</span>
+              <span className="text-xs text-text-muted">PDFs from email, scans, photos or screenshots · several at once · or paste a screenshot with Ctrl+V</span>
+            </button>
+            <label className="flex items-center gap-2 mt-2 text-xs text-text-muted select-none bg-surface border border-border rounded-xl px-3 py-2 w-fit">
+              <input type="checkbox" checked={asPages} onChange={e => setAsPages(e.target.checked)} />
+              Several files are pages of the <b className="text-text-primary">same</b> receipt (otherwise each file is its own receipt)
+            </label>
+          </div>
           <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onFiles} />
-          <input ref={pickRef} type="file" accept="image/*,application/pdf" multiple className="hidden" onChange={onFiles} />
-        </div>
+          <input ref={pickRef} type="file" accept="image/*,application/pdf,.pdf,.heic" multiple className="hidden" onChange={onFiles} />
+        </>
       )}
+
+      {/* Batch progress */}
+      {queue.length > 0 && (
+        <Card className="space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-bold uppercase tracking-wide text-text-muted">
+              Uploads · {queue.filter(q => q.status === 'done').length}/{queue.length} done
+            </p>
+            {queue.every(q => q.status === 'done' || q.status === 'error') && (
+              <div className="flex gap-3">
+                {queue.some(q => q.status === 'done') && (
+                  <button onClick={() => { set({ status: 'draft', scope: 'mine' }); setQueue([]) }} className="text-xs font-semibold text-wcs-red">Finish details →</button>
+                )}
+                <button onClick={() => setQueue([])} className="text-xs font-semibold text-text-muted">Clear</button>
+              </div>
+            )}
+          </div>
+          <ul className="divide-y divide-border">
+            {queue.map(q => (
+              <li key={q.key} className="py-1.5 flex items-center gap-2 text-sm">
+                <span className="flex-1 min-w-0 truncate text-text-primary">{q.name}</span>
+                {q.status === 'waiting' && <span className="text-xs text-text-muted">Waiting</span>}
+                {q.status === 'uploading' && <span className="text-xs text-text-muted">Uploading…</span>}
+                {q.status === 'reading' && <span className="text-xs text-text-muted">Reading…</span>}
+                {q.status === 'done' && (
+                  <button onClick={() => onOpen(q.id)} className="text-xs font-semibold text-green-700 truncate max-w-[55%]">
+                    {q.note || [q.vendor, q.total != null ? fmtMoney(q.total) : null].filter(Boolean).join(' · ') || 'Uploaded'} — open
+                  </button>
+                )}
+                {q.status === 'error' && (
+                  <span className="text-xs text-red-600 truncate max-w-[55%]">
+                    {q.error}{q.duplicate_of && <> · <button onClick={() => onOpen(q.duplicate_of)} className="underline font-semibold">view</button></>}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
       {uploadError && (
         <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-3 py-2 flex items-center justify-between gap-2">
           <span>{uploadError.message}</span>
@@ -316,7 +447,7 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
         <Card>
           <div className="text-center py-8">
             <p className="text-sm font-semibold text-text-primary">No receipts here yet</p>
-            <p className="text-xs text-text-muted mt-1">{meta.can_snap ? 'Tap “Snap a receipt” right after you buy something.' : 'Nothing matches these filters.'}</p>
+            <p className="text-xs text-text-muted mt-1">{meta.can_snap ? 'Snap a receipt right after you buy something, or drop in emailed invoices on a computer.' : 'Nothing matches these filters.'}</p>
           </div>
         </Card>
       ) : (
@@ -338,6 +469,7 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
         </div>
       )}
     </Shell>
+    </div>
   )
 }
 

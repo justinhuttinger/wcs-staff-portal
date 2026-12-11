@@ -33,7 +33,7 @@ create table if not exists receipts (
   total               numeric(12, 2),
   category            text,
   payment_method      text check (payment_method is null or payment_method in
-                        ('company_card', 'personal', 'cash', 'check', 'other')),
+                        ('company_card', 'personal', 'cash', 'check', 'ach', 'other')),
   card_last4          text,
   business_purpose    text,
   notes               text,

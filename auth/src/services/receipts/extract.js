@@ -18,14 +18,18 @@ function getClient() {
 }
 
 const SYSTEM = [
-  'You transcribe purchase receipts for a gym company\'s bookkeeping and return STRICT JSON only.',
+  'You transcribe purchase receipts AND vendor invoices / bills / order confirmations (often PDFs or',
+  'screenshots of emails) for a gym company\'s bookkeeping, and return STRICT JSON only.',
   'Schema: {"vendor":string|null,"purchase_date":"YYYY-MM-DD"|null,"purchase_time":"HH:MM" (24h)|null,',
   '"subtotal":number|null,"tax":number|null,"tip":number|null,"total":number|null,',
-  '"card_last4":string|null,"payment_type":string|null,"category":string|null,',
+  '"card_last4":string|null,"payment_type":string|null,"invoice_number":string|null,"category":string|null,',
   '"items":[{"description":string,"amount":number|null}],"legible":boolean,"is_receipt":boolean}',
   'vendor: the store/business name as printed at the top (not the street address).',
   'purchase_date / purchase_time: when the purchase happened, as printed. Use 24-hour time.',
-  'total: the final amount charged (after tax and tip). Never invent it; null if unreadable.',
+  'For an invoice use the INVOICE or ORDER date, never the due date or ship date; time is usually null.',
+  'invoice_number: the invoice / order / confirmation number if printed, else null.',
+  'total: the final amount charged (after tax and tip); on an invoice, the invoice total / amount due',
+  '(not a running balance of other invoices). Never invent it; null if unreadable.',
   'card_last4: the last 4 digits of the card if printed (e.g. "XXXXXXXXXXXX1234"); else null.',
   'payment_type: e.g. "Visa", "Mastercard", "Amex", "Debit", "Cash" when printed; else null.',
   'items: up to 25 line items with their amounts, in order. Short descriptions.',
@@ -64,6 +68,7 @@ function parseExtractionText(text) {
     total: num(obj.total),
     card_last4: last4.length === 4 ? last4 : null,
     payment_type: str(obj.payment_type, 40),
+    invoice_number: str(obj.invoice_number, 80),
     category: obj.category && CATEGORIES.includes(obj.category) ? obj.category : null,
     items: (Array.isArray(obj.items) ? obj.items : []).slice(0, 25).map(i => ({
       description: str(i && i.description, 120) || '',
@@ -92,7 +97,7 @@ async function extractReceipt(pages, { client } = {}) {
     }
   }
   if (!content.length) throw new Error('No readable image (HEIC photos can\'t be read — use JPG/PNG or PDF)')
-  content.push({ type: 'text', text: 'Transcribe this receipt as JSON.' })
+  content.push({ type: 'text', text: 'Transcribe this receipt or invoice as JSON.' })
   const resp = await c.messages.create({
     model: MODEL, max_tokens: 2000, system: SYSTEM,
     messages: [{ role: 'user', content }],

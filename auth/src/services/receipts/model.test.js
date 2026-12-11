@@ -88,6 +88,8 @@ test('mergeExtraction only fills blanks', () => {
   assert.equal(out.category, 'Cleaning & Janitorial')
   assert.equal(out.card_last4, '9876')
   assert.ok(!('tax' in out))
+  assert.equal(M.mergeExtraction({}, { invoice_number: 'INV-2291' }).notes, 'Invoice # INV-2291')
+  assert.ok(!('notes' in M.mergeExtraction({ notes: 'mine' }, { invoice_number: 'INV-2291' })))
 })
 
 test('diff ignores unchanged money/time formatting', () => {
@@ -144,4 +146,12 @@ test('extractReceipt sends images and parses the reply', async () => {
   assert.equal(sent.messages[0].content[0].type, 'image')
   assert.equal(sent.messages[0].content[1].type, 'document')
   await assert.rejects(extractReceipt([{ buffer: Buffer.from('x'), content_type: 'image/heic' }], { client }))
+})
+
+test('ACH is a valid way to pay an invoice', () => {
+  assert.equal(M.sanitizePatch({ payment_method: 'ach' }).patch.payment_method, 'ach')
+})
+
+test('parseExtractionText keeps the invoice number', () => {
+  assert.equal(parseExtractionText('{"vendor":"Sysco","invoice_number":" 88123 ","total":410}').invoice_number, '88123')
 })
