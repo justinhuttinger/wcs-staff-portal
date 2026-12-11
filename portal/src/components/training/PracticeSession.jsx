@@ -158,7 +158,7 @@ export default function PracticeSession({ system, onExit }) {
           // Top-center tab: the one spot neither app puts a button (their corners hold Pay / Check Out).
           className={`fixed top-0 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2 px-3 py-1 rounded-b-lg bg-[#111827]/90 text-white text-[12px] shadow-lg ring-1 ring-white/10 hover:bg-black ${ui} font-semibold`}>
           <span className="w-2 h-2 rounded-full bg-[#22c55e]" aria-hidden="true" />
-          Practice mode{missions.length ? ` · ${missions.length} missions` : ''} ▾
+          Practice mode{missions.length ? ` · ${missions.length} ${missions.length === 1 ? 'mission' : 'missions'}` : ''} ▾
         </button>
       )}
 
