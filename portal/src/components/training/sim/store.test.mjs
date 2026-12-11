@@ -85,3 +85,45 @@ test('cartTotal and changeDue work in cents from world prices', async () => {
   assert.equal(changeDue(10.5, 5), null)
   assert.equal(cartTotal(fd.products, [{ product_id: 'gone', qty: 1 }]), 0)
 })
+
+// ---- Register maths (ABC build sheet 5.1) ----
+const reg = [{ id: 'ff', name: 'Farm Fed - Cookies & Cream', price: 59.99 }, { id: 'gm', name: 'Gorilla Mind RTD - Root Beer', price: 3.49 }]
+
+test('saleTotals: plain lines sum list prices; nothing discounted', async () => {
+  const { saleTotals } = await import('./store.js')
+  assert.deepEqual(saleTotals(reg, [{ product_id: 'ff', qty: 1 }, { product_id: 'gm', qty: 1 }]),
+    { extended: 63.48, discounts: 0, tax: 0, total: 63.48, grand: 63.48 })
+})
+
+test('saleTotals: 25% item discount rounds per line to the cent (14.9975 -> 15.00)', async () => {
+  const { saleTotals } = await import('./store.js')
+  const lines = [{ product_id: 'ff', qty: 1, discount: { name: '25%', pct: 25 } }, { product_id: 'gm', qty: 1 }]
+  assert.deepEqual(saleTotals(reg, lines), { extended: 63.48, discounts: 15, tax: 0, total: 48.48, grand: 48.48 })
+})
+
+test('saleTotals: extended price override replaces the line amount', async () => {
+  const { saleTotals, lineAmounts } = await import('./store.js')
+  const lines = [{ product_id: 'ff', qty: 1, discount: { name: '25%', pct: 25 } }, { product_id: 'gm', qty: 1, extended: 1 }]
+  assert.deepEqual(saleTotals(reg, lines), { extended: 60.99, discounts: 15, tax: 0, total: 45.99, grand: 45.99 })
+  assert.deepEqual(lineAmounts({ product_id: 'gm', qty: 3, extended: 1 }, 3.49), { unit: 0.33, extended: 1, discount: 0, preTax: 1 })
+})
+
+test('saleTotals: unit price override times qty; fixed discounts cap at the line amount', async () => {
+  const { saleTotals, lineAmounts } = await import('./store.js')
+  assert.deepEqual(lineAmounts({ product_id: 'gm', qty: 2, unit_price: 2.5 }, 3.49), { unit: 2.5, extended: 5, discount: 0, preTax: 5 })
+  assert.deepEqual(lineAmounts({ product_id: 'gm', qty: 1, discount: { name: '25 DOLLARS OFF', amount: 25 } }, 3.49),
+    { unit: 3.49, extended: 3.49, discount: 3.49, preTax: 0 })
+  assert.equal(saleTotals(reg, [{ product_id: 'ff', qty: 2, discount: { name: '100 DOLLARS OFF', amount: 100 } }]).total, 19.98)
+})
+
+test('complete_sale keeps register edits on lines but adds no keys to plain lines', () => {
+  const lines = [
+    { product_id: 'p1', qty: 1, extended: 1, discount: { name: '25%', pct: 25 }, waive_tax: true, commissions: [{ employee: 'Avery Lane', pct: 100 }] },
+    { product_id: 'p1', qty: 2, unit_price: null, extended: null, discount: null, waive_tax: false, commissions: [] },
+  ]
+  const sim = dispatchSim(initSim(fd), { type: 'complete_sale', member_id: null, lines, tender: 'cash', cash_tendered: 20 })
+  assert.deepEqual(sim.state.sales[0].lines, [
+    { product_id: 'p1', qty: 1, extended: 1, discount: { name: '25%', pct: 25 }, waive_tax: true, commissions: [{ employee: 'Avery Lane', pct: 100 }] },
+    { product_id: 'p1', qty: 2 },
+  ])
+})

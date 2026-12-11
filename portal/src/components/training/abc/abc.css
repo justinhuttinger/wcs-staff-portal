@@ -1,0 +1,217 @@
+/* Practice front desk: a 1:1 copy of the real ABC Ignite screens (vendor
+   permits internal, non-sale training copies). Values are the computed styles
+   from the ABC build sheet; page px at 1920 wide. Everything is scoped under
+   .abc so it can't leak into the portal. */
+
+.abc, .abc-portal {
+  font-family: Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 400;
+  color: #242128;
+  letter-spacing: 0.25px;
+  -webkit-font-smoothing: auto;
+}
+:where(.abc, .abc-portal) * { box-sizing: border-box; }
+:where(.abc, .abc-portal) :where(button, input) { font-family: inherit; letter-spacing: inherit; color: inherit; margin: 0; }
+/* z-index 0: ABC's own layers (modals 7000, menus 10000) stay under the
+   practice controls that float above the workspace. */
+.abc { position: absolute; inset: 0; overflow: hidden; background: #fff; z-index: 0; }
+.abc-scroll { overflow-y: scroll; }
+
+/* ---- links ---- */
+.abc-link { color: #0073BA; text-decoration: underline; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; letter-spacing: inherit; text-align: inherit; }
+.abc-field-link { color: #0073BA; text-decoration: underline; cursor: pointer; font-weight: 500; font-size: 14px; line-height: 24px; background: none; border: 0; padding: 0; }
+.abc-modal .abc-field-link { font-weight: 400; }
+
+/* ---- header ---- */
+.abc-header {
+  position: absolute; left: 0; top: 0; right: 0; height: 64px; background: #231F20; color: #fff;
+  display: flex; align-items: center; padding: 8px 16px 8px 8px;
+}
+.abc-logo { width: 136px; height: 48px; display: flex; align-items: center; justify-content: center; flex: none; }
+.abc-club { font-weight: 700; font-size: 18px; line-height: 21px; padding-left: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.25px; }
+.abc-header-right { margin-left: auto; display: flex; align-items: center; }
+.abc-hicon { display: flex; align-items: center; padding: 0 8px; font-size: 24px; color: #fff; cursor: pointer; }
+.abc-caret { display: inline-block; width: 0; height: 0; margin-left: 0.255em; vertical-align: 0.255em; border-top: 0.3em solid; border-right: 0.3em solid transparent; border-left: 0.3em solid transparent; }
+.abc-emp { display: flex; align-items: center; margin-left: 16px; cursor: pointer; }
+.abc-emp-name { font-size: 12px; line-height: 21px; margin-left: 8px; white-space: nowrap; }
+
+/* ---- nav ---- */
+.abc-nav { position: absolute; left: 0; right: 0; top: 64px; height: 43px; background: #fff; border-bottom: 1px solid #E6E6E6; }
+.abc-nav ul { list-style: none; margin: 0 0 0 -1px; padding: 0; display: flex; height: 42px; }
+.abc-nav li { position: relative; }
+.abc-nav li:hover { background: #EEEEEE; }
+.abc-nav a { display: block; padding: 7px 14px; font-size: 14px; line-height: 28px; color: #242128; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.abc-nav li.active a { font-weight: 700; }
+.abc-nav li.active::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; margin: auto; width: 80%; height: 3px; background: #231F20; }
+
+/* ---- page frame (the real app's iframe) ---- */
+.abc-main { position: absolute; top: 107px; left: 0; right: 336px; bottom: 0; background: #EBEBEB; overflow: hidden; }
+.abc-blocker { position: fixed; top: 107px; left: 0; right: 336px; bottom: 0; background: #333; opacity: 0.3; z-index: 20; cursor: progress; }
+.abc-wait { position: fixed; z-index: 21; width: 110px; height: 50px; top: calc(107px + (100vh - 107px) / 2 - 25px); left: calc((100vw - 336px) / 2 - 55px); pointer-events: none; }
+
+/* loading ring (stand-in for transparent_loading.gif: dots in a ring + tiny LOADING) */
+.abc-loading { position: relative; width: 120px; height: 120px; margin: -35px auto 0; }
+.abc-loading i { position: absolute; left: 57px; top: 57px; width: 6px; height: 6px; border-radius: 50%; background: #000; animation: abc-dot 1s linear infinite; }
+.abc-loading span { position: absolute; left: 0; right: 0; top: 56px; text-align: center; font: 700 6px/8px Roboto, sans-serif; letter-spacing: 2px; color: #000; }
+@keyframes abc-dot { 0% { opacity: 1; } 100% { opacity: 0.15; } }
+
+/* ---- Club Check In panel ---- */
+.abc-cip { position: absolute; top: 107px; right: 0; width: 336px; bottom: 0; background: #fff; box-shadow: 0 16px 16px 0 rgba(0,0,0,0.08); z-index: 100; display: flex; flex-direction: column; }
+.abc-cip-head { padding: 24px; border-bottom: 1px solid #E6E6E6; flex: none; height: 137px; }
+.abc-cip-title { font-weight: 700; font-size: 20px; line-height: 23px; letter-spacing: 0.15px; text-align: center; margin-bottom: 25px; }
+.abc-cip-list { flex: 1; min-height: 0; overflow: auto scroll; }
+.abc-cip-cards { padding: 8px 0 0 6px; }
+.abc-ccard { display: flex; padding: 16px; min-height: 72px; }
+.abc-ccard:hover { background: #F7F8F8; }
+.abc-ccard.fresh { animation: abc-fade 1s ease-out; }
+@keyframes abc-fade { from { opacity: 0; } to { opacity: 1; } }
+.abc-ccard-body { margin-left: 12px; flex: 1; min-width: 0; }
+.abc-ccard-row { display: flex; justify-content: space-between; font-size: 14px; line-height: 16px; }
+.abc-ccard-name { font-weight: 700; cursor: pointer; }
+.abc-ccard-time { color: #0073BA; white-space: nowrap; margin-left: 8px; }
+.abc-ccard-sub { margin-top: 4px; color: #737373; }
+.abc-pill { position: relative; margin-top: 8px; padding: 4px 8px; background: #FDECEA; border: 1px solid rgba(97,26,21,0.15); border-radius: 4px; color: #611A15; font-size: 14px; line-height: 20px; }
+.abc-pill > svg { position: absolute; left: 8px; top: 4px; font-size: 20px; }
+.abc-pill > div { margin-left: 28px; }
+
+/* avatars */
+.abc-nophoto { border-radius: 50%; background: #F5F4F5; border: 1px solid #DBDBDB; display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; }
+.abc-avatar40 { width: 40px; height: 40px; cursor: zoom-in; }
+.abc-avatar32 { width: 32px; height: 32px; }
+
+/* ---- search inputs ---- */
+.abc-search { position: relative; }
+.abc-search > svg { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); font-size: 16px; color: #242128; cursor: pointer; }
+.abc-input {
+  height: 40px; width: 100%; border: 1px solid #CECED9; border-radius: 4px; background: #fff; color: #242128;
+  font-size: 14px; line-height: 24px; padding: 8px 10.5px; outline: none;
+}
+.abc-input::placeholder { color: #CECED9; opacity: 1; }
+.abc-input:focus { border-color: #0073BA; box-shadow: 0 0 4px rgba(38,56,112,0.47); }
+.abc-search .abc-input { padding: 5.25px 10.5px 5.25px 44px; }
+
+/* ---- buttons ---- */
+.abc-btn { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; border: 1px solid #231F20; border-radius: 6px; font-weight: 700; font-size: 14px; line-height: 21px; letter-spacing: 0; cursor: pointer; }
+.abc-btn.md { height: 40px; padding: 10px 24px 9px; }
+.abc-btn.sm { height: 30px; padding: 8px 24px; font-size: 12px; line-height: 14px; }
+.abc-btn.primary { background: #231F20; color: #fff; }
+.abc-btn.primary:hover { background: #1F1B1C; }
+.abc-btn.primary:active { background: #1B1818; }
+.abc-btn.primary[disabled] { opacity: 0.4; cursor: default; background: #231F20; }
+.abc-btn.secondary { background: transparent; color: #231F20; }
+.abc-btn.secondary:hover { background: #F4F3F3; }
+.abc-btn.secondary:active { background: #E9E8E8; }
+.abc-btn.secondary[disabled] { color: #C9CDDB; border-color: #C9CDDB; background: transparent; cursor: default; }
+.abc-options { height: 30px; width: 103px; padding: 0 16px; border-radius: 6px; border: 1px solid #231F20; background: #231F20; color: #fff; font-weight: 700; font-size: 12px; line-height: 19px; letter-spacing: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; position: relative; }
+.abc-options .abc-wcaret { display: inline-block; margin-left: 15px; position: relative; top: -1px; border-top: 5px solid #fff; border-left: 5px solid transparent; border-right: 5px solid transparent; }
+.abc-photo-btn { height: 32px; padding: 4px 8px; border: 1px solid #0073BA; border-radius: 6px; background: #fff; color: #2D71B4; font-weight: 700; font-size: 14px; line-height: 21px; letter-spacing: 0.25px; display: inline-flex; align-items: center; cursor: pointer; }
+.abc-photo-btn .abc-bcaret { margin-left: 7px; border-top: 5px solid #0073BA; border-left: 5px solid transparent; border-right: 5px solid transparent; }
+
+/* ---- bootstrap-select ---- */
+.abc-select { position: relative; display: inline-block; }
+.abc-select-btn {
+  width: 100%; height: 40px; border: 1px solid #CECED9; border-radius: 4px; background: #fff; color: #242128;
+  padding: 5.25px 10.5px; font-size: 14px; line-height: 21px; display: inline-flex; justify-content: space-between; align-items: center; text-align: left; cursor: pointer; outline: none;
+}
+.abc-modal .abc-select-btn { line-height: 24px; }
+.abc-select-btn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.abc-select-btn::after { content: ''; flex: none; margin-left: 0.255em; border-top: 0.3em solid #242128; border-right: 0.3em solid transparent; border-left: 0.3em solid transparent; border-bottom: 0; }
+.abc-select.open .abc-select-btn, .abc-select-btn:focus { border-color: #0073BA; box-shadow: 0 0 4px rgba(38,56,112,0.47); }
+.abc-select.open .abc-select-btn::after { border-top: 0; border-bottom: 0.3em solid #242128; }
+.abc-menu { position: fixed; z-index: 10000; background: #fff; border: 1px solid #CECED9; border-radius: 4px; overflow: hidden; }
+.abc-menu ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+.abc-menu li { height: 40px; padding: 9.8px 14px; font-size: 14px; line-height: 21px; color: #242128; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.abc-menu li:hover, .abc-menu li.hot { background: #F7F8F8; }
+.abc-menu li.sel { background: #EAEBEB; }
+.abc-menu.opt li { height: auto; padding: 8px 16px; }
+
+/* ---- checkbox ---- */
+.abc-check { width: 20px; height: 20px; border: 1px solid #CECED9; border-radius: 3px; background: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.abc-check.on { background: #231F20; border-color: #231F20; }
+
+/* ---- cards / widgets ---- */
+.abc-card { background: #fff; border-radius: 8px; box-shadow: 0 7px 14px 0 rgba(0,0,0,0.05); }
+.abc-widget { background: #fff; border-radius: 8px; box-shadow: 0 7px 14px 0 rgba(0,0,0,0.05); display: flex; flex-direction: column; min-height: 0; }
+.abc-widget-head { padding: 12px 16px; display: flex; align-items: center; flex: none; }
+.abc-widget-title { font-weight: 500; font-size: 18px; line-height: 24px; text-transform: capitalize; white-space: nowrap; }
+.abc-arrow { width: 24px; height: 40px; display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; flex: none; color: #242128; }
+.abc-arrow.off { color: #CECED9; cursor: default; }
+.abc-crumb { font-weight: 700; font-size: 14px; line-height: 21px; letter-spacing: 0.4px; }
+
+/* ---- grids (ag-grid look) ---- */
+.abc-grid-head { display: flex; align-items: center; color: #75707D; font-size: 12px; line-height: 14px; text-transform: uppercase; letter-spacing: 0.25px; background: #fff; }
+.abc-gh { position: relative; padding: 0 12px; flex: none; display: flex; align-items: center; height: 100%; }
+.abc-gh + .abc-gh::before { content: ''; position: absolute; left: 0; top: 50%; height: 14px; margin-top: -7px; width: 1px; background: #DCDFE3; }
+.abc-grow { display: flex; background: #fff; transition: background-color 0.1s; }
+.abc-grow:nth-child(odd) { background: #FCFCFC; }
+.abc-grow:nth-child(even) { background: #fff; }
+.abc-grow:hover { background: #F7F8F8; }
+.abc-gc { flex: none; padding: 8px; display: flex; align-items: center; font-size: 14px; line-height: 21px; min-width: 0; }
+.abc-norows { color: #75707D; font-size: 24px; line-height: 28px; text-align: center; padding-top: 48px; }
+.abc-pinned { border-left: 1px solid #E2E3E4; }
+.abc *::-webkit-scrollbar, .abc-portal *::-webkit-scrollbar { width: 11px; height: 11px; }
+.abc *::-webkit-scrollbar-track, .abc-portal *::-webkit-scrollbar-track { background: transparent; }
+.abc *::-webkit-scrollbar-thumb, .abc-portal *::-webkit-scrollbar-thumb { background: #C1C1C1; border-radius: 6px; border: 3px solid transparent; background-clip: content-box; }
+.abc *::-webkit-scrollbar-corner { background: transparent; }
+.abc-hscroll::-webkit-scrollbar { height: 7px; width: 7px; }
+.abc-hscroll::-webkit-scrollbar-thumb { background: #C2C2C2; border-radius: 7px; border: 0; }
+.abc-hscroll::-webkit-scrollbar-track { background: transparent; }
+
+/* ---- alerts ---- */
+.abc-alert-danger { position: relative; background: #FDECEA; border: 1px solid rgba(97,26,21,0.15); border-radius: 4px; color: #611A15; font-size: 14px; line-height: 20px; padding: 4px 8px; }
+
+/* ---- modals ---- */
+.abc-backdrop { position: fixed; inset: 0; background: #000; opacity: 0.5; z-index: 1040; }
+.abc-modal-wrap { position: fixed; z-index: 7000; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.abc-modal-wrap.main { top: 107px; left: 0; right: 336px; bottom: 0; }
+.abc-modal-wrap.window { inset: 0; }
+.abc-modal { pointer-events: auto; background: #fff; border-radius: 8px; box-shadow: 0 4px 16px 0 rgba(0,0,0,0.08); display: flex; flex-direction: column; position: relative; animation: abc-modal-in 0.15s linear; }
+@keyframes abc-modal-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.abc-modal-head { position: relative; padding: 16px 0; height: 55px; flex: none; }
+.abc-modal-title { font-weight: 400; font-size: 16px; line-height: 23px; text-align: center; margin: 0; }
+.abc-modal-x { position: absolute; right: 16px; top: 16px; font-size: 24px; cursor: pointer; color: #242128; background: none; border: 0; padding: 0; display: flex; }
+.abc-modal-body { padding: 8px 28px; }
+.abc-modal-body .abc-col { padding: 0; }
+.abc-modal-foot { padding: 24px 28px; display: flex; justify-content: center; flex: none; }
+.abc-modal-foot .abc-btn + .abc-btn { margin-left: 8px; }
+.abc-label { display: block; font-size: 12px; line-height: 16px; margin-bottom: 2px; color: #242128; }
+.abc-modal .abc-label { padding-top: 3px; }
+.abc-block-title { font-weight: 700; font-size: 18px; line-height: 23px; margin: 0; }
+
+/* ---- toast (toastr, bottom-left) ---- */
+.abc-toasts { position: fixed; bottom: 12px; left: 12px; z-index: 999999; }
+.abc-toast {
+  position: relative; width: 440px; padding: 12px 48px; margin-bottom: 6px; border-radius: 3px; color: #fff;
+  font-size: 14px; line-height: 24px; box-shadow: 0 0 12px #999; background-repeat: no-repeat; background-position: 2px center;
+  cursor: pointer; transition: opacity 0.3s;
+}
+.abc-toast:hover { box-shadow: 0 0 12px #000; }
+.abc-toast.error { background-color: #D74C4C; }
+.abc-toast.success { background-color: #51A351; }
+.abc-toast.out { opacity: 0; transition: opacity 1s linear; }
+.abc-toast-x { position: absolute; top: 12px; right: 12px; width: 24px; height: 24px; opacity: 0.8; background: none; border: 0; padding: 0; cursor: pointer; }
+.abc-toast:hover .abc-toast-x { opacity: 1; }
+.abc-toast-x::before, .abc-toast-x::after { content: ''; position: absolute; left: 11.5px; top: 6px; width: 1px; height: 12px; background: #fff; }
+.abc-toast-x::before { transform: rotate(45deg); }
+.abc-toast-x::after { transform: rotate(-45deg); }
+
+/* ---- dropdown menus (Options etc.) ---- */
+.abc-ddmenu { position: absolute; right: 0; top: calc(100% + 2px); min-width: 210px; background: #fff; border: 1px solid #CECED9; border-radius: 4px; z-index: 1000; padding: 4px 0; text-align: left; box-shadow: 0 7px 14px 0 rgba(0,0,0,0.05); }
+.abc-ddmenu button { display: block; width: 100%; text-align: left; padding: 8px 16px; background: none; border: 0; font-size: 14px; line-height: 21px; color: #242128; cursor: pointer; font-weight: 400; letter-spacing: 0.25px; }
+.abc-ddmenu button:hover { background: #F7F8F8; }
+
+/* ---- pay page (3rd party, Nunito Sans) ---- */
+.abc-pay { position: fixed; z-index: 7000; width: 536px; height: min(861px, calc(100vh - 28px)); left: calc(50vw - 268px); top: max(14px, calc(50vh - 430.5px)); background: #fff; font-family: 'Nunito Sans', sans-serif; color: #202124; letter-spacing: 0; display: flex; flex-direction: column; }
+.abc-pay * { letter-spacing: 0; }
+.abc-pay-in { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 40px 39px 40px 39px; }
+.abc-pay-card { border: 1px solid #DADCE0; border-radius: 2px; display: flex; align-items: center; min-height: 44px; }
+.abc-radio { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #202124; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.abc-radio.on::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #202124; }
+.abc-pay-btn { width: 100%; height: 40px; border-radius: 0; font: 800 16px/24px 'Nunito Sans', sans-serif; cursor: pointer; }
+.abc-pay-btn.dark { background: #202124; color: #fff; border: 0; }
+.abc-pay-btn.dark[disabled] { opacity: 0.4; cursor: default; }
+.abc-pay-btn.light { background: #fff; color: #202124; border: 2px solid #202124; }
+.abc-pay-input { height: 48px; width: 100%; border: 1px solid #DADCE0; border-radius: 2px; font: 700 20px/28px 'Nunito Sans', sans-serif; padding: 8px 12px; outline: none; color: #202124; }
+.abc-pay-input:focus { border-color: #202124; }

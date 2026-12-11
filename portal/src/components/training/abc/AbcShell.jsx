@@ -1,7 +1,10 @@
-// Practice Front Desk frame: a look-alike of the front desk system the clubs
-// use (black header with club number + name, tab bar, grey workspace, the
-// "Club Check In" panel on the right). Built from Justin's screenshots; no
-// vendor branding. Styling lives in the abc/ files only.
+// Practice Front Desk frame: a 1:1 copy of the ABC Ignite shell (vendor
+// permits internal training copies). Black 64px header with the club logo
+// slot + "<number><name>", the 42px tab nav, the page frame (the real app's
+// iframe) and the 336px Club Check In panel on the right. Neutral logo only.
+import './abc.css'
+import { ClubLogo, EmployeeAvatar, Glyph } from './icons'
+import { CURRENT_EMPLOYEE } from './pos'
 
 export const ABC_TABS = [
   { key: 'home', label: 'Club Home' },
@@ -13,56 +16,57 @@ export const ABC_TABS = [
   { key: 'more', label: 'More' },
 ]
 
-function Icon({ d }) {
+function HeaderIcon({ name, caret, label }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-[22px] h-[22px]" aria-hidden="true">
-      <path d={d} />
-    </svg>
+    <span className="abc-hicon" title={label} aria-label={label}>
+      <Glyph name={name} />
+      {caret && <span className="abc-caret" style={{ fontSize: 14, marginLeft: 8 }} />}
+    </span>
   )
 }
 
-export default function AbcShell({ club, active, onNav, panel, children }) {
+export default function AbcShell({ club, active, onNav, panel, children, overlay }) {
   return (
-    <div className="flex flex-col h-full overflow-hidden bg-[#ebebeb] text-[#212121] text-[14px] font-[Roboto,Arial,sans-serif]">
-      <header className="h-16 shrink-0 bg-[#1b1b1b] text-white flex items-center px-4 gap-4">
-        <div className="w-10 h-10 rounded-full border-2 border-white/70 grid place-items-center text-[10px] font-bold tracking-tight">PC</div>
-        <div className="text-[18px] font-bold ml-6">{club?.number}{club?.name}</div>
-        <div className="text-[14px] text-white/90 ml-2">Practice Mode</div>
-        <div className="ml-auto flex items-center gap-5 text-white/90">
-          <Icon d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6" />
-          <Icon d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2" />
-          <Icon d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />
-          <div className="flex items-center gap-2 pl-2">
-            <div className="w-9 h-9 rounded-full bg-[#e0e0e0]" />
-            <span className="text-[13px]">You</span>
+    <div className="abc">
+      <header className="abc-header">
+        <div className="abc-logo"><ClubLogo /></div>
+        <div className="abc-club">{club?.number}{club?.name}</div>
+        <div className="abc-header-right">
+          <HeaderIcon name="lead" caret label="Lead tracker" />
+          <HeaderIcon name="time" label="Time clock" />
+          <HeaderIcon name="settings" label="Settings" />
+          <HeaderIcon name="help" caret label="Help" />
+          <div className="abc-emp">
+            <EmployeeAvatar />
+            <span className="abc-emp-name">{CURRENT_EMPLOYEE}</span>
+            <span className="abc-caret" style={{ fontSize: 14, marginLeft: 8 }} />
           </div>
         </div>
       </header>
-      <nav className="h-[42px] shrink-0 bg-white border-b border-[#e0e0e0] flex items-stretch px-1">
-        {ABC_TABS.map(t => {
-          const on = t.key === active
-          return (
-            <button key={t.key} type="button" onClick={() => onNav && onNav(t.key)}
-              className={`px-3 text-[14px] flex items-center gap-1 border-b-[3px] ${on ? 'bg-[#eeeeee] border-[#1b1b1b] font-medium' : 'border-transparent hover:bg-[#f5f5f5]'}`}>
-              {t.label}{t.caret && <span className="text-[10px]">▼</span>}
-            </button>
-          )
-        })}
+      <nav className="abc-nav">
+        <ul>
+          {ABC_TABS.map(t => (
+            <li key={t.key} className={t.key === active ? 'active' : ''}>
+              <a role="tab" aria-selected={t.key === active} onClick={() => onNav && onNav(t.key)}>
+                {t.label}{t.caret && <span className="abc-caret" />}
+              </a>
+            </li>
+          ))}
+        </ul>
       </nav>
-      <div className="flex-1 min-h-0 flex">
-        <main className="flex-1 min-w-0 overflow-y-auto">{children}</main>
-        {panel && <aside className="w-[336px] shrink-0 bg-white border-l border-[#e0e0e0] flex flex-col min-h-0">{panel}</aside>}
-      </div>
+      <main className="abc-main">{children}</main>
+      {panel}
+      {overlay}
     </div>
   )
 }
 
 export function ComingSoon({ title }) {
   return (
-    <div className="p-6">
-      <div className="bg-white rounded-lg p-8 text-center text-[#757575]">
-        <div className="text-[18px] text-[#212121] mb-1">{title}</div>
-        Not part of practice yet. Use Check In, Members or Point Of Sale.
+    <div style={{ padding: '8px 39px' }}>
+      <div className="abc-crumb" style={{ marginBottom: 8 }}>{title}</div>
+      <div className="abc-card" style={{ padding: 24, color: '#75707D' }}>
+        Not part of practice yet. Use Check In or Point Of Sale.
       </div>
     </div>
   )
