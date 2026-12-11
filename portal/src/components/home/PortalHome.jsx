@@ -1,0 +1,226 @@
+import Icon, { iconFor } from '../shell/icons'
+import { useTodayBoard, greeting, timeLabel, ordinal } from '../../lib/useTodayBoard'
+
+// Home for the top-nav themes: the shift at a glance. Today's tours and Day
+// Ones, where you stand on the leaderboard, your shortcuts and your apps, with
+// search one click away.
+//
+// One component for Press and Athletic. The only content difference is the
+// headline — Press leads with the day and the club, Athletic with your rank —
+// and everything else is the same markup dressed by index.css.
+
+function openApp(url) {
+  const a = document.createElement('a')
+  a.href = url
+  a.target = '_blank'
+  a.rel = 'noopener noreferrer'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+
+export default function PortalHome({
+  theme,
+  user,
+  location,
+  locationId,
+  catalog,
+  pins,
+  onSearch,
+  onSelect,
+  onOpenPicker,
+  quickActions,
+  showLeaderboard = true,
+}) {
+  const { loading, rows, leaderboard } = useTodayBoard({ locationId, location })
+  const first = (user?.staff?.first_name || user?.staff?.display_name || '').split(' ')[0]
+  const now = new Date()
+  const weekday = now.toLocaleDateString([], { weekday: 'long' })
+  const dateLine = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })
+
+  const tours = rows.filter(r => r.type === 'tour').length
+  const dayOnes = rows.filter(r => r.type === 'dayone').length
+  const left = rows.filter(r => r.state !== 'past').length
+
+  const rankings = leaderboard?.rankings || []
+  const myRank = leaderboard?.user_rank || null
+  const myPoints = leaderboard?.user_points || 0
+  const leader = rankings[0]
+  const gap = myRank && myRank > 1 && leader ? Math.max(0, (leader.points || 0) - myPoints) : 0
+  const top = rankings.slice(0, 5)
+  const meOutside = myRank && myRank > 5 ? rankings.find(r => r.rank === myRank) : null
+
+  const tools = (catalog || []).filter(c => c.kind !== 'app')
+  const apps = (catalog || []).filter(c => c.kind === 'app')
+  const shortcuts = (pins && pins.length ? pins : tools.slice(0, 6))
+
+  const sub = loading
+    ? `${greeting()}, ${first}.`
+    : rows.length === 0
+      ? `${greeting()}, ${first}. Nothing is booked for today yet.`
+      : `${greeting()}, ${first}. ${left} of ${rows.length} appointment${rows.length === 1 ? '' : 's'} still to come today.`
+
+  const athletic = theme === 'athletic'
+  const headline = athletic && myRank
+    ? (myRank === 1
+      ? <>You’re <em>1st</em>.<br />Hold the top.</>
+      : <>You’re <em>{ordinal(myRank)}</em>.<br />{gap.toLocaleString()} to the top.</>)
+    : <>{weekday}<br />at <em>{location || 'your club'}</em></>
+
+  return (
+    <div className="home">
+      <section className="home-hero">
+        <div className="home-hero__text">
+          <p className="home-eyebrow">{dateLine}{location ? ` · ${location}` : ''}</p>
+          <h1 className="home-title">{headline}</h1>
+          <p className="home-sub">{sub}</p>
+        </div>
+        <div className="home-hero__actions">
+          <button type="button" className="home-search" onClick={onSearch}>
+            <Icon name="search" size={20} />
+            <span>What do you need?</span>
+          </button>
+          {quickActions && <div className="home-quick">{quickActions}</div>}
+        </div>
+      </section>
+
+      <section className="home-stats" aria-label="Today in numbers">
+        <div className="home-stat">
+          <span className="home-stat__label">Appointments today</span>
+          <span className="home-stat__value">{loading ? '–' : rows.length}</span>
+          <span className="home-stat__note">{loading ? '' : `${left} still to come`}</span>
+        </div>
+        <div className="home-stat">
+          <span className="home-stat__label">Tours</span>
+          <span className="home-stat__value">{loading ? '–' : tours}</span>
+          <span className="home-stat__note">booked today</span>
+        </div>
+        <div className="home-stat">
+          <span className="home-stat__label">Day Ones</span>
+          <span className="home-stat__value">{loading ? '–' : dayOnes}</span>
+          <span className="home-stat__note">booked today</span>
+        </div>
+        {showLeaderboard && (
+          <button type="button" className="home-stat home-stat--accent" onClick={() => onSelect('leaderboard')}>
+            <span className="home-stat__label">Your points</span>
+            <span className="home-stat__value">{leaderboard ? myPoints.toLocaleString() : '–'}</span>
+            <span className="home-stat__note">
+              {myRank ? `${ordinal(myRank)} of ${leaderboard.total_staff || rankings.length} at ${location}` : 'This month'}
+            </span>
+          </button>
+        )}
+      </section>
+
+      <div className="home-grid">
+        <section className="home-card home-today">
+          <header className="home-card__head">
+            <h2>Today</h2>
+            <button type="button" className="home-link" onClick={() => onSelect('calendar')}>
+              Open calendar <Icon name="arrow" size={14} stroke={2} />
+            </button>
+          </header>
+          {loading ? (
+            <div className="home-skel" aria-hidden="true"><i /><i /><i /></div>
+          ) : rows.length === 0 ? (
+            <div className="home-empty">
+              <Icon name="calendar" size={28} />
+              <p>No tours or Day Ones today.</p>
+            </div>
+          ) : (
+            <ol className="home-agenda">
+              {rows.map(r => (
+                <li key={r.id} className={`home-appt is-${r.state}`}>
+                  <span className="home-appt__time">{timeLabel(r.time)}</span>
+                  <span className="home-appt__dot" aria-hidden="true" />
+                  <span className="home-appt__main">
+                    <span className="home-appt__name">{r.name}</span>
+                    <span className="home-appt__meta">
+                      {r.type === 'tour' ? 'Gym tour' : 'Day One'}{r.who ? ` · ${r.who}` : ''}
+                    </span>
+                  </span>
+                  <span className={`home-tag home-tag--${r.type}`}>
+                    {r.state === 'next' ? 'Up next' : r.state === 'past' ? 'Done' : r.type === 'tour' ? 'Tour' : 'Day One'}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+
+        <div className="home-side">
+          {showLeaderboard && (
+            <section className="home-card">
+              <header className="home-card__head">
+                <h2>Leaderboard</h2>
+                <button type="button" className="home-link" onClick={() => onSelect('leaderboard')}>
+                  Full board <Icon name="arrow" size={14} stroke={2} />
+                </button>
+              </header>
+              {!leaderboard ? (
+                <div className="home-skel" aria-hidden="true"><i /><i /></div>
+              ) : top.length === 0 ? (
+                <p className="home-muted">No points logged yet this month.</p>
+              ) : (
+                <ol className="home-board">
+                  {[...top, ...(meOutside ? [meOutside] : [])].map(r => (
+                    <li key={r.rank + r.name} className={`home-rank${r.rank === myRank ? ' is-me' : ''}`}>
+                      <span className="home-rank__n">{r.rank}</span>
+                      <span className="home-rank__name">{r.name}</span>
+                      <span className="home-rank__pts">{(r.points || 0).toLocaleString()}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          )}
+
+          <section className="home-card">
+            <header className="home-card__head">
+              <h2>{pins && pins.length ? 'Your shortcuts' : 'Popular tools'}</h2>
+              {onOpenPicker && (
+                <button type="button" className="home-link" onClick={onOpenPicker}>
+                  {pins && pins.length ? 'Edit' : 'Pin your own'}
+                </button>
+              )}
+            </header>
+            <div className="home-shortcuts">
+              {shortcuts.map(s => (
+                <button
+                  key={s.key}
+                  type="button"
+                  className="home-shortcut"
+                  onClick={() => (s.kind === 'app' ? openApp(s.url) : s.open?.())}
+                >
+                  <span className="home-shortcut__icon">
+                    {s.kind === 'app' ? <span className="home-letter">{s.label[0]}</span> : <Icon name={iconFor(s)} size={18} />}
+                  </span>
+                  <span className="home-shortcut__label">{s.label}</span>
+                  {s.badge ? <span className="shell-badge">{s.badge}</span> : null}
+                </button>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+
+      {apps.length > 0 && (
+        <section className="home-apps">
+          <header className="home-card__head">
+            <h2>Apps</h2>
+            <button type="button" className="home-link" onClick={() => onSelect('apps')}>
+              All apps <Icon name="arrow" size={14} stroke={2} />
+            </button>
+          </header>
+          <div className="home-apps__row">
+            {apps.slice(0, 10).map(a => (
+              <a key={a.key} href={a.url} target="_blank" rel="noopener noreferrer" className="home-app" title={a.desc || a.label}>
+                <span className="home-letter">{a.label[0]}</span>
+                <span className="home-app__label">{a.label}</span>
+              </a>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  )
+}

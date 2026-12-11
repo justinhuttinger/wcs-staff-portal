@@ -376,7 +376,7 @@ export default function MobileApp() {
     switch (route) {
       case 'home':
       case '':
-        return <HomeScreen user={user} navigate={navigate} onLogout={handleLogout} />
+        return <HomeScreen user={user} navigate={navigate} onLogout={handleLogout} topNav={press} theme={theme} />
       case 'reports':
         return (
           <div className="pt-4 px-4">

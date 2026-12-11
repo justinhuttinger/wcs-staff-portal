@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { getLeaderboard } from '../../lib/api'
 import { marketingAccess } from '../../config/marketingAccess'
+import ShellHome from './ShellHome'
 
 // Tile icons (Heroicons outline, inline SVG)
 const ChatIcon = () => (
@@ -123,7 +124,7 @@ function ordinal(n) {
   return n + (s[(v - 20) % 10] || s[v] || s[0])
 }
 
-export default function HomeScreen({ user, navigate, onLogout }) {
+export default function HomeScreen({ user, navigate, onLogout, topNav = false, theme }) {
   const staff = user?.staff || {}
   const displayName = staff.display_name || staff.first_name || staff.email || 'Staff'
   const role = staff.role || ''
@@ -206,6 +207,20 @@ export default function HomeScreen({ user, navigate, onLogout }) {
     if (tile.label === 'Marketing' && !canMarketing) return false
     return true
   })
+
+  // Press and Athletic get the shift-first Home; Classic keeps this board.
+  if (topNav) {
+    return (
+      <ShellHome
+        theme={theme}
+        user={user}
+        tiles={tiles}
+        navigate={navigate}
+        onLogout={onLogout}
+        showLeaderboard={role !== 'admin' && role !== 'corporate'}
+      />
+    )
+  }
 
   return (
     <div className="px-4 pt-6">
