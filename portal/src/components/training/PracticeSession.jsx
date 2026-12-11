@@ -144,14 +144,14 @@ export default function PracticeSession({ system, onExit }) {
   return (
     <div className="fixed inset-0 bg-white overflow-hidden">
       {attempt && sim ? (
-        <PracticeWorkspace key={attempt.id} system={system} state={sim.state} dispatch={missionDispatch} />
+        <PracticeWorkspace key={`ws-${attempt.id}`} system={system} state={sim.state} dispatch={missionDispatch} />
       ) : sandbox ? (
         <PracticeWorkspace key={sandboxKey} system={system} state={sandbox.state} dispatch={playDispatch} />
       ) : (
         <div className={`h-full grid place-items-center text-gray-500 ${ui}`}>{error ? '' : `Setting up ${LABEL[system]} practice…`}</div>
       )}
 
-      {attempt && sim && !result && <MissionCard key={attempt.id} mission={attempt.mission} onSubmit={submit} onQuit={leaveMission} submitting={submitting} />}
+      {attempt && sim && !result && <MissionCard key={`card-${attempt.id}`} mission={attempt.mission} onSubmit={submit} onQuit={leaveMission} submitting={submitting} />}
 
       {!attempt && (
         <button type="button" onClick={() => setMenu(true)}

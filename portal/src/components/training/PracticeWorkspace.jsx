@@ -1,8 +1,13 @@
 // One practice system on screen: the CRM look-alike or the front desk
 // look-alike, with its own tab/nav state. Used for free play and missions.
-import { useCallback, useReducer, useRef, useState } from 'react'
-import CrmShell from './crm/CrmShell'
+import { useCallback, useMemo, useReducer, useRef, useState } from 'react'
+import CrmShell, { NotInPractice, navLabel } from './crm/CrmShell'
 import Conversations from './crm/Conversations'
+import Dashboard from './crm/Dashboard'
+import ContactsList, { listFor } from './crm/ContactsList'
+import ContactDetail from './crm/ContactDetail'
+import GlobalSearch from './crm/GlobalSearch'
+import { contactRows } from './crm/crmData'
 import AbcShell, { ComingSoon, ABC_TABS } from './abc/AbcShell'
 import CheckInPanel from './abc/CheckInPanel'
 import MemberPage from './abc/MemberPage'
@@ -11,12 +16,76 @@ import PointOfSale from './abc/PointOfSale'
 import { cartReducer, emptyCart } from './abc/cart'
 import { Blocker, Toasts, useToasts } from './abc/ui'
 
-function CrmWorkspace({ state, dispatch }) {
-  const [tab, setTab] = useState('conversations')
+const CONTACT_TABS = ['Smart Lists', 'Bulk Actions', 'Custom Fields', 'Tasks', 'Companies']
+const CONV_TABS = ['Conversations', 'Manual Actions', 'Snippets', 'Trigger Links', 'Settings']
+
+// Practice GHL: a small router over the copied screens. Page, list paging and
+// search are local UI state; only real CRM actions go through dispatch.
+function CrmWorkspace({ state, dispatch, startTab = 'dashboard' }) {
+  const now = state.now || new Date().toISOString()
+  const [route, setRoute] = useState({ page: startTab })
+  const [bar, setBar] = useState(0)
+  const [searching, setSearching] = useState(false)
+  const [list, setListRaw] = useState({ view: 'all', q: '', page: 1, size: 20 })
+  const [listLoad, setListLoad] = useState({ kind: 'first', key: 0 })
+  const [seenList, setSeenList] = useState(false)
+  const rows = useMemo(() => contactRows(state.contacts, state.conversations, now), [state.contacts, state.conversations, now])
+
+  const go = useCallback((r) => { setRoute(r); setBar(b => b + 1) }, [])
+  const setList = useCallback((fn, kind = 'rows') => { setListRaw(fn); setListLoad(l => ({ kind, key: l.key + 1 })) }, [])
+  const toList = (kind) => {
+    setListLoad(l => ({ kind: seenList ? kind : 'first', key: l.key + 1 }))
+    setSeenList(true)
+    go({ page: 'contacts' })
+  }
+  const onNav = (key) => { if (key === 'contacts') toList('back'); else go({ page: key }) }
+  const openContact = (id, index, from = 'list', view = 'associations') => go({ page: 'contact', id, index, from, view })
+  const openSearch = useCallback(() => setSearching(true), [])
+
+  const filtered = useMemo(() => listFor(rows, list.view, list.q), [rows, list.view, list.q])
+  let body
+  let header = {}
+  let active = route.page
+  if (route.page === 'dashboard') {
+    header = { short: true }
+    body = <Dashboard state={state} />
+  } else if (route.page === 'contacts' || route.page === 'contact') {
+    header = { title: 'Contacts', tabs: CONTACT_TABS, activeTab: 'Smart Lists', whatsNew: true, onTab: (t) => { if (t === 'Smart Lists') toList('back') } }
+    active = 'contacts'
+    const row = route.page === 'contact' ? rows.find(r => r.contact.id === route.id) : null
+    if (row) {
+      const index = route.from === 'list' ? filtered.findIndex(r => r.contact.id === route.id) : -1
+      const step = (d) => {
+        const next = filtered[index + d]
+        if (!next) return
+        setListRaw(l => ({ ...l, page: Math.floor((index + d) / l.size) + 1 }))
+        openContact(next.contact.id, index + d)
+      }
+      body = (
+        <ContactDetail key={route.id} state={state} contact={row.contact} created={row.created} from={route.from}
+          pager={index >= 0 ? { index, total: filtered.length, onPrev: () => step(-1), onNext: () => step(1) } : null}
+          view={route.view} setView={(v) => setRoute(r => ({ ...r, view: v }))}
+          onBack={() => toList('back')} dispatch={dispatch} />
+      )
+    } else {
+      body = <ContactsList rows={rows} now={now} list={list} setList={setList} loadKind={listLoad.kind} loadKey={listLoad.key} onOpen={(id, i) => openContact(id, i)} />
+    }
+  } else if (route.page === 'conversations') {
+    header = { title: 'Conversations', tabs: CONV_TABS, activeTab: 'Conversations' }
+    body = <Conversations key={route.id || 'inbox'} state={state} dispatch={dispatch} initialId={route.id || null}
+      onOpenContact={(id) => openContact(id, -1, 'conversations', 'associations')} />
+  } else {
+    header = { title: navLabel(route.page) }
+    body = <NotInPractice label={navLabel(route.page)} />
+  }
+
   return (
-    <CrmShell active={tab} onNav={setTab}
-      notice={tab === 'conversations' ? null : 'Not part of practice yet. Use Conversations.'}>
-      <Conversations state={state} dispatch={dispatch} />
+    <CrmShell active={active} onNav={onNav} onSearch={openSearch} header={header} barKey={bar}
+      overlay={searching && (
+        <GlobalSearch state={state} onClose={() => setSearching(false)}
+          onGo={(g) => (g.conversation ? go({ page: 'conversations', id: g.id }) : openContact(g.id, -1, 'search', g.view))} />
+      )}>
+      {body}
     </CrmShell>
   )
 }
@@ -116,5 +185,5 @@ function AbcWorkspace({ state, dispatch, startTab = 'checkin' }) {
 export default function PracticeWorkspace({ system, state, dispatch, startTab }) {
   return system === 'abc'
     ? <AbcWorkspace state={state} dispatch={dispatch} startTab={startTab} />
-    : <CrmWorkspace state={state} dispatch={dispatch} />
+    : <CrmWorkspace state={state} dispatch={dispatch} startTab={startTab} />
 }
