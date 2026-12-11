@@ -141,7 +141,7 @@ body {
    PortalNav instead of the classic header, and every view sits underneath it.
    The rules below only dress that shell; the switch itself is in App.jsx.
    --------------------------------------------------------------------------- */
-[data-theme='press'] {
+:is([data-theme='press'], [data-theme='athletic']) {
   --press-ink: #16181d;
   --press-red: #ff0000;
   --press-red-hover: #cc0000;
@@ -167,9 +167,9 @@ body {
 /* Prohibition on every header, matching the site. The slant is baked into the
    Oblique cut the woff2 was built from — never let the browser synthesize a
    second one on top of it. */
-[data-theme='press'] h1,
-[data-theme='press'] h2,
-[data-theme='press'] h3 {
+:is([data-theme='press'], [data-theme='athletic']) h1,
+:is([data-theme='press'], [data-theme='athletic']) h2,
+:is([data-theme='press'], [data-theme='athletic']) h3 {
   font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif;
   font-style: normal;
   text-transform: uppercase;
@@ -177,10 +177,10 @@ body {
 }
 
 /* The site's edges are near square. Pills and toggles keep rounded-full. */
-[data-theme='press'] .rounded-2xl,
-[data-theme='press'] .rounded-\[14px\] { border-radius: 0.25rem; }
-[data-theme='press'] .rounded-xl { border-radius: 0.25rem; }
-[data-theme='press'] .rounded-lg { border-radius: 0.1875rem; }
+:is([data-theme='press'], [data-theme='athletic']) .rounded-2xl,
+:is([data-theme='press'], [data-theme='athletic']) .rounded-\[14px\] { border-radius: 0.25rem; }
+:is([data-theme='press'], [data-theme='athletic']) .rounded-xl { border-radius: 0.25rem; }
+:is([data-theme='press'], [data-theme='athletic']) .rounded-lg { border-radius: 0.1875rem; }
 
 /* --- The persistent nav ----------------------------------------------------
    Sticky at the top of every view. Tabs are Prohibition uppercase; the active
@@ -299,36 +299,36 @@ body {
 
 /* Board tiles: square edges, hairline borders, red icon. No lift on hover —
    the site does not float its cards, it inverts them. */
-[data-theme='press'] .portal-tile {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile {
   border-radius: 0.25rem;
   border: 1px solid var(--press-line);
   background: #ffffff;
   box-shadow: none;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
-[data-theme='press'] .portal-tile:hover,
-[data-theme='press'] .portal-tile:focus-visible {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile:hover,
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile:focus-visible {
   transform: none;
   box-shadow: none;
   background: var(--press-band);
   border-color: var(--press-ink);
 }
-[data-theme='press'] .portal-tile__icon {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile__icon {
   background: var(--press-band);
   color: var(--press-red);
 }
-[data-theme='press'] .portal-tile__label {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile__label {
   font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif;
   text-transform: uppercase;
   font-weight: 400;
   font-size: 1.05rem;
   letter-spacing: 0.02em;
 }
-[data-theme='press'] .portal-tile__desc { color: rgb(22 24 29 / 0.5); }
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile__desc { color: rgb(22 24 29 / 0.5); }
 
 /* The classic board floats its section labels over a photo; on white they read
    better as a plain rule-and-caption, like the site's section headers. */
-[data-theme='press'] .portal-section > p:first-child {
+:is([data-theme='press'], [data-theme='athletic']) .portal-section > p:first-child {
   background: transparent;
   backdrop-filter: none;
   border: 0;
@@ -345,28 +345,28 @@ body {
 
 /* Both Press boards are single-column — Apps and Other each show one half of
    the classic two-column board — so tiles get the full width to spread into. */
-[data-theme='press'] .press-single .portal-columns { display: block; }
-[data-theme='press'] .press-single .portal-section { width: 100%; }
+:is([data-theme='press'], [data-theme='athletic']) .press-single .portal-columns { display: block; }
+:is([data-theme='press'], [data-theme='athletic']) .press-single .portal-section { width: 100%; }
 
 /* One tile geometry for every Press board, defined once and not scoped to a
    single tab, so an Apps tile and an Other tile are the same box. Height is
    fixed rather than min-height: a two-line label used to make one tile taller
    than its neighbours, and the Apps and Other boards disagreed because their
    labels differ in length. */
-[data-theme='press'] .portal-tile-grid {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 1rem;
   align-items: stretch;
 }
-[data-theme='press'] .portal-tile {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile {
   height: 165px;
   min-height: 0;
   padding: 1.25rem 1rem;
   overflow: hidden;
 }
 /* A long name wraps to two lines and then clips, rather than growing the box. */
-[data-theme='press'] .portal-tile__label {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile__label {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -620,7 +620,7 @@ body {
 /* --- Press on mobile -------------------------------------------------------
    The token block above already re-skins the whole mobile app: every
    bg-surface, text-primary, border-border and rounded-2xl in /mobile
-   re-resolves from [data-theme='press'] without a single component change, and
+   re-resolves from :is([data-theme='press'], [data-theme='athletic']) without a single component change, and
    h1/h2/h3 pick up Prohibition, so MobileHeader and the Home greeting come
    across for free.
 
@@ -632,16 +632,16 @@ body {
    which would read as two themes at once.
 
    These classes are inert under Classic — nothing below is defined outside the
-   [data-theme='press'] scope. */
+   :is([data-theme='press'], [data-theme='athletic']) scope. */
 
-[data-theme='press'] .mobile-tabbar {
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tabbar {
   /* The site's chrome is white with a hairline, not a raised surface. */
   background: #ffffff;
   border-top: 1px solid var(--press-line);
   box-shadow: none;
 }
 
-[data-theme='press'] .mobile-tab span {
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab span {
   font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -652,20 +652,20 @@ body {
 /* Ink, not red. Red is reserved for the rule below, the way the site marks its
    own current section — the colour and the rule saying the same thing twice
    just makes the bar noisy. */
-[data-theme='press'] .mobile-tab.is-active,
-[data-theme='press'] .mobile-tab.is-active span,
-[data-theme='press'] .mobile-tab.is-active svg {
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab.is-active,
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab.is-active span,
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab.is-active svg {
   color: var(--press-ink);
 }
 
-[data-theme='press'] .mobile-tab {
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab {
   position: relative;
 }
 
 /* Along the TOP edge: this bar sits at the bottom of the screen, so the rule
    goes on the side facing the content, mirroring where the desktop nav puts it
    relative to its own. */
-[data-theme='press'] .mobile-tab.is-active::after {
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab.is-active::after {
   content: '';
   position: absolute;
   left: 0.35rem;
@@ -678,7 +678,7 @@ body {
 /* Analytics group panel on mobile. Press maps --color-bg and --color-surface to
    the same white, so the open group's `bg-bg` gives it nothing to sit against.
    The site's own band colour is what that contrast is for. */
-[data-theme='press'] .analytics-subpanel {
+:is([data-theme='press'], [data-theme='athletic']) .analytics-subpanel {
   background: var(--press-band);
 }
 
@@ -740,4 +740,197 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
+   Athletic theme (opt-in via Admin Panel → Appearance / Profile)
+   Concept 8 from docs/ui-concepts, in its light form: white ground, near-black
+   ink, one hard red, and Barlow Condensed set heavy, italic and uppercase for
+   every header, tab and tile name.
+
+   STRUCTURE IS SHARED WITH PRESS. Every Press rule above is written against
+   :is([data-theme='press'], [data-theme='athletic']), and App.jsx / ToolGrid /
+   MobileApp ask usesTopNav() rather than comparing to 'press', so Athletic gets
+   the top nav, the single-column boards and the tile geometry for free. What
+   follows is only the skin, and it wins because it comes later at the same
+   specificity.
+   --------------------------------------------------------------------------- */
+[data-theme='athletic'] {
+  --ath-ink: #0a0a0a;
+  --ath-red: #e11d2a;
+  --ath-red-hover: #b9141f;
+  --ath-line: rgb(0 0 0 / 0.1);
+  --ath-band: #f4f4f2;
+  --ath-display: 'Barlow Condensed', 'Arial Narrow', 'Inter', sans-serif;
+
+  /* Re-point the Press variables too: the shared Press rules read them. */
+  --press-ink: var(--ath-ink);
+  --press-red: var(--ath-red);
+  --press-red-hover: var(--ath-red-hover);
+  --press-line: var(--ath-line);
+  --press-band: var(--ath-band);
+
+  --color-navy: var(--ath-ink);
+  --color-wcs-red: var(--ath-red);
+  --color-wcs-red-hover: var(--ath-red-hover);
+  --color-surface: #ffffff;
+  /* Unlike Press the ground is a warm off-white, so white cards and tiles
+     stand off it without needing shadows. */
+  --color-bg: var(--ath-band);
+  --color-text-primary: var(--ath-ink);
+  --color-text-secondary: rgb(10 10 10 / 0.8);
+  --color-text-muted: rgb(10 10 10 / 0.56);
+  --color-tile-sub: rgb(10 10 10 / 0.5);
+  --color-border: var(--ath-line);
+}
+
+[data-theme='athletic'] h1,
+[data-theme='athletic'] h2,
+[data-theme='athletic'] h3 {
+  font-family: var(--ath-display);
+  font-style: italic;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+}
+
+/* Square, hard edges. Pills and toggles keep rounded-full. */
+[data-theme='athletic'] .rounded-2xl,
+[data-theme='athletic'] .rounded-\[14px\],
+[data-theme='athletic'] .rounded-xl { border-radius: 0.2rem; }
+[data-theme='athletic'] .rounded-lg { border-radius: 0.15rem; }
+
+/* --- Nav: white bar sitting on a heavy red rule ---------------------------- */
+[data-theme='athletic'] .press-nav {
+  background: #ffffff;
+  border-bottom: 3px solid var(--ath-red);
+}
+[data-theme='athletic'] .press-nav__wordmark,
+[data-theme='athletic'] .press-tab,
+[data-theme='athletic'] .press-quick__btn,
+[data-theme='athletic'] .press-nav__loc,
+[data-theme='athletic'] .press-points__n,
+[data-theme='athletic'] .press-pin-panel__head h3,
+[data-theme='athletic'] .press-pin-panel__group {
+  font-family: var(--ath-display);
+  font-weight: 700;
+}
+[data-theme='athletic'] .press-nav__wordmark { font-style: italic; font-weight: 800; font-size: 1.3rem; }
+[data-theme='athletic'] .press-tab {
+  font-size: 1.15rem;
+  letter-spacing: 0.01em;
+  color: rgb(10 10 10 / 0.55);
+  margin-bottom: -3px; /* let the active fill run into the red rule */
+}
+[data-theme='athletic'] .press-tab:hover { color: var(--ath-ink); background: var(--ath-band); }
+
+/* The signature: the active tab is a slanted red block, not an underline. */
+[data-theme='athletic'] .press-tab.is-active {
+  color: #ffffff;
+  background: var(--ath-red);
+  clip-path: polygon(0.6rem 0, 100% 0, calc(100% - 0.6rem) 100%, 0 100%);
+  padding-inline: 1.6rem;
+}
+[data-theme='athletic'] .press-tab.is-active::after { display: none; }
+[data-theme='athletic'] .press-tab.is-active .press-tab__badge { background: #ffffff; color: var(--ath-red); }
+[data-theme='athletic'] .press-tab--back { color: var(--ath-red); }
+[data-theme='athletic'] .press-quick__btn { font-size: 1.15rem; font-style: italic; }
+[data-theme='athletic'] .press-nav__btn { border-radius: 0.15rem; color: var(--ath-ink); }
+[data-theme='athletic'] .press-nav__btn:hover { background: var(--ath-ink); border-color: var(--ath-ink); color: #ffffff; }
+[data-theme='athletic'] .press-points__n { font-size: 1.15rem; font-style: italic; font-weight: 800; }
+[data-theme='athletic'] .press-points:hover { background: var(--ath-ink); color: #ffffff; border-color: var(--ath-ink); }
+[data-theme='athletic'] .press-points:hover .press-points__unit { color: rgb(255 255 255 / 0.7); }
+
+/* --- Board tiles: white blocks that invert to black ------------------------ */
+[data-theme='athletic'] .portal-tile {
+  background: #ffffff;
+  border: 1px solid var(--ath-line);
+  border-radius: 0.2rem;
+}
+[data-theme='athletic'] .portal-tile:hover,
+[data-theme='athletic'] .portal-tile:focus-visible {
+  background: var(--ath-ink);
+  border-color: var(--ath-ink);
+}
+[data-theme='athletic'] .portal-tile__icon {
+  background: rgb(225 29 42 / 0.08);
+  color: var(--ath-red);
+  border-radius: 0.2rem;
+}
+[data-theme='athletic'] .portal-tile:hover .portal-tile__icon,
+[data-theme='athletic'] .portal-tile:focus-visible .portal-tile__icon {
+  background: var(--ath-red);
+  color: #ffffff;
+}
+[data-theme='athletic'] .portal-tile__label {
+  font-family: var(--ath-display);
+  font-weight: 700;
+  font-size: 1.2rem;
+  letter-spacing: 0.01em;
+}
+[data-theme='athletic'] .portal-tile:hover .portal-tile__label,
+[data-theme='athletic'] .portal-tile:focus-visible .portal-tile__label { color: #ffffff; }
+[data-theme='athletic'] .portal-tile:hover .portal-tile__desc,
+[data-theme='athletic'] .portal-tile:focus-visible .portal-tile__desc { color: rgb(255 255 255 / 0.65); }
+
+/* Section captions: italic display face over a short red slab. */
+[data-theme='athletic'] .portal-section > p:first-child {
+  font-family: var(--ath-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1.4rem;
+  border-bottom: 0;
+  padding-bottom: 0.35rem;
+  background: linear-gradient(var(--ath-red), var(--ath-red)) left bottom / 2.5rem 4px no-repeat;
+}
+
+/* --- Phone ------------------------------------------------------------------
+   The token block already re-skins every mobile screen; the tab bar is the one
+   piece of structure mobile owns, so it takes the nav's marks: display face
+   labels and a red block on the active tab. */
+[data-theme='athletic'] .mobile-tabbar {
+  background: #ffffff;
+  border-top: 3px solid var(--ath-red);
+  box-shadow: none;
+}
+[data-theme='athletic'] .mobile-tab span {
+  font-family: var(--ath-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+[data-theme='athletic'] .mobile-tab,
+[data-theme='athletic'] .mobile-tab span,
+[data-theme='athletic'] .mobile-tab svg { color: rgb(10 10 10 / 0.5); }
+[data-theme='athletic'] .mobile-tab.is-active,
+[data-theme='athletic'] .mobile-tab.is-active span,
+[data-theme='athletic'] .mobile-tab.is-active svg { color: var(--ath-red); }
+/* The shared Press rule draws a thin rule here; Athletic wants a slab that
+   reads as part of the bar's own red edge. */
+[data-theme='athletic'] .mobile-tab.is-active::after {
+  left: 0.75rem;
+  right: 0.75rem;
+  top: -3px;
+  height: 5px;
+  background: var(--ath-red);
+}
+
+/* Phone home tiles. The classes are hooks only; nothing styles them outside
+   Athletic, so Classic and Press are untouched. */
+[data-theme='athletic'] .mobile-home-tile__icon {
+  border-radius: 0.2rem;
+  background: rgb(225 29 42 / 0.08);
+}
+[data-theme='athletic'] .mobile-home-tile__label {
+  font-family: var(--ath-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+[data-theme='athletic'] .mobile-home-tile:active {
+  background: var(--ath-ink);
 }

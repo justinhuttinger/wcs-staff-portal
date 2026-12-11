@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizeBackground, normalizeDim, DEFAULT_BACKGROUND, DEFAULT_BACKGROUND_DIM, THEMES, applyPrefs, normalizeAccent, accentInk, DEFAULT_ACCENT, ACCENT_PRESETS } from './theme.js'
+import { normalizeBackground, normalizeDim, DEFAULT_BACKGROUND, DEFAULT_BACKGROUND_DIM, THEMES, applyPrefs, normalizeAccent, accentInk, DEFAULT_ACCENT, ACCENT_PRESETS, usesTopNav, TOP_NAV_THEMES } from './theme.js'
 
 test('a well-formed background passes through', () => {
   assert.deepEqual(normalizeBackground({ kind: 'gallery', value: 'shared/abc.jpg' }),
@@ -55,8 +55,8 @@ test('the default dim reproduces the old hardcoded scrim', () => {
   assert.equal(DEFAULT_BACKGROUND_DIM, 60)
 })
 
-test('only classic and press are offered', () => {
-  assert.deepEqual([...THEMES].sort(), ['classic', 'press'])
+test('classic, press and athletic are offered', () => {
+  assert.deepEqual([...THEMES].sort(), ['athletic', 'classic', 'press'])
 })
 
 test('a retired theme falls back to classic', () => {
@@ -72,6 +72,20 @@ test('a retired theme falls back to classic', () => {
 
 test('press survives', () => {
   assert.equal(applyPrefs({ theme: 'press' }).theme, 'press')
+})
+
+test('athletic survives', () => {
+  assert.equal(applyPrefs({ theme: 'athletic' }).theme, 'athletic')
+})
+
+test('press and athletic use the top-nav shell, classic does not', () => {
+  assert.equal(usesTopNav('press'), true)
+  assert.equal(usesTopNav('athletic'), true)
+  assert.equal(usesTopNav('classic'), false)
+  assert.equal(usesTopNav('nonsense'), false)
+  // Every top-nav theme must be a real theme, or the shell would switch on a
+  // value applyPrefs then throws away.
+  for (const t of TOP_NAV_THEMES) assert.ok(THEMES.includes(t), t)
 })
 
 test('a valid hex passes through, normalized to lowercase 6-digit', () => {

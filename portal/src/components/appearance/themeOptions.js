@@ -26,4 +26,13 @@ export const THEME_OPTIONS = [
       radius: '3px', font: "'WCSDisplay', 'Arial Narrow', sans-serif", upper: true,
     },
   },
+  {
+    key: 'athletic',
+    name: 'Athletic',
+    desc: 'Bold and sporty on white, with a top nav.',
+    swatch: {
+      bg: '#f4f4f2', surface: '#ffffff', ink: '#0a0a0a', red: '#e11d2a',
+      radius: '2px', font: "'Barlow Condensed', 'Arial Narrow', sans-serif", upper: true, italic: true,
+    },
+  },
 ]

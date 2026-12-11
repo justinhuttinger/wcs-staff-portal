@@ -280,13 +280,13 @@ export default function HomeScreen({ user, navigate, onLogout }) {
           <button
             key={tile.route || tile.label}
             onClick={() => tile.url ? window.open(tile.url, '_blank') : navigate(tile.route)}
-            className="bg-surface border border-border rounded-2xl p-6 flex flex-col items-center justify-center gap-3 active:scale-95 transition-transform"
+            className="mobile-home-tile bg-surface border border-border rounded-2xl p-6 flex flex-col items-center justify-center gap-3 active:scale-95 transition-transform"
           >
-            <div className="w-14 h-14 rounded-full bg-bg flex items-center justify-center">
+            <div className="mobile-home-tile__icon w-14 h-14 rounded-full bg-bg flex items-center justify-center">
               {tile.icon}
             </div>
             <div className="text-center">
-              <span className="block font-semibold text-text-primary text-sm">{tile.label}</span>
+              <span className="mobile-home-tile__label block font-semibold text-text-primary text-sm">{tile.label}</span>
               {tile.desc && <span className="block text-[10px] text-text-muted uppercase tracking-wide mt-0.5">{tile.desc}</span>}
             </div>
           </button>

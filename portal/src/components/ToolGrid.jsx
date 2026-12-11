@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import ToolButton from './ToolButton'
 import { PORTAL_TILE_CATALOG } from '../config/portalTiles'
 import ActionPopup from './ActionPopup'
-import { getTheme, THEME_EVENT } from '../lib/theme'
+import { getTheme, THEME_EVENT, usesTopNav } from '../lib/theme'
 import { appsForLocation } from '../lib/apps'
 import { ROLE_LEVELS } from '../lib/roles'
 import { getTiles, getDayOneTrackerAppointments, getTours, getLeaderboard, getAppSettings } from '../lib/api'
@@ -163,7 +163,7 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
   const [vipUrl, setVipUrl] = useState(null)
   const [actionPopup, setActionPopup] = useState(null) // { title, url } or null
   const [theme, setThemeState] = useState(getTheme)
-  const press = theme === 'press'
+  const press = usesTopNav(theme) // Press and Athletic share this shell
   // `only` lets the Press theme give each column its own tab — 'apps' or
   // 'tools' — without duplicating any of the role, location and custom-tile
   // filtering below. Unset = both columns, the classic board.

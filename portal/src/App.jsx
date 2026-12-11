@@ -46,7 +46,7 @@ import UserMenu from './components/UserMenu'
 import PinPicker from './components/PinPicker'
 import QuickActions from './components/QuickActions'
 import PointsChip from './components/PointsChip'
-import { getTheme, THEME_EVENT, getBackgroundPrefs, DEFAULT_BACKGROUND, DEFAULT_BACKGROUND_DIM } from './lib/theme'
+import { getTheme, THEME_EVENT, getBackgroundPrefs, DEFAULT_BACKGROUND, DEFAULT_BACKGROUND_DIM, usesTopNav } from './lib/theme'
 import { getPinned, setPinned, togglePin, PINNED_EVENT } from './lib/pinnedTabs'
 import { swapTicketsForHub, HUB_PIN_SWAP_KEY } from './lib/hubPin'
 import { useOpenTicketCount } from './lib/useOpenTicketCount'
@@ -135,7 +135,9 @@ export default function App() {
   // It is the only theme that changes structure rather than just tokens, so it
   // needs to be live state here, not just an attribute on <html>.
   const [theme, setThemeState] = useState(getTheme)
-  const press = theme === 'press'
+  // Named for the theme that introduced it; true for every top-nav theme
+  // (Press and Athletic), see TOP_NAV_THEMES in lib/theme.js.
+  const press = usesTopNav(theme)
   // The signed URL for a gallery/upload background, from the same
   // GET /ui-preferences hydrateUiPrefs() makes. Kept in memory only — never
   // written to localStorage, since it expires after an hour.

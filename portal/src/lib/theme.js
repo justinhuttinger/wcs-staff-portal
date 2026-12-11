@@ -4,7 +4,7 @@
 // [data-theme="press"] block that redefines the design tokens, so every
 // semantic utility (bg-surface, text-primary, …) re-resolves without
 // touching a single component.
-//   data-theme    classic | press   which palette
+//   data-theme    classic | press | athletic   which palette
 // Press additionally swaps the whole shell for a persistent top nav (see
 // PortalNav.jsx) — it is the one theme that changes structure, not just tokens.
 //
@@ -32,7 +32,19 @@
 
 export const THEME_KEY = 'wcs-portal-theme'
 
-export const THEMES = ['classic', 'press']
+export const THEMES = ['classic', 'press', 'athletic']
+
+// Themes that swap the classic header for the persistent top nav (PortalNav)
+// and the single-column Apps/Tools boards. Athletic shares Press's STRUCTURE
+// and only differs in skin, so every structural check in the app asks this
+// rather than comparing against 'press' — a theme added here gets the nav, the
+// white ground and the boards without touching App.jsx, ToolGrid or mobile.
+export const TOP_NAV_THEMES = ['press', 'athletic']
+
+/** True when this theme renders the top-nav shell instead of the classic header. */
+export function usesTopNav(theme) {
+  return TOP_NAV_THEMES.includes(theme)
+}
 
 export const DEFAULTS = {
   theme: 'classic',
