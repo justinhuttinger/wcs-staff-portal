@@ -177,6 +177,7 @@
 .abc-modal-foot { padding: 24px 28px; display: flex; justify-content: center; flex: none; }
 .abc-modal-foot .abc-btn + .abc-btn { margin-left: 8px; }
 .abc-label { display: block; font-size: 12px; line-height: 16px; margin-bottom: 2px; color: #242128; }
+.abc-modal .abc-label { padding-top: 3px; }
 .abc-block-title { font-weight: 700; font-size: 18px; line-height: 23px; margin: 0; }
 
 /* ---- toast (toastr, bottom-left) ---- */

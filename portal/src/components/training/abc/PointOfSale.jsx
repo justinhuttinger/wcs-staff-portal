@@ -61,7 +61,7 @@ function CommissionModal({ itemName, initial, onCancel, onUpdate }) {
         <div>
           <h5 className="abc-block-title">Commissions</h5>
           <div style={{ fontSize: 16, lineHeight: '21px', marginTop: 16 }}>{itemName}</div>
-          <div style={{ display: 'flex', gap: 24, marginTop: 19 }}>
+          <div style={{ display: 'flex', gap: 24, marginTop: 16 }}>
             <label style={{ width: 168 }}><span className="abc-label">Department</span>
               <Select width={168} value={dept} options={DEPARTMENTS.map(d => ({ value: d, label: d }))} onChange={(d) => { setDept(d); setEmp('') }} ariaLabel="Department" />
             </label>
@@ -92,7 +92,7 @@ function CommissionModal({ itemName, initial, onCancel, onUpdate }) {
           </div>
           {rows.length > 0
             ? <button type="button" className="abc-field-link" style={{ margin: '14px 0 8px', display: 'block' }} onClick={split}>Split Commissions Equally</button>
-            : <div style={{ height: 26 }} />}
+            : <div style={{ height: 24 }} />}
         </div>
         {busy && <div style={{ position: 'absolute', left: '50%', top: 150, transform: 'translateX(-50%)' }}><Loading /></div>}
       </div>
