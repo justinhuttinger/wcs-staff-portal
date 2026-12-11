@@ -1,89 +1,171 @@
-// "Attended Check In" (after a check-in) / member view (from Members search):
-// photo card, Member card with alerts, Member Details, empty Services/Events.
-import { fullName, initials, money, swatch } from './people'
+// "Attended Check In" (Check In tab) and the member view (Members tab), laid
+// out like ABC: Photo + Member (alerts) cards on top; Services, Events and
+// Member Details below. Practice members never have photos (no-photo art).
+import { useState } from 'react'
+import { fullName, mdy, money } from './people'
+import { Glyph, Silhouette } from './icons'
+import { Button } from './ui'
 
-function Card({ title, link, action, children, className = '' }) {
+const ALERT_COLOR = { danger: '#FF0000', info: '#0000FF', success: '#008000' }
+
+const head18 = { fontWeight: 700, fontSize: 18, lineHeight: '27px' }
+const thRow = { height: 30, background: '#F5F4F5', fontWeight: 700, display: 'flex', alignItems: 'center' }
+
+function Property({ label, children }) {
   return (
-    <section className={`bg-white rounded-lg p-5 ${className}`}>
-      {(title || action) && (
-        <div className="flex items-center mb-3">
-          <h4 className={`text-[18px] font-medium ${link ? 'text-[#1565c0] underline' : ''}`}>{title}</h4>
-          {action && <span className="ml-auto">{action}</span>}
-        </div>
-      )}
-      {children}
-    </section>
+    <div style={{ width: '50%', padding: '8px 8px 0', display: 'flex', minHeight: 29 }}>
+      <div style={{ width: 247, fontWeight: 700, flex: 'none' }}>{label}</div>
+      <div style={{ width: 247 }}>{children}</div>
+    </div>
   )
 }
 
-const Link = ({ children }) => <span className="text-[#1565c0] underline text-[14px]">{children}</span>
+// A made-up earlier visit when the practice world has none on record.
+function earlierVisit(id, nowIso) {
+  let h = 0
+  for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  const d = new Date(nowIso)
+  d.setDate(d.getDate() - 1 - (h % 21))
+  return d.toISOString()
+}
 
-export default function MemberPage({ member, mode, lastVisit, onCheckIn }) {
+function nextMonth(iso) {
+  const d = new Date(iso)
+  d.setMonth(d.getMonth() + 1, 10)
+  return mdy(d.toISOString())
+}
+
+// Classes on the club calendar (no people: instructor names are invented).
+function events(nowIso) {
+  const day = (n) => { const d = new Date(nowIso); d.setDate(d.getDate() + n); return mdy(d.toISOString()) }
+  return [
+    ['Zumba', day(0), '06:00 PM', 'Lyla Grant'],
+    ['Sets and Reps', day(4), '06:00 PM', 'Darby Knox'],
+    ['Cycle 45', day(6), '05:30 AM', 'Tatum Fox'],
+  ]
+}
+
+export default function MemberPage({ member, mode, lastVisit, now, onCheckIn }) {
+  const [hidden, setHidden] = useState({})
   if (!member) {
     return (
-      <div className="p-6">
-        <div className="bg-white rounded-lg p-8 text-center text-[#757575]">
-          Search a member in <b className="text-[#212121]">Club Check In</b> on the right, or scan their key tag barcode.
-        </div>
+      <div style={{ padding: '8px 39px' }}>
+        <div className="abc-crumb">Attended Check In</div>
       </div>
     )
   }
-  const alerts = member.alerts || []
+  const alerts = (member.alerts || []).filter((a, i) => !hidden[`${member.id}:${i}`])
+  const totalNext = Number(member.next_due || 0) + Number(member.past_due || 0)
+  const card = { position: 'absolute' }
+
   return (
-    <div className="p-6 space-y-5">
-      <div className="flex items-center">
-        <div className="text-[14px] font-bold">{mode === 'attended' ? 'Attended Check In' : 'Member'}</div>
+    <div style={{ position: 'absolute', inset: 0, overflow: 'auto' }}>
+      <div style={{ position: 'relative', minHeight: 782, minWidth: 1100 }}>
+        <div className="abc-crumb" style={{ position: 'absolute', left: 39, top: 8 }}>{mode === 'attended' ? 'Attended Check In' : 'Member'}</div>
         {mode !== 'attended' && onCheckIn && (
-          <button type="button" onClick={onCheckIn} className="ml-auto px-4 py-1.5 rounded bg-[#1b1b1b] text-white text-[14px] font-medium">Check In</button>
+          <Button kind="primary" size="sm" onClick={onCheckIn} style={{ position: 'absolute', right: 77, top: 4 }}>Check In</Button>
         )}
-      </div>
-      <div className="grid grid-cols-[minmax(0,5fr)_minmax(0,10fr)] gap-5">
-        <Card title="Photo" action={<span className="flex gap-4"><Link>Remove</Link><span className="rounded border border-[#1565c0] text-[#1565c0] px-2 py-0.5 text-[13px]">Change ▾</span></span>}>
-          <div className="mx-auto w-[180px] h-[180px] rounded-lg grid place-items-center text-white text-[44px] font-semibold" style={{ background: swatch(member.id) }}>
-            {initials(member)}
+
+        {/* Photo */}
+        <section className="abc-card" style={{ ...card, left: 39, top: 37, width: 386, height: 275, padding: '8px 16px 16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 32, marginBottom: 16 }}>
+            <span style={{ ...head18, paddingLeft: 8 }}>Photo</span>
+            <button type="button" className="abc-photo-btn">Add<span className="abc-bcaret" /></button>
           </div>
-        </Card>
-        <Card title="Member" action={<Link>Create Alert</Link>}>
-          <div className="text-[30px] font-bold mb-3">{fullName(member)}</div>
-          <div className="bg-[#f5f5f5] px-3 py-2.5 font-medium">Alerts</div>
-          <ul className="px-3 py-2 space-y-1 min-h-[48px]">
-            {alerts.length === 0 && <li className="text-[#9e9e9e]">None</li>}
-            {alerts.map((a, i) => (
-              <li key={i} className={`font-bold ${a.level === 'danger' ? 'text-[#c62828]' : 'text-[#0000ee]'}`}>{a.text}</li>
-            ))}
-          </ul>
-        </Card>
-        <div className="space-y-5">
-          <Card title="Services" link action={<Link>POS</Link>}>
-            <div className="grid grid-cols-3 bg-[#f5f5f5] px-3 py-2 font-medium text-center"><span>Name</span><span>Count</span><span>Expires</span></div>
-            <div className="h-16" />
-          </Card>
-          <Card title="Events" link action={<span className="flex gap-4"><Link>Quick Enroll</Link><Link>Calendar</Link></span>}>
-            <div className="grid grid-cols-3 bg-[#f5f5f5] px-3 py-2 font-medium text-center"><span>Name</span><span>Date/Time</span><span>Location</span></div>
-            <div className="h-16" />
-          </Card>
-        </div>
-        <Card title="Member Details">
-          <dl className="grid grid-cols-2 gap-y-2.5">
-            {[
-              ['Membership Type', member.membership_type],
-              ['Status', member.status === 'past_due' ? 'Past Due' : member.status[0].toUpperCase() + member.status.slice(1)],
-              ['Last Visit', lastVisit ? new Date(lastVisit).toLocaleDateString() : 'None'],
-              ['Barcode', <Link key="b">{member.barcode}</Link>],
-              ['Agreement #', member.agreement_number],
-              ['Notes', <span key="n">None <Link>Create</Link></span>],
-              ['Past Due', money(member.past_due)],
-              ['Next Due', <Link key="d">{money(member.next_due)}</Link>],
-              ['Late Fee', money(0)],
-              ['Total Next Due', <span key="t" className="text-[#1565c0]">{money(Number(member.next_due) + Number(member.past_due))}</span>],
-            ].map(([k, v]) => (
-              <div key={k} className="contents">
-                <dt className="font-bold">{k}</dt>
-                <dd className={k === 'Past Due' && member.past_due > 0 ? 'text-[#c62828] font-bold' : ''}>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </Card>
+          <div style={{ position: 'absolute', left: 143, top: 98, cursor: 'zoom-in' }}>
+            <Silhouette width={100} height={120} />
+          </div>
+        </section>
+
+        {/* Member */}
+        <section className="abc-card" style={{ ...card, left: 465, top: 37, right: 77, height: 275, display: 'flex', flexDirection: 'column' }}>
+          <div style={{ height: 40, padding: '0 16px 0 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flex: 'none' }}>
+            <span style={{ ...head18, padding: '8px 0 7px' }}>Member</span>
+            <a className="abc-link" style={{ lineHeight: '28px' }}>Create Alert</a>
+          </div>
+          <div id="memberNameContainer" style={{ fontWeight: 700, fontSize: 30, lineHeight: '35px', margin: '16px 0', paddingLeft: 24, cursor: 'pointer' }}>{fullName(member)}</div>
+          <div style={{ margin: '0 11px 0 16px', display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+            <div style={{ height: 40, background: '#F5F4F5', fontWeight: 700, padding: '10px 0 9px 8px', flex: 'none' }}>Alerts</div>
+            <div className="abc-scroll" style={{ flex: 1, minHeight: 0, marginBottom: 16 }}>
+              {alerts.map((a, i) => (
+                <div key={i} style={{ height: 40, display: 'flex', alignItems: 'center', padding: '10px 10.5px 9px 8px' }}>
+                  <span style={{ fontWeight: 700, fontSize: 16, lineHeight: '21px', color: ALERT_COLOR[a.level] || '#FF0000', flex: 1 }}>{String(a.text).toUpperCase()}</span>
+                  {a.level === 'info' && (
+                    <Glyph name="closeRound" size={20} color="#242128" style={{ cursor: 'pointer' }}
+                      onClick={() => setHidden(h => ({ ...h, [`${member.id}:${(member.alerts || []).indexOf(a)}`]: true }))} />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Services */}
+        <section className="abc-card" style={{ ...card, left: 39, top: 336, width: 386, height: 207 }}>
+          <div style={{ height: 35, display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', alignItems: 'end', padding: '0 16px' }}>
+            <a className="abc-link" style={{ ...head18, paddingLeft: 8 }}>Services</a>
+            <span />
+            <a className="abc-link" style={{ lineHeight: '28px', justifySelf: 'end' }}>POS</a>
+          </div>
+          <div style={{ padding: '8px 16px 16px 16px' }}>
+            <div style={{ ...thRow, display: 'grid', gridTemplateColumns: '127px 123px 1fr' }}>
+              <span style={{ paddingLeft: 32 }}>Name</span><span>Count</span><span>Expires</span>
+            </div>
+          </div>
+        </section>
+
+        {/* Events */}
+        <section className="abc-card" style={{ ...card, left: 39, top: 567, width: 386, height: 207, display: 'flex', flexDirection: 'column' }}>
+          <div style={{ height: 35, display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', alignItems: 'end', padding: '0 16px', flex: 'none' }}>
+            <a className="abc-link" style={{ ...head18, paddingLeft: 8 }}>Events</a>
+            <a className="abc-link" style={{ lineHeight: '28px', justifySelf: 'center' }}>Quick Enroll</a>
+            <a className="abc-link" style={{ lineHeight: '28px', justifySelf: 'end' }}>Calendar</a>
+          </div>
+          <div style={{ padding: '8px 0 8px 16px', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ ...thRow, display: 'grid', gridTemplateColumns: '163px 90px 1fr', marginRight: 16, flex: 'none' }}>
+              <span style={{ paddingLeft: 32 }}>Name</span><span>Date/Time</span><span>Location</span>
+            </div>
+            <div className="abc-scroll" style={{ flex: 1, minHeight: 0 }}>
+              {events(now).map(([name, date, time, who]) => (
+                <div key={name} style={{ display: 'grid', gridTemplateColumns: '163px 90px 1fr', minHeight: 50, alignItems: 'center' }}>
+                  <span style={{ display: 'flex', alignItems: 'center' }}>
+                    <svg width="20" height="20" viewBox="0 0 20 20" style={{ margin: '0 12px 0 2px' }} aria-hidden="true">
+                      <path d="M5 7V2.5h10V7M5 14H3V8.5A1.5 1.5 0 0 1 4.5 7h11A1.5 1.5 0 0 1 17 8.5V14h-2M5 11.5h10V18H5z" fill="none" stroke="#9A9A9A" strokeWidth="1.1" />
+                    </svg>
+                    <a className="abc-link" style={{ fontWeight: 700 }}>{name}</a>
+                  </span>
+                  <span>{date}<br />{time}</span>
+                  <span>{who}<br />None</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Member Details */}
+        <section className="abc-card" style={{ ...card, left: 465, top: 336, right: 77, height: 438, padding: '8px 16px 16px' }}>
+          <div style={{ ...head18, padding: '0 8px 13px' }}>Member Details</div>
+          <div style={{ display: 'flex', flexWrap: 'wrap' }}>
+            <Property label="Membership Type">{member.membership_type}</Property>
+            <Property label="Last Visit">{mdy(lastVisit || earlierVisit(member.id, now))}</Property>
+            <Property label="Barcode"><a className="abc-link">{member.barcode}</a></Property>
+            <Property label="Agreement #">{member.agreement_number}</Property>
+            <Property label="Notes"><span>None</span><a className="abc-link" style={{ marginLeft: 7 }}>Create</a></Property>
+            <Property label="Secondary Members" />
+            <Property label="Past Due">{money(member.past_due)}</Property>
+            <Property label="Next Due"><a className="abc-link">{money(member.next_due)}</a></Property>
+            <Property label="Late Fee">{money(0)}</Property>
+            <Property label="Service Fee">{money(0)}</Property>
+            <Property label="Total Next Due"><a className="abc-link">{money(totalNext)}</a></Property>
+            <Property label="Total Past Due">{money(member.past_due)}</Property>
+            <Property label="ABC Account">{member.status === 'expired' ? 'N/A' : 'Credit Card'}</Property>
+            <Property label="Club Account">N/A</Property>
+            <Property label="Last Sync Date" />
+            <Property label="Sync Flag">No</Property>
+            <Property label="Next Due Date">{member.status === 'expired' ? '' : nextMonth(now)}</Property>
+            <Property label="Agreement Term">{member.status === 'expired' ? 'N/A' : 'Open'}</Property>
+          </div>
+        </section>
       </div>
     </div>
   )
