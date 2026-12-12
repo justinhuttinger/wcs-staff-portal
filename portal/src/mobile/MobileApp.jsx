@@ -4,7 +4,7 @@ import GlobalProgressBar from '../components/GlobalProgressBar'
 import LoginScreen from './components/LoginScreen'
 import MobileHeader from './components/MobileHeader'
 import BrandTabBar from './brand/BrandTabBar'
-import BrandSplash, { shouldShowSplash } from './brand/BrandSplash'
+import { rememberSplashName } from './brand/BrandSplash'
 import BrandLeaderboard from './brand/BrandLeaderboard'
 import HomeScreen from './components/HomeScreen'
 import ReportsHome, { REPORT_GROUPS } from './components/reports/ReportsHome'
@@ -119,7 +119,7 @@ function getActiveTab(route) {
   return 'home'
 }
 
-export default function MobileApp() {
+export default function MobileApp({ onReady }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [route, setRoute] = useState(window.location.hash.slice(1) || 'home')
@@ -130,9 +130,6 @@ export default function MobileApp() {
   // picker and deliberately no push back up, which is why startUiPrefsSync is
   // not called. Mobile is a reader of this setting, not a second author of it.
   const [theme, setTheme] = useState(getTheme)
-  // WCS welcome animation, once per cold open of the app.
-  const [splash, setSplash] = useState(shouldShowSplash)
-  const endSplash = useCallback(() => setSplash(false), [])
   const press = usesTopNav(theme) // Press and Athletic share this shell
 
   useEffect(() => {
@@ -211,6 +208,14 @@ export default function MobileApp() {
     }
     restoreSession()
   }, [])
+
+  // Tell main.jsx's welcome animation the session is settled, and keep the
+  // first name for the next cold open's welcome (it plays before /auth/me).
+  useEffect(() => {
+    if (loading) return
+    if (user?.staff?.first_name) rememberSplashName(user.staff.first_name)
+    onReady?.()
+  }, [loading, user, onReady])
 
   function navigate(path) {
     window.location.hash = path
@@ -711,7 +716,6 @@ export default function MobileApp() {
   return (
     <div className="h-screen bg-bg text-text-primary relative flex flex-col overflow-hidden">
       <GlobalProgressBar />
-      {theme === 'wcs' && splash && <BrandSplash name={user?.staff?.first_name} onDone={endSplash} />}
       {/* Location background image */}
       {bgImage && (
         <>

@@ -1887,21 +1887,62 @@ button.home-stat:hover { background: var(--sh-hover); }
 @keyframes b-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes b-rise { from { transform: translateY(100%); } to { transform: none; } }
 
-/* ── WCS welcome animation ── */
+/* ── WCS welcome animation (main.jsx mounts it before the app) ── */
 .b-splash {
-  position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: var(--b-canvas); transition: opacity .42s var(--b-ease), transform .42s var(--b-ease);
+  --ink: #0a0a0c; --red: #ff0000;
+  position: fixed; inset: 0; z-index: 2147483000; overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--ink); color: #fff;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path .6s cubic-bezier(.76,0,.24,1);
 }
-.b-splash--out { opacity: 0; transform: translateY(-14px); pointer-events: none; }
-.b-splash__logo { width: 92px; height: 92px; object-fit: contain; animation: b-logo .7s var(--b-ease) both; }
-.b-splash__bar { display: block; height: 4px; width: 64px; background: var(--b-red); margin: 22px 0 18px; transform-origin: left; animation: b-sweep .5s .35s var(--b-ease) both; }
-.b-splash__eyebrow { margin: 0; font: 800 11px/1 'Inter', sans-serif; letter-spacing: .3em; text-transform: uppercase; color: var(--b-ink-soft); animation: b-up .5s .5s var(--b-ease) both; }
-.b-splash__name { margin: 10px 0 0; font-family: var(--wcs-display-face); font-size: 64px; line-height: .95; color: var(--b-ink); text-transform: uppercase; animation: b-up .6s .62s var(--b-ease) both; }
-@keyframes b-logo { from { opacity: 0; transform: scale(.82) rotate(-8deg); } to { opacity: 1; transform: none; } }
-@keyframes b-sweep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes b-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.b-splash--out { clip-path: inset(0 0 100% 0); pointer-events: none; }
+.b-splash--out .b-splash__stack { transform: translateY(-60px); opacity: 0; transition: transform .6s cubic-bezier(.76,0,.24,1), opacity .4s ease; }
+
+/* Two red slashes cut across on a diagonal, then settle as a band behind the words. */
+.b-splash__slash {
+  position: absolute; left: -30%; right: -30%; top: 50%; height: 120px; margin-top: -36px;
+  background: var(--red); transform: skewY(-12deg) translateX(-120%);
+  animation: b-slash .75s .1s cubic-bezier(.65,0,.35,1) forwards;
+}
+.b-splash__slash--2 { height: 8px; margin-top: 96px; background: #fff; opacity: .9; animation-delay: .28s; }
+@keyframes b-slash { to { transform: skewY(-12deg) translateX(0); } }
+
+.b-splash__stack { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.b-splash__logo {
+  width: 96px; height: 96px; object-fit: contain; margin-bottom: 18px;
+  filter: invert(1); border-radius: 50%;
+  animation: b-punch .7s .55s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes b-punch { from { opacity: 0; transform: scale(.2) rotate(-200deg); } to { opacity: 1; transform: none; } }
+
+.b-splash__word { margin: 0; overflow: hidden; line-height: .86; }
+.b-splash__word span {
+  display: block; font-family: 'Bebas Neue', 'Arial Narrow', Impact, sans-serif; font-size: 76px; letter-spacing: .01em; text-transform: uppercase;
+  transform: translateY(105%); animation: b-rise-word .6s .85s cubic-bezier(.22,1,.36,1) forwards;
+}
+.b-splash__word--red span { color: #fff; -webkit-text-stroke: 0; animation-delay: .97s; }
+.b-splash__word--red { margin-top: 2px; }
+@keyframes b-rise-word { to { transform: none; } }
+
+.b-splash__hello {
+  margin: 42px 0 0; font: 600 15px/1 'Inter', sans-serif; letter-spacing: .02em; color: rgba(255,255,255,.7);
+  opacity: 0; transform: translateY(8px); animation: b-hello .5s 1.35s ease forwards;
+}
+.b-splash__hello b { color: #fff; font-weight: 800; }
+@keyframes b-hello { to { opacity: 1; transform: none; } }
+
+/* Load line along the bottom: creeps while the app boots, snaps full when ready. */
+.b-splash__load {
+  position: absolute; left: 0; bottom: 0; height: 4px; width: 100%; background: var(--red);
+  transform-origin: left; transform: scaleX(0);
+  animation: b-load 2.4s .2s cubic-bezier(.3,.7,.4,1) forwards;
+}
+.b-splash__load.is-ready { animation: none; transform: scaleX(1); transition: transform .3s ease; }
+@keyframes b-load { to { transform: scaleX(.85); } }
+
 @media (prefers-reduced-motion: reduce) {
-  .b-splash *, .b-sheet__panel, .b-sheet__scrim, .b-menu__pop { animation: none !important; }
+  .b-splash, .b-splash * { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .15s !important; }
 }
 
 /* ── WCS Leaderboard ── */
@@ -1942,3 +1983,4 @@ button.home-stat:hover { background: var(--sh-hover); }
 [data-theme='wcs'] .rpt--m .rhub__h { font: 400 30px/1 var(--wcs-display-face); letter-spacing: .01em; color: var(--b-ink); margin: 6px 2px 12px; display: flex; align-items: center; gap: 10px; }
 [data-theme='wcs'] .rpt--m .rhub__h::before { content: ''; width: 4px; height: 22px; background: var(--b-red); border-radius: 2px; }
 .b-lb .b-card { padding-top: 6px; padding-bottom: 6px; }
+html.wcs-boot, html.wcs-boot body { background: #0a0a0c; }
