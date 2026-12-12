@@ -55,8 +55,8 @@ test('the default dim reproduces the old hardcoded scrim', () => {
   assert.equal(DEFAULT_BACKGROUND_DIM, 60)
 })
 
-test('classic, press and athletic are offered', () => {
-  assert.deepEqual([...THEMES].sort(), ['athletic', 'classic', 'press'])
+test('classic, press, athletic and wcs are offered', () => {
+  assert.deepEqual([...THEMES].sort(), ['athletic', 'classic', 'press', 'wcs'])
 })
 
 test('a retired theme falls back to classic', () => {

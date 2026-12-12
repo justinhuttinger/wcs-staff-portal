@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { getLeaderboard } from '../../lib/api'
 import { marketingAccess } from '../../config/marketingAccess'
 import ShellHome from './ShellHome'
+import BrandHome from '../brand/BrandHome'
 
 // Tile icons (Heroicons outline, inline SVG)
 const ChatIcon = () => (
@@ -208,7 +209,19 @@ export default function HomeScreen({ user, navigate, onLogout, topNav = false, t
     return true
   })
 
-  // Press and Athletic get the shift-first Home; Classic keeps this board.
+  // WCS gets the member-app Home; Press and Athletic the shift-first Home;
+  // Classic keeps this board. All of them are handed the same gated tiles.
+  if (theme === 'wcs') {
+    return (
+      <BrandHome
+        user={user}
+        tiles={tiles}
+        navigate={navigate}
+        onLogout={onLogout}
+        showLeaderboard={role !== 'admin' && role !== 'corporate'}
+      />
+    )
+  }
   if (topNav) {
     return (
       <ShellHome

@@ -3,6 +3,7 @@ import { getMe, getToken, clearToken, onAuthExpired, logout } from '../lib/api'
 import GlobalProgressBar from '../components/GlobalProgressBar'
 import LoginScreen from './components/LoginScreen'
 import MobileHeader from './components/MobileHeader'
+import BrandTabBar from './brand/BrandTabBar'
 import HomeScreen from './components/HomeScreen'
 import ReportsHome, { REPORT_GROUPS } from './components/reports/ReportsHome'
 import WcsLoadingMark from '../components/WcsLoadingMark'
@@ -715,10 +716,15 @@ export default function MobileApp() {
         </>
       )}
       {/* Main content area — scrollable, between fixed header space and bottom nav */}
-      <div className={`flex-1 overflow-y-auto relative z-10 pb-20 ${route.startsWith('reports') || route.startsWith('analytics') ? 'rpt rpt--m' : ''}`}>
+      <div className={`b-main flex-1 overflow-y-auto relative z-10 pb-20 ${route.startsWith('reports') || route.startsWith('analytics') ? 'rpt rpt--m' : ''}`}>
         {renderView()}
       </div>
 
+      {/* Bottom tab bar */}
+      {theme === 'wcs' ? (
+        <BrandTabBar tabs={tabs} activeTab={activeTab} onSelect={(key) => navigate(key)} />
+      ) : (
+      <>
       {/* Bottom tab bar */}
       {/* The tab bar is the mobile equivalent of Press's persistent top nav, so
           it carries the same marks: Prohibition uppercase labels and a solid red
@@ -739,6 +745,8 @@ export default function MobileApp() {
           )
         })}
       </nav>
+      </>
+      )}
     </div>
   )
 }
