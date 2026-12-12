@@ -108,9 +108,9 @@ function StandaloneMessage({ children }) {
 
 function getActiveTab(route) {
   if (route === 'home' || route === '') return 'home'
-  // Analytics is its own surface, not a Reports category, so it does not light
-  // up the Reports tab — the two have different gates and different content.
-  if (route.startsWith('analytics')) return 'home'
+  // Analytics is reached from the Reports hub (it sits under Reporting, as on
+  // desktop), so it lights the Reports tab. Its own manager+ gate still holds.
+  if (route.startsWith('analytics')) return 'reports'
   if (route.startsWith('reports')) return 'reports'
   if (route === 'calendar' || route === 'tours' || route === 'dayone') return 'calendar'
   return 'home'
@@ -297,7 +297,7 @@ export default function MobileApp() {
       if (roleIdx < ROLE_LEVELS.manager) {
         return (
           <div className="pt-4 px-4">
-            <MobileHeader title="Analytics" onBack={() => navigate('home')} />
+            <MobileHeader title="Analytics" onBack={() => navigate('reports')} />
             <StandaloneMessage>Analytics is available to managers and above.</StandaloneMessage>
           </div>
         )
@@ -320,7 +320,7 @@ export default function MobileApp() {
             <MobileHeader
               title="Analytics"
               subtitle="Select a report"
-              onBack={() => navigate('home')}
+              onBack={() => navigate('reports')}
               flush
             />
             <MobileReportShell title="Analytics" user={user} hideDateRange flush>
@@ -385,6 +385,7 @@ export default function MobileApp() {
             <ReportsHome
               onNavigate={(key) => navigate('reports/' + key)}
               onSelectGroup={(groupKey) => navigate('reports/group/' + groupKey)}
+              onAnalytics={roleIdx >= ROLE_LEVELS.manager ? () => navigate('analytics') : null}
               user={user}
             />
           </div>
@@ -714,7 +715,7 @@ export default function MobileApp() {
         </>
       )}
       {/* Main content area — scrollable, between fixed header space and bottom nav */}
-      <div className={`flex-1 overflow-y-auto relative z-10 pb-20 ${route.startsWith('reports') ? 'rpt rpt--m' : ''}`}>
+      <div className={`flex-1 overflow-y-auto relative z-10 pb-20 ${route.startsWith('reports') || route.startsWith('analytics') ? 'rpt rpt--m' : ''}`}>
         {renderView()}
       </div>
 

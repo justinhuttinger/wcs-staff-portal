@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import UserMenu from './UserMenu'
 import Icon, { iconFor } from './shell/icons'
 
@@ -37,6 +38,7 @@ export function navDestinations(userRole) {
 export default function PortalNav({
   active,
   onSelect,
+  canAnalytics = false,
   onBack,
   pins,
   onOpenPicker,
@@ -68,17 +70,33 @@ export default function PortalNav({
 
         <nav className="shell-nav">
           {tabs.map(t => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => onSelect(t.key)}
-              aria-current={active === t.key ? 'page' : undefined}
-              className={`shell-link${active === t.key ? ' is-active' : ''}`}
-              title={t.label}
-            >
-              <Icon name={t.icon} size={19} />
-              <span className="shell-link__label">{t.label}</span>
-            </button>
+            <Fragment key={t.key}>
+              <button
+                type="button"
+                onClick={() => onSelect(t.key)}
+                aria-current={active === t.key ? 'page' : undefined}
+                className={`shell-link${active === t.key ? ' is-active' : ''}`}
+                title={t.label}
+              >
+                <Icon name={t.icon} size={19} />
+                <span className="shell-link__label">{t.label}</span>
+              </button>
+              {/* Analytics lives under Reporting: the same two halves the
+                  Reports/Analytics toggle joins on the page itself. Manager+
+                  only, as everywhere else it is offered. */}
+              {t.key === 'reporting' && canAnalytics && (
+                <button
+                  type="button"
+                  onClick={() => onSelect('analytics')}
+                  aria-current={active === 'analytics' ? 'page' : undefined}
+                  className={`shell-link shell-link--sub${active === 'analytics' ? ' is-active' : ''}`}
+                  title="Analytics"
+                >
+                  <Icon name="analytics" size={17} />
+                  <span className="shell-link__label">Analytics</span>
+                </button>
+              )}
+            </Fragment>
           ))}
         </nav>
 
