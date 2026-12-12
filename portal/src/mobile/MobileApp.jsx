@@ -4,6 +4,8 @@ import GlobalProgressBar from '../components/GlobalProgressBar'
 import LoginScreen from './components/LoginScreen'
 import MobileHeader from './components/MobileHeader'
 import BrandTabBar from './brand/BrandTabBar'
+import BrandSplash, { shouldShowSplash } from './brand/BrandSplash'
+import BrandLeaderboard from './brand/BrandLeaderboard'
 import HomeScreen from './components/HomeScreen'
 import ReportsHome, { REPORT_GROUPS } from './components/reports/ReportsHome'
 import WcsLoadingMark from '../components/WcsLoadingMark'
@@ -128,6 +130,9 @@ export default function MobileApp() {
   // picker and deliberately no push back up, which is why startUiPrefsSync is
   // not called. Mobile is a reader of this setting, not a second author of it.
   const [theme, setTheme] = useState(getTheme)
+  // WCS welcome animation, once per cold open of the app.
+  const [splash, setSplash] = useState(shouldShowSplash)
+  const endSplash = useCallback(() => setSplash(false), [])
   const press = usesTopNav(theme) // Press and Athletic share this shell
 
   useEffect(() => {
@@ -265,10 +270,8 @@ export default function MobileApp() {
 
   // Look up the parent group for a report key so back-from-report lands on
   // the group view instead of the top-level Reports home.
-  function parentRouteForReport(reportKey) {
-    for (const g of REPORT_GROUPS) {
-      if (g.reports.includes(reportKey)) return 'reports/group/' + g.key
-    }
+  // One flat Reports hub now, so every report goes back to it.
+  function parentRouteForReport() {
     return 'reports'
   }
 
@@ -341,7 +344,7 @@ export default function MobileApp() {
           <div className="px-4">
             <MobileHeader
               title={reportLabel(reportKey)}
-              onBack={() => navigate('analytics')}
+              onBack={() => navigate('reports')}
               rightAction={<MobileFavoriteStar reportKey={reportKey} />}
             />
           </div>
@@ -382,11 +385,11 @@ export default function MobileApp() {
       case 'reports':
         return (
           <div className="pt-4 px-4">
-            <MobileHeader title="Reports" subtitle="Select a category" />
+            <MobileHeader title="Reports" subtitle="Reporting & analytics" />
             <ReportsHome
               onNavigate={(key) => navigate('reports/' + key)}
               onSelectGroup={(groupKey) => navigate('reports/group/' + groupKey)}
-              onAnalytics={roleIdx >= ROLE_LEVELS.manager ? () => navigate('analytics') : null}
+              onOpenAnalytics={roleIdx >= ROLE_LEVELS.manager ? (key) => navigate('analytics/' + key) : null}
               user={user}
             />
           </div>
@@ -659,7 +662,7 @@ export default function MobileApp() {
         // here still gets nothing back.
         return <MobileRenderStatus />
       case 'leaderboard':
-        return <MobileLeaderboard user={user} />
+        return theme === 'wcs' ? <BrandLeaderboard user={user} /> : <MobileLeaderboard user={user} />
       case 'comm-notes':
         return <MobileCommunicationNotes user={user} />
       case 'hr':
@@ -708,6 +711,7 @@ export default function MobileApp() {
   return (
     <div className="h-screen bg-bg text-text-primary relative flex flex-col overflow-hidden">
       <GlobalProgressBar />
+      {theme === 'wcs' && splash && <BrandSplash name={user?.staff?.first_name} onDone={endSplash} />}
       {/* Location background image */}
       {bgImage && (
         <>

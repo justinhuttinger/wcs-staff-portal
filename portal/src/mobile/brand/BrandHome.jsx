@@ -1,13 +1,70 @@
-import { useTodayBoard, greeting, timeLabel, ordinal } from '../../lib/useTodayBoard'
+import { useEffect, useRef, useState } from 'react'
+import { useTodayBoard, timeLabel, ordinal } from '../../lib/useTodayBoard'
+import { getHomeToday } from '../../lib/api'
+import BrandSheet from './BrandSheet'
 
-// The WCS theme's phone Home, laid out like the member app's: logo and
-// account up top, an eyebrow over a big name, one red hero card for the
-// thing you open the app to do, then white cards for the rest of the day.
-// Same information as the other Homes (useTodayBoard, the gated `tiles`), so
-// nobody loses a tool or a number by switching theme.
+// The WCS theme's phone Home, laid out like the member app's: logo and an
+// account menu up top, a welcome over the name, six of today's numbers (each
+// opens the list behind it), then the rest of the day, the board and tools.
 
 function initials(name) {
   return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('')
+}
+
+// The four numbers the calendar reads don't carry (memberships, Day Ones
+// booked, VIPs, PT sold), from /home/today. Degrades to null on failure so the
+// boxes show a dash rather than a wrong zero.
+function useHomeToday(slug) {
+  const [data, setData] = useState(undefined)
+  useEffect(() => {
+    if (!slug) { setData(null); return }
+    let live = true
+    getHomeToday(slug).then(d => { if (live) setData(d) }).catch(() => { if (live) setData(null) })
+    return () => { live = false }
+  }, [slug])
+  return data
+}
+
+function AccountMenu({ staff, location, onLogout, navigate }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc) }
+  }, [open])
+  const name = [staff.first_name, staff.last_name].filter(Boolean).join(' ') || staff.display_name || ''
+  return (
+    <div className="b-menu" ref={ref}>
+      <button
+        type="button"
+        className="b-icon-btn"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="Account"
+        onClick={() => setOpen(o => !o)}
+      >
+        {initials(staff.display_name || name)}
+      </button>
+      {open && (
+        <div className="b-menu__pop" role="menu">
+          <div className="b-menu__who">
+            <span className="b-menu__name">{name}</span>
+            <span className="b-menu__meta">{[staff.role && staff.role.replace('_', ' '), location].filter(Boolean).join(' · ')}</span>
+          </div>
+          <button type="button" role="menuitem" className="b-menu__item" onClick={() => { setOpen(false); navigate('leaderboard') }}>
+            Leaderboard
+          </button>
+          <button type="button" role="menuitem" className="b-menu__item b-menu__item--danger" onClick={() => { setOpen(false); onLogout() }}>
+            Sign out
+          </button>
+        </div>
+      )}
+    </div>
+  )
 }
 
 export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderboard }) {
@@ -15,33 +72,50 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
   const locations = staff.locations || []
   const primary = locations.find(l => l.is_primary) || locations[0] || {}
   const location = primary.name || ''
+  const slug = location.toLowerCase()
   const { loading, rows, leaderboard } = useTodayBoard({ locationId: primary.id, location })
+  const today = useHomeToday(slug)
+  const [sheet, setSheet] = useState(null)
 
   const first = (staff.first_name || staff.display_name || '').split(' ')[0]
-  const weekday = new Date().toLocaleDateString([], { weekday: 'long' })
+  const weekday = new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })
 
-  const next = rows.find(r => r.state === 'next')
-  const later = rows.filter(r => r !== next && r.state !== 'past')
-  const tours = rows.filter(r => r.type === 'tour').length
-  const dayOnes = rows.filter(r => r.type === 'dayone').length
+  const upcoming = rows.filter(r => r.state !== 'past')
+  const tourRows = rows.filter(r => r.type === 'tour')
+  const dayOneRows = rows.filter(r => r.type === 'dayone')
+  const asItems = (list) => list.map(r => ({
+    id: r.id,
+    name: r.name,
+    detail: [timeLabel(r.time), r.who].filter(Boolean).join(' · '),
+  }))
+
   const rankings = leaderboard?.rankings || []
   const myRank = leaderboard?.user_rank || null
   const myPoints = leaderboard?.user_points || 0
   const lbRows = rankings.slice(0, 3).concat(myRank > 3 ? rankings.filter(r => r.rank === myRank) : [])
 
+  const serverList = (key) => (today && Array.isArray(today[key]) ? today[key] : null)
+  const kpis = [
+    { key: 'memberships', label: 'Memberships sold', items: serverList('memberships'), empty: 'No memberships sold yet today.' },
+    { key: 'day_ones_booked', label: 'Day Ones booked', items: serverList('day_ones_booked'), empty: 'No Day Ones booked yet today.' },
+    { key: 'vips', label: 'VIPs collected', items: serverList('vips'), empty: 'No VIPs collected yet today.' },
+    { key: 'tours', label: 'Tours today', items: loading ? null : asItems(tourRows), empty: 'No tours on the calendar today.', link: 'calendar' },
+    { key: 'dayones', label: 'Day Ones today', items: loading ? null : asItems(dayOneRows), empty: 'No Day Ones on the calendar today.', link: 'calendar' },
+    { key: 'pt_sold', label: 'PT sold', items: serverList('pt_sold'), empty: 'No PT sold from Day Ones yet today.', note: 'From Day One outcomes logged as a sale.' },
+  ]
+  const pending = today === undefined
+
   return (
     <div className="b-home">
       <header className="b-home__bar">
         <img className="b-home__logo" src="/wcs-logo.png" alt="West Coast Strength" />
-        <button type="button" className="b-icon-btn" onClick={onLogout} aria-label="Log out" title="Log out">
-          {initials(staff.display_name || staff.first_name)}
-        </button>
+        <AccountMenu staff={staff} location={location} onLogout={onLogout} navigate={navigate} />
       </header>
 
       <div className="b-home__head">
         <div>
           <p className="b-eyebrow">{weekday}{location ? ` · ${location}` : ''}</p>
-          <h1 className="b-display b-home__name">{first || 'Welcome'}</h1>
+          <h1 className="b-display b-home__name">Welcome, {first || 'back'}</h1>
         </div>
         {showLeaderboard && myRank ? (
           <button type="button" className="b-pill b-pill--ink" onClick={() => navigate('leaderboard')}>
@@ -50,44 +124,38 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
         ) : null}
       </div>
 
-      {/* The hero: the next person through the door. */}
-      {next ? (
-        <button type="button" className="b-hero" onClick={() => navigate('calendar')}>
-          <span className="b-hero__eyebrow">Up next · {timeLabel(next.time)}</span>
-          <span className="b-hero__title">{next.name}</span>
-          <span className="b-hero__sub">{next.type === 'tour' ? 'Gym tour' : 'Day One'}{next.who ? ` with ${next.who}` : ''}</span>
-          <span className="b-hero__cta">Open calendar</span>
-        </button>
-      ) : (
-        <button type="button" className="b-hero" onClick={() => navigate('calendar')}>
-          <span className="b-hero__eyebrow">{greeting()}, {first}</span>
-          <span className="b-hero__title">{loading ? 'Loading your day' : rows.length ? 'All done today' : 'Nothing booked yet'}</span>
-          <span className="b-hero__cta">Open calendar</span>
-        </button>
-      )}
+      <section className="b-kpis" aria-label="Today's numbers">
+        {kpis.map(k => {
+          const value = k.items ? k.items.length : (pending || (loading && (k.key === 'tours' || k.key === 'dayones')) ? '…' : '–')
+          return (
+            <button key={k.key} type="button" className="b-kpi" onClick={() => setSheet(k)}>
+              <span className="b-kpi__v">{value}</span>
+              <span className="b-kpi__l">{k.label}</span>
+            </button>
+          )
+        })}
+      </section>
 
       <section className="b-card">
         <div className="b-card__head">
-          <h2 className="b-card__title">Today</h2>
+          <h2 className="b-card__title">Coming up</h2>
           <button type="button" className="b-link" onClick={() => navigate('calendar')}>Calendar</button>
         </div>
-        <div className="b-stats">
-          <div><span className="b-stats__v">{loading ? '–' : rows.length}</span><span className="b-stats__l">Booked</span></div>
-          <div><span className="b-stats__v">{loading ? '–' : tours}</span><span className="b-stats__l">Tours</span></div>
-          <div><span className="b-stats__v">{loading ? '–' : dayOnes}</span><span className="b-stats__l">Day Ones</span></div>
-        </div>
-        {later.length > 0 && (
+        {upcoming.length > 0 ? (
           <ol className="b-rows">
-            {later.slice(0, 5).map(r => (
-              <li key={r.id} className="b-row">
+            {upcoming.slice(0, 5).map(r => (
+              <li key={r.id} className={r.state === 'next' ? 'b-row b-row--next' : 'b-row'}>
                 <span className="b-row__time">{timeLabel(r.time)}</span>
                 <span className="b-row__main">
                   <span className="b-row__name">{r.name}</span>
                   <span className="b-row__meta">{r.type === 'tour' ? 'Tour' : 'Day One'}{r.who ? ` · ${r.who}` : ''}</span>
                 </span>
+                {r.state === 'next' && <span className="b-row__tag">Next</span>}
               </li>
             ))}
           </ol>
+        ) : (
+          <p className="b-card__lede">{loading ? 'Loading your day…' : rows.length ? 'Everything on the calendar is done for today.' : 'Nothing booked yet today.'}</p>
         )}
       </section>
 
@@ -122,6 +190,18 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
           ))}
         </div>
       </section>
+
+      {sheet && (
+        <BrandSheet
+          title={sheet.label}
+          eyebrow={`Today${location ? ` · ${location}` : ''}`}
+          items={sheet.items}
+          empty={sheet.items === null ? "Couldn't load this right now." : sheet.empty}
+          note={sheet.note}
+          action={sheet.link ? { label: 'Open calendar', onClick: () => { setSheet(null); navigate(sheet.link) } } : null}
+          onClose={() => setSheet(null)}
+        />
+      )}
     </div>
   )
 }
