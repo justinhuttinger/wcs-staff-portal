@@ -1054,22 +1054,38 @@ router.get('/club-health', async (req, res) => {
     // categories are counted separately and subtracted. A member maps to at most
     // one category, so this is exact. Without it the headline ignored the tick
     // boxes entirely while every other card on the page moved.
+    //
+    // Agreements use the same function on the 'agreements' basis (primary
+    // members only). They used to be a distinct-agreement count over the raw
+    // roster, which skipped the conditional-membership rule, so a club with
+    // many idle insurance members (Salem) showed more agreements than members.
     let toplineMembers = null
+    let toplineAgreements = null
     try {
-      const membersAsOf = (category) => supabaseAdmin.rpc('analytics_topline_members_as_of', {
+      const countAsOf = (category, basis) => supabaseAdmin.rpc('analytics_topline_members_as_of', {
         p_at: end_date || new Date().toISOString().slice(0, 10),
         p_clubs: clubNumbers2.length > 0 ? clubNumbers2 : null,
         p_exclude: true,
         p_category: category,
+        p_basis: basis,
       })
       const excludedCats = categoryFilter.excluded
-      const [allRes, ...catRes] = await Promise.all([
-        membersAsOf('all'), ...excludedCats.map(c => membersAsOf(c)),
-      ])
-      const failed = [allRes, ...catRes].some(r => r.error || r.data == null)
-      if (!failed) {
+      const countFor = async (basis) => {
+        const [allRes, ...catRes] = await Promise.all([
+          countAsOf('all', basis), ...excludedCats.map(c => countAsOf(c, basis)),
+        ])
+        if ([allRes, ...catRes].some(r => r.error || r.data == null)) return null
         const byCat = Object.fromEntries(excludedCats.map((c, i) => [c, catRes[i].data]))
-        toplineMembers = countAfterExclusion(allRes.data, byCat, excludedCats)
+        return countAfterExclusion(allRes.data, byCat, excludedCats)
+      }
+      ;[toplineMembers, toplineAgreements] = await Promise.all([
+        countFor('members'), countFor('agreements'),
+      ])
+      // Both or neither: one from Analytics beside one from the roster scan
+      // is the mismatch this replaced.
+      if (toplineMembers == null || toplineAgreements == null) {
+        toplineMembers = null
+        toplineAgreements = null
       }
     } catch (err) {
       console.warn('[club-health] analytics member count unavailable:', err.message)
@@ -1153,7 +1169,8 @@ router.get('/club-health', async (req, res) => {
       active_members_total: toplineMembers ?? activeFiltered.length,
       active_members_roster: activeFiltered.length,
       active_members_source: toplineMembers != null ? 'analytics' : 'roster',
-      active_agreements_total: activeAgreementsTotal,
+      active_agreements_total: toplineAgreements ?? activeAgreementsTotal,
+      active_agreements_roster: activeAgreementsTotal,
       active_by_membership_type: activeByMembershipType,
       cancels_members: leftMembers,
       cancels_agreements: leftAgreements,

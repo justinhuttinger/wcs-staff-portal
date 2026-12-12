@@ -22,14 +22,13 @@ export default function ReceiptsApp({ Header, onBack }) {
   const [metaError, setMetaError] = useState('')
   const [screen, setScreen] = useState({ name: 'list' })
   // Filters live here so opening a receipt and coming back keeps them.
-  const [filters, setFilters] = useState({ scope: 'mine', status: 'active', sort: 'purchased_desc', range: 'all', from: '', to: '', location_slug: '', person: '', category: '', q: '' })
+  const [filters, setFilters] = useState({ scope: 'all', status: 'active', sort: 'purchased_desc', range: 'all', from: '', to: '', location_slug: '', person: '', category: '', q: '' })
+  // Everyone starts on the simple page: snap / upload + your own recent
+  // receipts. Accounting can switch to the full all-receipts view.
+  const [accountingView, setAccountingView] = useState(false)
 
   useEffect(() => {
-    api.meta().then(m => {
-      setMeta(m)
-      // Bookkeepers land on everyone's receipts; everyone else on their own.
-      if (m.is_accounting) setFilters(f => ({ ...f, scope: 'all' }))
-    }).catch(e => setMetaError(e.message || 'Could not load receipts'))
+    api.meta().then(setMeta).catch(e => setMetaError(e.message || 'Could not load receipts'))
   }, [])
 
   if (metaError) {
@@ -54,12 +53,17 @@ export default function ReceiptsApp({ Header, onBack }) {
       Header={Header}
       onBack={onBack}
       meta={meta}
-      filters={filters}
+      filters={accountingView && meta.is_accounting ? filters : SIMPLE_FILTERS}
       setFilters={setFilters}
+      simple={!(accountingView && meta.is_accounting)}
+      onToggleAccounting={meta.is_accounting ? () => setAccountingView(v => !v) : null}
       onOpen={(id, autoRead) => setScreen({ name: 'detail', id, autoRead })}
     />
   )
 }
+
+// The simple page: your own receipts, most recently uploaded first.
+const SIMPLE_FILTERS = { scope: 'mine', status: 'active', sort: 'uploaded_desc', range: 'all', from: '', to: '', location_slug: '', person: '', category: '', q: '' }
 
 // --- Shared bits ------------------------------------------------------------
 
@@ -110,7 +114,7 @@ const labelCls = 'block text-xs font-semibold text-text-muted mb-1'
 const PAGE = 50
 const ALLOWED_UPLOAD = /^image\/(?!svg)|^application\/pdf$/
 
-function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
+function List({ Header, onBack, meta, filters, setFilters, simple, onToggleAccounting, onOpen }) {
   const [rows, setRows] = useState([])
   const [summary, setSummary] = useState(null)
   const [totalRows, setTotalRows] = useState(0)
@@ -247,7 +251,7 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
   const sections = []
   let last = undefined
   for (const r of rows) {
-    const g = groupLabel(r, filters.sort)
+    const g = simple ? null : groupLabel(r, filters.sort)
     if (g !== last) { sections.push({ header: g, rows: [] }); last = g }
     sections[sections.length - 1].rows.push(r)
   }
@@ -255,16 +259,18 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
   return (
     <div onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={onDragOver} onDrop={onDrop} className="min-h-full">
     <Shell>
-      <Header title="Receipts" subtitle={everyone ? 'Everyone' : 'Digital receipt folder'} onBack={onBack} rightAction={
-        <button onClick={exportCsv} disabled={exporting || !rows.length}
-          className="px-3 py-2 text-xs font-bold rounded-lg border border-border text-text-primary bg-surface disabled:opacity-40">
-          {exporting ? 'Exporting…' : 'Export CSV'}
-        </button>
+      <Header title="Receipts" subtitle={simple ? 'My receipts' : 'Accounting'} onBack={onBack} rightAction={
+        onToggleAccounting ? (
+          <button onClick={onToggleAccounting}
+            className="px-3 py-2 text-xs font-bold rounded-lg border border-border text-text-primary bg-surface">
+            {simple ? 'Accounting' : 'Done'}
+          </button>
+        ) : null
       } />
 
       {/* Capture — the thing people come here to do. Phones get the camera
           first; desktops get a drop zone for emailed invoices and PDFs. */}
-      {meta.can_snap && (
+      {simple && meta.can_snap && (
         <>
           <div className="grid grid-cols-[1fr_auto] gap-2 md:hidden">
             <button onClick={() => cameraRef.current?.click()} disabled={uploading}
@@ -305,7 +311,7 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
             {queue.every(q => q.status === 'done' || q.status === 'error') && (
               <div className="flex gap-3">
                 {queue.some(q => q.status === 'done') && (
-                  <button onClick={() => { set({ status: 'draft', scope: 'mine' }); setQueue([]) }} className="text-xs font-semibold text-wcs-red">Finish details →</button>
+                  <button onClick={() => { const first = queue.find(q => q.status === 'done'); setQueue([]); if (first) onOpen(first.id) }} className="text-xs font-semibold text-wcs-red">Finish details →</button>
                 )}
                 <button onClick={() => setQueue([])} className="text-xs font-semibold text-text-muted">Clear</button>
               </div>
@@ -343,8 +349,10 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
         </div>
       )}
 
+      {/* Accounting view only: scope, status, sort, filters, totals, export */}
+      {!simple && (<>
       {/* Mine / Everyone (accounting only) */}
-      {meta.is_accounting && (
+      {(
         <div className="grid grid-cols-2 bg-surface border border-border rounded-xl p-1 text-sm font-semibold">
           {[['all', 'Everyone'], ['mine', 'My receipts']].map(([k, label]) => (
             <button key={k} onClick={() => set({ scope: k, person: '' })}
@@ -441,13 +449,23 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
         </div>
       )}
 
+      <button onClick={exportCsv} disabled={exporting || !rows.length}
+        className="w-full py-2.5 text-sm font-bold rounded-xl border border-border text-text-primary bg-surface disabled:opacity-40">
+        {exporting ? 'Exporting…' : 'Export CSV of this list'}
+      </button>
+      </>)}
+
+      {simple && rows.length > 0 && !loading && (
+        <h3 className="rcp-h inline-block bg-surface/95 border border-border rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-text-primary shadow-sm">Recent receipts</h3>
+      )}
+
       {loading ? <Spinner /> : error ? (
         <Card><p className="text-sm text-red-600 text-center py-4">{error}</p></Card>
       ) : rows.length === 0 ? (
         <Card>
           <div className="text-center py-8">
             <p className="text-sm font-semibold text-text-primary">No receipts here yet</p>
-            <p className="text-xs text-text-muted mt-1">{meta.can_snap ? 'Snap a receipt right after you buy something, or drop in emailed invoices on a computer.' : 'Nothing matches these filters.'}</p>
+            <p className="text-xs text-text-muted mt-1">{simple ? 'Snap a receipt right after you buy something, or drop in emailed invoices on a computer.' : 'Nothing matches these filters.'}</p>
           </div>
         </Card>
       ) : (
