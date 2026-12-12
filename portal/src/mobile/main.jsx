@@ -1,8 +1,9 @@
-import React from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import ReactDOM from 'react-dom/client'
 import '../index.css'
 import { applyPrefs, getPrefs } from '../lib/theme'
 import { loadClubs } from '../config/locations'
+import BrandSplash, { shouldShowSplash } from './brand/BrandSplash'
 
 // Same reason as desktop main.jsx: the pre-paint script in mobile.html sets
 // --portal-accent from localStorage but not its derived ink, so without this
@@ -11,13 +12,33 @@ import { loadClubs } from '../config/locations'
 // or fires THEME_EVENT and cannot race hydrateUiPrefs's later pull.
 applyPrefs(getPrefs())
 
-// The club list has to be loaded before the app is imported: many components
-// build their club lists at import time (see config/locations.js).
-loadClubs().then(async () => {
-  const { default: MobileApp } = await import('./MobileApp')
-  ReactDOM.createRoot(document.getElementById('root')).render(
-    <React.StrictMode>
-      <MobileApp />
-    </React.StrictMode>
+// Renders straight away so the WCS welcome is the first thing on screen; the
+// app loads underneath it. The club list still has to be loaded before the app
+// is imported: many components build their club lists at import time (see
+// config/locations.js).
+function Boot() {
+  const [App, setApp] = useState(null)
+  const [splash, setSplash] = useState(shouldShowSplash)
+  const [ready, setReady] = useState(false)
+  const onReady = useCallback(() => setReady(true), [])
+  const endSplash = useCallback(() => setSplash(false), [])
+
+  useEffect(() => {
+    loadClubs()
+      .then(() => import('./MobileApp'))
+      .then(m => setApp(() => m.default))
+  }, [])
+
+  return (
+    <>
+      {App && <App onReady={onReady} />}
+      {splash && <BrandSplash ready={ready} onDone={endSplash} />}
+    </>
   )
-})
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <Boot />
+  </React.StrictMode>
+)
