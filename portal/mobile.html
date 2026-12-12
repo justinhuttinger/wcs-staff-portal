@@ -33,7 +33,7 @@
           var m = document.querySelector('meta[name="theme-color"]')
           if (m) m.setAttribute('content', '#ffffff')
         }
-        // WCS welcome plays on a cold open: paint the page its ink ground now,
+        // WCS welcome plays on a cold open: paint the page its paper ground now,
         // so the seconds before the script loads are not a white flash.
         // Mirrors shouldShowSplash in src/mobile/brand/BrandSplash.jsx.
         if (t === 'wcs' && localStorage.getItem('wcs_token') && !sessionStorage.getItem('wcs-splash-shown')) {
@@ -45,7 +45,7 @@
         }
       } catch (e) {}
     </script>
-    <style>html.wcs-boot, html.wcs-boot body { background: #0a0a0c; }</style>
+    <style>html.wcs-boot, html.wcs-boot body { background: #f6f6f4; }</style>
   </head>
   <body class="bg-bg min-h-screen">
     <div id="root"></div>
