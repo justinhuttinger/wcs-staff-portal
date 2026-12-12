@@ -2739,3 +2739,50 @@ export function getWorkflowSnapshots(params = {}) {
 export function getWorkflowSnapshot(id) {
   return api('/ghl-workflows/snapshots/' + encodeURIComponent(id))
 }
+
+// Receipt Logbook (digital receipt folder). Photos are shrunk on the phone
+// before upload but kept large enough (2400px) that small receipt print stays
+// legible for an auditor and for the automatic read.
+export const receipts = {
+  meta: () => api('/receipts/meta'),
+  list: (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString()
+    return api('/receipts' + (qs ? '?' + qs : ''))
+  },
+  get: (id) => api('/receipts/' + id),
+  create: async (files, { locationSlug } = {}) => {
+    const fd = new FormData()
+    for (const f of files) fd.append('files', await downscaleImage(f, { maxDimension: 2400 }))
+    if (locationSlug !== undefined) fd.append('location_slug', locationSlug ?? 'corporate')
+    return api('/receipts', { method: 'POST', body: fd })
+  },
+  addFiles: async (id, files) => {
+    const fd = new FormData()
+    for (const f of files) fd.append('files', await downscaleImage(f, { maxDimension: 2400 }))
+    return api('/receipts/' + id + '/files', { method: 'POST', body: fd })
+  },
+  removeFile: (id, fileId) => api('/receipts/' + id + '/files/' + fileId, { method: 'DELETE' }),
+  extract: (id) => api('/receipts/' + id + '/extract', { method: 'POST' }),
+  update: (id, patch) => api('/receipts/' + id, { method: 'PATCH', body: JSON.stringify(patch) }),
+  review: (id, reviewed) => api('/receipts/' + id + '/review', { method: 'POST', body: JSON.stringify({ reviewed }) }),
+  reimburse: (id, reimbursed) => api('/receipts/' + id + '/reimburse', { method: 'POST', body: JSON.stringify({ reimbursed }) }),
+  void: (id, reason) => api('/receipts/' + id + '/void', { method: 'POST', body: JSON.stringify({ reason }) }),
+  restore: (id) => api('/receipts/' + id + '/restore', { method: 'POST' }),
+  remove: (id) => api('/receipts/' + id, { method: 'DELETE' }),
+  exportCsv: async (params = {}) => {
+    const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString()
+    const headers = {}
+    if (authToken) headers['Authorization'] = 'Bearer ' + authToken
+    const impersonateId = getImpersonateId()
+    if (impersonateId) headers['X-Impersonate-Staff-Id'] = impersonateId
+    const res = await fetch(`${API_URL}/receipts/export.csv${qs ? '?' + qs : ''}`, { headers })
+    if (!res.ok) throw new Error(`Export failed (HTTP ${res.status})`)
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `receipts-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  },
+}

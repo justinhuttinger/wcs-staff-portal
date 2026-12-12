@@ -9,6 +9,8 @@ import ReportingView from './components/ReportingView'
 import MarketingTrackerView from './components/MarketingTrackerView'
 import { marketingAccess } from './config/marketingAccess'
 import InventoryView from './components/InventoryView'
+import ReceiptsApp from './components/receipts/ReceiptsApp'
+import MobileHeader from './mobile/components/MobileHeader'
 import DayOneTrackerView from './components/DayOneTrackerView'
 import TrainerAvailabilityView from './components/TrainerAvailabilityView'
 import GroupXHub from './components/groupx/GroupXHub'
@@ -103,6 +105,7 @@ export default function App() {
   const [showEventCalendar, setShowEventCalendar] = useState(false)
   const [showMemos, setShowMemos] = useState(false)
   const [showInventory, setShowInventory] = useState(false)
+  const [showReceipts, setShowReceipts] = useState(false)
   const [showTrainerAvail, setShowTrainerAvail] = useState(false)
   const [showGroupX, setShowGroupX] = useState(false)
   const [showFacility, setShowFacility] = useState(false)
@@ -173,6 +176,9 @@ export default function App() {
   const canWorkflowTransfer = canUseWorkflowTransfer(user?.staff)
   const canHub = canUseHub(user?.staff)
   const canProjects = canUseProjects(user?.staff)
+  // Receipts: snap your own ('receipts') or the bookkeeping view of everyone's
+  // ('receipts-accounting'). Either key opens the tool; the API gates the same way.
+  const canReceipts = (user?.visible_tools || []).some(k => k === 'receipts' || k === 'receipts-accounting')
   // Tickets waiting on this person, for the count on the pinned Tickets tab.
   // Press-only, since that tab is the only place it is shown; the classic
   // header has no pins. Re-reads when the Tickets view opens or closes, so
@@ -258,6 +264,7 @@ export default function App() {
   useEffect(() => { if (showEventCalendar) logEvent('view.event_calendar') }, [showEventCalendar])
   useEffect(() => { if (showMemos) logEvent('view.memos') }, [showMemos])
   useEffect(() => { if (showInventory) logEvent('view.inventory') }, [showInventory])
+  useEffect(() => { if (showReceipts) logEvent('view.receipts') }, [showReceipts])
   useEffect(() => { if (showTrainerAvail) logEvent('view.trainer_availability') }, [showTrainerAvail])
   useEffect(() => { if (showGroupX) logEvent('view.group_x') }, [showGroupX])
   useEffect(() => { if (showFacility) logEvent('view.facility') }, [showFacility])
@@ -612,7 +619,7 @@ export default function App() {
     )
   }
 
-  const isHome = !showAdmin && !showCalendar && !showTrainerAvail && !showGroupX && !showFacility && !showTill && !showCoaching && !showTraining && !showGhlScripts && !showTicketsBoard && !showHelpCenter && !showDrive && !showDriveHub && !showMediaLibrary && !showHR && !showCommunicationNotes && !showLeaderboard && !showReporting && !showMarketingTracker && !showEventCalendar && !showMemos && !showInventory && !showForms && !showQuizzes && !showNps && !showAdsManager && !showWorkflowTransfer && !showHub && !showProjects && !showAnalytics && !showProfile
+  const isHome = !showAdmin && !showCalendar && !showTrainerAvail && !showGroupX && !showFacility && !showTill && !showCoaching && !showTraining && !showGhlScripts && !showTicketsBoard && !showHelpCenter && !showDrive && !showDriveHub && !showMediaLibrary && !showHR && !showCommunicationNotes && !showLeaderboard && !showReporting && !showMarketingTracker && !showEventCalendar && !showMemos && !showInventory && !showReceipts && !showForms && !showQuizzes && !showNps && !showAdsManager && !showWorkflowTransfer && !showHub && !showProjects && !showAnalytics && !showProfile
 
   function exitImpersonation() {
     setImpersonateId(null)
@@ -634,6 +641,7 @@ export default function App() {
     setShowEventCalendar(false)
     setShowMemos(false)
     setShowInventory(false)
+    setShowReceipts(false)
     setShowLeaderboard(false)
     setShowCommunicationNotes(false)
     setShowHR(false)
@@ -712,6 +720,7 @@ export default function App() {
     { key: 'tool:eventCalendar', label: 'Event Calendar', desc: 'Club events', show: (user?.visible_tools || []).includes('eventCalendar'), open: () => setShowEventCalendar(true) },
     { key: 'tool:memos', label: 'Memos', desc: 'Monthly club memo', show: (user?.visible_tools || []).includes('memos'), open: () => setShowMemos(true) },
     { key: 'tool:inventory', label: 'Inventory', desc: 'Stock', show: (user?.visible_tools || []).includes('inventory'), open: () => setShowInventory(true) },
+    { key: 'tool:receipts', label: 'Receipts', desc: 'Receipt logbook', show: canReceipts, open: () => setShowReceipts(true) },
     // Both were ungated here while their board tiles were gated, so the picker
     // offered a shortcut the board would have withheld. Now that Forms lives
     // inside the Marketing folder and Feedback inside Admin, the pins carry the
@@ -763,6 +772,7 @@ export default function App() {
     : showGhlScripts ? 'tool:ghlScripts'
     : showCommunicationNotes ? 'tool:commNotes'
     : showInventory ? 'tool:inventory'
+    : showReceipts ? 'tool:receipts'
     : showForms ? 'tool:forms'
     : showQuizzes ? 'tool:quizzes'
     : showNps ? 'tool:nps'
@@ -987,6 +997,10 @@ export default function App() {
         <MemosView user={user} onBack={() => setShowMemos(false)} />
       ) : showInventory ? (
         <InventoryView onBack={() => setShowInventory(false)} location={location} isAdmin={isAdmin} user={user} />
+      ) : showReceipts ? (
+        // No onBack: the portal nav already carries Back on desktop. The
+        // detail screen keeps its own back, which steps to the list.
+        <ReceiptsApp Header={MobileHeader} />
       ) : showMediaLibrary ? (
         <MediaLibraryView onBack={() => setShowMediaLibrary(false)} userRole={user?.staff?.role} />
       ) : showForms ? (
@@ -1031,7 +1045,7 @@ export default function App() {
         </main>
         ) : (
         <main className={`flex-1 flex items-start pt-1 pb-12${press ? ' press-single' : ''}`}>
-          <ToolGrid only={press ? (boardMode === 'apps' ? 'apps' : 'tools') : undefined} exclude={press ? NAV_OWNED_TILES : undefined} driveInTools={press} abcUrl={abcUrl} location={location} visibleTools={user.visible_tools} locationId={user.staff.locations?.find(l => l.is_primary)?.id} onCalendar={() => setShowCalendar(true)} onTrainerAvail={() => setShowTrainerAvail(true)} onLeaderboard={() => setShowLeaderboard(true)} onHR={() => setShowHR(true)} onHelpCenter={() => setShowHelpCenter(true)} onTicketsBoard={() => setShowTicketsBoard(true)} onDrive={() => setShowDriveHub(true)} onCommunicationNotes={() => setShowCommunicationNotes(true)} onReporting={() => { window.location.hash = '#reporting'; setShowReporting(true) }} onMarketingSection={openMarketing} onEventCalendar={() => setShowEventCalendar(true)} onMemos={() => setShowMemos(true)} onInventory={() => setShowInventory(true)} onForms={() => setShowForms(true)} onQuizzes={() => setShowQuizzes(true)} onNps={() => setShowNps(true)} onGroupX={() => setShowGroupX(true)} onFacility={() => setShowFacility(true)} onTill={() => setShowTill(true)} onCoaching={() => setShowCoaching(true)} onTraining={() => setShowTraining(true)} onGhlScripts={() => setShowGhlScripts(true)} onAdsManager={() => setShowAdsManager(true)} onWorkflowTransfer={canWorkflowTransfer ? () => setShowWorkflowTransfer(true) : undefined} onHub={canHub ? () => setShowHub(true) : undefined} onProjects={canProjects ? () => setShowProjects(true) : undefined} userRole={user.staff?.role} userName={user.staff?.display_name || user.staff?.first_name || ''} marketingAddon={!!user.staff?.marketing_addon} marketingCaps={mAccess} customReports={user.staff?.custom_reports || []} />
+          <ToolGrid only={press ? (boardMode === 'apps' ? 'apps' : 'tools') : undefined} exclude={press ? NAV_OWNED_TILES : undefined} driveInTools={press} abcUrl={abcUrl} location={location} visibleTools={user.visible_tools} locationId={user.staff.locations?.find(l => l.is_primary)?.id} onCalendar={() => setShowCalendar(true)} onTrainerAvail={() => setShowTrainerAvail(true)} onLeaderboard={() => setShowLeaderboard(true)} onHR={() => setShowHR(true)} onHelpCenter={() => setShowHelpCenter(true)} onTicketsBoard={() => setShowTicketsBoard(true)} onDrive={() => setShowDriveHub(true)} onCommunicationNotes={() => setShowCommunicationNotes(true)} onReporting={() => { window.location.hash = '#reporting'; setShowReporting(true) }} onMarketingSection={openMarketing} onEventCalendar={() => setShowEventCalendar(true)} onMemos={() => setShowMemos(true)} onInventory={() => setShowInventory(true)} onReceipts={canReceipts ? () => setShowReceipts(true) : undefined} onForms={() => setShowForms(true)} onQuizzes={() => setShowQuizzes(true)} onNps={() => setShowNps(true)} onGroupX={() => setShowGroupX(true)} onFacility={() => setShowFacility(true)} onTill={() => setShowTill(true)} onCoaching={() => setShowCoaching(true)} onTraining={() => setShowTraining(true)} onGhlScripts={() => setShowGhlScripts(true)} onAdsManager={() => setShowAdsManager(true)} onWorkflowTransfer={canWorkflowTransfer ? () => setShowWorkflowTransfer(true) : undefined} onHub={canHub ? () => setShowHub(true) : undefined} onProjects={canProjects ? () => setShowProjects(true) : undefined} userRole={user.staff?.role} userName={user.staff?.display_name || user.staff?.first_name || ''} marketingAddon={!!user.staff?.marketing_addon} marketingCaps={mAccess} customReports={user.staff?.custom_reports || []} />
         </main>
         )
       )}
