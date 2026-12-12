@@ -124,8 +124,8 @@ export default function MobileLeaderboard({ user }) {
       {/* Sticky header */}
       <div className="sticky top-0 z-10 pb-3 pt-1">
         {/* Title + filters in white card */}
-        <div className="mx-4 mt-4 bg-surface/95 backdrop-blur-sm rounded-2xl border border-border p-4 space-y-2">
-        <h1 className="text-lg font-semibold text-text-primary">Leaderboard</h1>
+        <div className="b-ph mx-4 mt-4 bg-surface/95 backdrop-blur-sm rounded-2xl border border-border p-4 space-y-2">
+        <h1 className="b-ph__title text-lg font-semibold text-text-primary">Leaderboard</h1>
 
         {/* Month navigation */}
         <div className="flex items-center justify-between">
@@ -150,7 +150,7 @@ export default function MobileLeaderboard({ user }) {
         </div>
 
         {/* Point legend */}
-        <div className="flex justify-center gap-2">
+        <div className="b-legend flex justify-center gap-2">
           {POINT_LEGEND.map(p => (
             <div key={p.label} className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-bg border border-border">
               <span className="text-sm font-bold text-wcs-red">{p.pts}</span>

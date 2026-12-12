@@ -35,4 +35,13 @@ export const THEME_OPTIONS = [
       radius: '2px', font: "'Barlow Condensed', 'Arial Narrow', sans-serif", upper: true, italic: true,
     },
   },
+  {
+    key: 'wcs',
+    name: 'WCS',
+    desc: 'The member app look: paper white, pure red, tall condensed type.',
+    swatch: {
+      bg: '#f6f6f4', surface: '#ffffff', ink: '#0a0a0c', red: '#ff0000',
+      radius: '10px', font: "'Bebas Neue', 'Arial Narrow', sans-serif", upper: true,
+    },
+  },
 ]

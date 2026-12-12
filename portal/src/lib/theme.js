@@ -32,14 +32,14 @@
 
 export const THEME_KEY = 'wcs-portal-theme'
 
-export const THEMES = ['classic', 'press', 'athletic']
+export const THEMES = ['classic', 'press', 'athletic', 'wcs']
 
 // Themes that swap the classic header for the persistent top nav (PortalNav)
 // and the single-column Apps/Tools boards. Athletic shares Press's STRUCTURE
 // and only differs in skin, so every structural check in the app asks this
 // rather than comparing against 'press' — a theme added here gets the nav, the
 // white ground and the boards without touching App.jsx, ToolGrid or mobile.
-export const TOP_NAV_THEMES = ['press', 'athletic']
+export const TOP_NAV_THEMES = ['press', 'athletic', 'wcs']
 
 /** True when this theme renders the top-nav shell instead of the classic header. */
 export function usesTopNav(theme) {

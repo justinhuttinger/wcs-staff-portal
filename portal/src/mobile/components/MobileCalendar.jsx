@@ -140,10 +140,10 @@ export default function MobileCalendar({ user }) {
   return (
     <div className="flex flex-col h-full">
       {/* Header — solid white bubble matching home / reports */}
-      <div className="mx-4 mt-4 mb-2 bg-surface border border-border rounded-2xl shadow-sm p-4 space-y-3">
-        <div className="flex items-center justify-between">
+      <div className="b-ph mx-4 mt-4 mb-2 bg-surface border border-border rounded-2xl shadow-sm p-4 space-y-3">
+        <div className="b-ph__row flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <h2 className="text-lg font-bold text-text-primary">Calendar</h2>
+            <h2 className="b-ph__title text-lg font-bold text-text-primary">Calendar</h2>
             {pendingCount > 0 && (
               <span className="px-2 py-0.5 rounded-full bg-yellow-50 text-yellow-700 text-[11px] font-medium border border-yellow-200">
                 {pendingCount} pending
@@ -151,7 +151,7 @@ export default function MobileCalendar({ user }) {
             )}
           </div>
           {/* Filter Toggle */}
-          <div className="flex bg-bg rounded-lg p-0.5">
+          <div className="b-seg flex bg-bg rounded-lg p-0.5">
             {[
               { key: 'all', label: 'All' },
               { key: 'tour', label: `Tours${tourCount ? ` (${tourCount})` : ''}` },
