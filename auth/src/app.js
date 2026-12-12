@@ -154,6 +154,7 @@ app.get('/.well-known/openid-configuration', (req, res) => {
   res.redirect('/oidc/.well-known/openid-configuration')
 })
 app.use('/reports/leaderboard', require('./routes/leaderboard'))
+app.use('/home/today', require('./routes/homeToday'))
 app.use('/reports/pt-roster', require('./routes/ptRoster'))
 app.use('/reports/pt-new-clients', require('./routes/ptNewClients'))
 app.use('/reports/session-frequency', require('./routes/sessionFrequency'))

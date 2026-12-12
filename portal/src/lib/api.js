@@ -1592,6 +1592,12 @@ export async function searchSMSHistory(params = {}) {
 }
 
 // Leaderboard
+// Today's memberships, Day Ones booked, VIPs and PT sold at one club, each
+// with its list (phone Home's KPI boxes).
+export async function getHomeToday(locationSlug) {
+  return api('/home/today?location_slug=' + encodeURIComponent(locationSlug))
+}
+
 export async function getLeaderboard(params = {}) {
   const qs = new URLSearchParams(params).toString()
   return api('/reports/leaderboard' + (qs ? '?' + qs : ''))

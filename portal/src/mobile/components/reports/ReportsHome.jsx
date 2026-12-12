@@ -1,4 +1,6 @@
-import React from 'react'
+import React, { useState } from 'react'
+import { ANALYTICS_REPORTS, CORE_REPORTS } from '../../../components/AnalyticsView'
+import { useReportVisibility, useCanSee } from '../analytics/MobileAnalytics'
 import MobileEmptyState from '../MobileEmptyState'
 
 const REPORT_TILES = [
@@ -271,11 +273,11 @@ function getVisibleGroups(role, visibleTools) {
     .filter(g => g.reports.length > 0)
 }
 
-export default function ReportsHome({ onNavigate, user, activeGroup, onSelectGroup, onAnalytics = null }) {
+export default function ReportsHome({ onNavigate, user, activeGroup, onSelectGroup, onOpenAnalytics = null }) {
   const role = user?.staff?.role || 'team_member'
   const visibleGroups = getVisibleGroups(role, user?.visible_tools)
 
-  if (visibleGroups.length === 0 && !onAnalytics) {
+  if (visibleGroups.length === 0 && !onOpenAnalytics) {
     return (
       <div className="p-4">
         <MobileEmptyState>No reports available for your role.</MobileEmptyState>
@@ -314,65 +316,102 @@ export default function ReportsHome({ onNavigate, user, activeGroup, onSelectGro
     )
   }
 
-  // Top-level: standalone KPIs (full-width) + group section tiles
-  const tilesById = Object.fromEntries(REPORT_TILES.map(t => [t.key, t]))
-  const visibleKeys = new Set(getTilesForRole(role).map(t => t.key))
-  const standalone = STANDALONE_REPORTS.filter(k => visibleKeys.has(k))
+  return <ReportsHub user={user} role={role} onNavigate={onNavigate} onOpenAnalytics={onOpenAnalytics} />
+}
+
+// Every report this person can open, as blocks: one search box, Reporting
+// first, then a rule, then every Analytics report. No categories to drill
+// through; search covers what scrolling doesn't.
+function ReportsHub({ user, role, onNavigate, onOpenAnalytics }) {
+  const [search, setSearch] = useState('')
+  const visibility = useReportVisibility()
+  const canSee = useCanSee(visibility, 'all', user)
+  const term = search.trim().toLowerCase()
+  const matches = (label, desc) => !term || label.toLowerCase().includes(term) || (desc || '').toLowerCase().includes(term)
+
+  // KPIs first, then the old groups' order, so familiar reports stay near the top.
+  const visibleKeys = new Set(getTilesForRole(role, user?.visible_tools).map(t => t.key))
+  const order = [...STANDALONE_REPORTS, ...REPORT_GROUPS.flatMap(g => g.reports), ...REPORT_TILES.map(t => t.key)]
+  const seen = new Set()
+  const reporting = order
+    .filter(k => visibleKeys.has(k) && !seen.has(k) && seen.add(k))
+    .map(k => REPORT_TILES.find(t => t.key === k))
+    .filter(t => t && matches(t.label, t.description))
+
+  const coreSet = new Set(CORE_REPORTS)
+  const analytics = onOpenAnalytics
+    ? ANALYTICS_REPORTS
+        .filter(r => canSee(r.key) && matches(r.label, r.desc))
+        .sort((a, b) => {
+          const ca = coreSet.has(a.key) ? CORE_REPORTS.indexOf(a.key) : 99
+          const cb = coreSet.has(b.key) ? CORE_REPORTS.indexOf(b.key) : 99
+          return ca - cb || a.label.localeCompare(b.label, 'en', { sensitivity: 'base' })
+        })
+    : []
+
   return (
-    <div className="p-4">
-      <div className="grid grid-cols-2 gap-3">
-        {/* Analytics sits under Reporting, as in the desktop sidebar. */}
-        {onAnalytics && (
-          <button
-            onClick={onAnalytics}
-            className="rpt-tile col-span-2 bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform flex items-center gap-3"
-          >
-            <div className="text-wcs-red flex-shrink-0">
-              <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z" />
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z" />
-              </svg>
-            </div>
-            <div className="min-w-0">
-              <p className="rpt-tile__l text-sm font-semibold text-text-primary">Analytics</p>
-              <p className="text-xs text-text-muted mt-0.5">Company reports</p>
-            </div>
-          </button>
-        )}
-        {standalone.map(key => {
-          const tile = tilesById[key]
-          if (!tile) return null
-          return (
-            <button
-              key={key}
-              onClick={() => onNavigate(key)}
-              className="rpt-tile col-span-2 bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform flex items-center gap-3"
-            >
-              <div className="text-wcs-red flex-shrink-0">{tile.icon}</div>
-              <div className="min-w-0">
+    <div className="rhub">
+      <input
+        type="search"
+        value={search}
+        onChange={e => setSearch(e.target.value)}
+        placeholder="Search reports"
+        aria-label="Search reports"
+        className="rhub__search w-full px-3 py-2.5 rounded-xl text-base bg-surface border border-border text-text-primary placeholder:text-text-muted"
+      />
+
+      {reporting.length > 0 && (
+        <section className="rhub__sec">
+          <h2 className="rhub__h">Reporting</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {reporting.map(tile => (
+              <button
+                key={tile.key}
+                onClick={() => onNavigate(tile.key)}
+                className="rpt-tile bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform"
+              >
+                <div className="text-wcs-red mb-2">{tile.icon}</div>
                 <p className="rpt-tile__l text-sm font-semibold text-text-primary">{tile.label}</p>
                 <p className="text-xs text-text-muted mt-0.5">{tile.description}</p>
-              </div>
-            </button>
-          )
-        })}
-        {visibleGroups.map(group => (
-          <button
-            key={group.key}
-            onClick={() => onSelectGroup(group.key)}
-            className="rpt-tile bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform"
-          >
-            <div className="text-wcs-red mb-2">{group.icon}</div>
-            <p className="rpt-tile__l text-sm font-semibold text-text-primary">{group.label}</p>
-            <p className="text-xs text-text-muted mt-0.5">{group.description}</p>
-            <p className="text-[10px] text-text-muted mt-2 leading-snug">
-              {group.reports.length} {group.reports.length === 1 ? 'report' : 'reports'}
-            </p>
-          </button>
-        ))}
-      </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {reporting.length > 0 && analytics.length > 0 && <hr className="rhub__rule" />}
+
+      {analytics.length > 0 && (
+        <section className="rhub__sec">
+          <h2 className="rhub__h">Analytics</h2>
+          <div className="grid grid-cols-2 gap-3">
+            {analytics.map(r => (
+              <button
+                key={r.key}
+                onClick={() => onOpenAnalytics(r.key)}
+                className="rpt-tile bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform"
+              >
+                <div className="text-wcs-red mb-2">{ANALYTICS_ICON}</div>
+                <p className="rpt-tile__l text-sm font-semibold text-text-primary">{r.label}</p>
+                {r.desc && <p className="text-xs text-text-muted mt-0.5">{r.desc}</p>}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {term && reporting.length === 0 && analytics.length === 0 && (
+        <p className="px-1 py-6 text-sm text-text-muted">No report matches “{search.trim()}”.</p>
+      )}
     </div>
   )
 }
+
+const ANALYTICS_ICON = (
+  <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+    <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z" />
+    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z" />
+  </svg>
+)
 
 export { REPORT_GROUPS }

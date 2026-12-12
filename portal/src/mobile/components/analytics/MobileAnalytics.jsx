@@ -493,7 +493,7 @@ export function analyticsReportKeys() {
 // Shared visibility plumbing.
 // ---------------------------------------------------------------------------
 
-function useReportVisibility() {
+export function useReportVisibility() {
   const [visibility, setVisibility] = useState(null)
   useEffect(() => {
     let alive = true
@@ -507,7 +507,7 @@ function useReportVisibility() {
   return visibility
 }
 
-function useCanSee(visibility, locationSlug, user) {
+export function useCanSee(visibility, locationSlug, user) {
   // 'all' means every club, not "no filter" — otherwise picking All would
   // bypass the toggles entirely.
   const slugs = useMemo(() => (
