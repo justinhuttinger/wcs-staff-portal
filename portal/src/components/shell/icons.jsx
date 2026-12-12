@@ -37,7 +37,7 @@ const BY_KEY = {
   'tool:nps': 'star', 'tool:till': 'cash', 'tool:eventCalendar': 'calendar', 'tool:facility': 'calendar',
   'tool:marketingTracker': 'mega', 'tool:marketingNeeds': 'mega', 'tool:marketingResearch': 'mega',
   'tool:adsManager': 'mega', 'tool:analytics': 'reporting', 'tool:hub': 'home', 'tool:projects': 'apps',
-  'tool:training': 'star',
+  'tool:training': 'star', 'tool:receipts': 'doc',
 }
 export function iconFor(item) {
   return item?.icon && PATHS[item.icon] ? item.icon : (BY_KEY[item?.key] || 'tools')
