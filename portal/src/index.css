@@ -141,7 +141,7 @@ body {
    PortalNav instead of the classic header, and every view sits underneath it.
    The rules below only dress that shell; the switch itself is in App.jsx.
    --------------------------------------------------------------------------- */
-[data-theme='press'] {
+:is([data-theme='press'], [data-theme='athletic']) {
   --press-ink: #16181d;
   --press-red: #ff0000;
   --press-red-hover: #cc0000;
@@ -167,9 +167,9 @@ body {
 /* Prohibition on every header, matching the site. The slant is baked into the
    Oblique cut the woff2 was built from — never let the browser synthesize a
    second one on top of it. */
-[data-theme='press'] h1,
-[data-theme='press'] h2,
-[data-theme='press'] h3 {
+:is([data-theme='press'], [data-theme='athletic']) h1,
+:is([data-theme='press'], [data-theme='athletic']) h2,
+:is([data-theme='press'], [data-theme='athletic']) h3 {
   font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif;
   font-style: normal;
   text-transform: uppercase;
@@ -177,10 +177,10 @@ body {
 }
 
 /* The site's edges are near square. Pills and toggles keep rounded-full. */
-[data-theme='press'] .rounded-2xl,
-[data-theme='press'] .rounded-\[14px\] { border-radius: 0.25rem; }
-[data-theme='press'] .rounded-xl { border-radius: 0.25rem; }
-[data-theme='press'] .rounded-lg { border-radius: 0.1875rem; }
+:is([data-theme='press'], [data-theme='athletic']) .rounded-2xl,
+:is([data-theme='press'], [data-theme='athletic']) .rounded-\[14px\] { border-radius: 0.25rem; }
+:is([data-theme='press'], [data-theme='athletic']) .rounded-xl { border-radius: 0.25rem; }
+:is([data-theme='press'], [data-theme='athletic']) .rounded-lg { border-radius: 0.1875rem; }
 
 /* --- The persistent nav ----------------------------------------------------
    Sticky at the top of every view. Tabs are Prohibition uppercase; the active
@@ -299,36 +299,36 @@ body {
 
 /* Board tiles: square edges, hairline borders, red icon. No lift on hover —
    the site does not float its cards, it inverts them. */
-[data-theme='press'] .portal-tile {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile {
   border-radius: 0.25rem;
   border: 1px solid var(--press-line);
   background: #ffffff;
   box-shadow: none;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
-[data-theme='press'] .portal-tile:hover,
-[data-theme='press'] .portal-tile:focus-visible {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile:hover,
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile:focus-visible {
   transform: none;
   box-shadow: none;
   background: var(--press-band);
   border-color: var(--press-ink);
 }
-[data-theme='press'] .portal-tile__icon {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile__icon {
   background: var(--press-band);
   color: var(--press-red);
 }
-[data-theme='press'] .portal-tile__label {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile__label {
   font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif;
   text-transform: uppercase;
   font-weight: 400;
   font-size: 1.05rem;
   letter-spacing: 0.02em;
 }
-[data-theme='press'] .portal-tile__desc { color: rgb(22 24 29 / 0.5); }
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile__desc { color: rgb(22 24 29 / 0.5); }
 
 /* The classic board floats its section labels over a photo; on white they read
    better as a plain rule-and-caption, like the site's section headers. */
-[data-theme='press'] .portal-section > p:first-child {
+:is([data-theme='press'], [data-theme='athletic']) .portal-section > p:first-child {
   background: transparent;
   backdrop-filter: none;
   border: 0;
@@ -345,28 +345,28 @@ body {
 
 /* Both Press boards are single-column — Apps and Other each show one half of
    the classic two-column board — so tiles get the full width to spread into. */
-[data-theme='press'] .press-single .portal-columns { display: block; }
-[data-theme='press'] .press-single .portal-section { width: 100%; }
+:is([data-theme='press'], [data-theme='athletic']) .press-single .portal-columns { display: block; }
+:is([data-theme='press'], [data-theme='athletic']) .press-single .portal-section { width: 100%; }
 
 /* One tile geometry for every Press board, defined once and not scoped to a
    single tab, so an Apps tile and an Other tile are the same box. Height is
    fixed rather than min-height: a two-line label used to make one tile taller
    than its neighbours, and the Apps and Other boards disagreed because their
    labels differ in length. */
-[data-theme='press'] .portal-tile-grid {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 1rem;
   align-items: stretch;
 }
-[data-theme='press'] .portal-tile {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile {
   height: 165px;
   min-height: 0;
   padding: 1.25rem 1rem;
   overflow: hidden;
 }
 /* A long name wraps to two lines and then clips, rather than growing the box. */
-[data-theme='press'] .portal-tile__label {
+:is([data-theme='press'], [data-theme='athletic']) .portal-tile__label {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -620,7 +620,7 @@ body {
 /* --- Press on mobile -------------------------------------------------------
    The token block above already re-skins the whole mobile app: every
    bg-surface, text-primary, border-border and rounded-2xl in /mobile
-   re-resolves from [data-theme='press'] without a single component change, and
+   re-resolves from :is([data-theme='press'], [data-theme='athletic']) without a single component change, and
    h1/h2/h3 pick up Prohibition, so MobileHeader and the Home greeting come
    across for free.
 
@@ -632,16 +632,16 @@ body {
    which would read as two themes at once.
 
    These classes are inert under Classic — nothing below is defined outside the
-   [data-theme='press'] scope. */
+   :is([data-theme='press'], [data-theme='athletic']) scope. */
 
-[data-theme='press'] .mobile-tabbar {
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tabbar {
   /* The site's chrome is white with a hairline, not a raised surface. */
   background: #ffffff;
   border-top: 1px solid var(--press-line);
   box-shadow: none;
 }
 
-[data-theme='press'] .mobile-tab span {
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab span {
   font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -652,20 +652,20 @@ body {
 /* Ink, not red. Red is reserved for the rule below, the way the site marks its
    own current section — the colour and the rule saying the same thing twice
    just makes the bar noisy. */
-[data-theme='press'] .mobile-tab.is-active,
-[data-theme='press'] .mobile-tab.is-active span,
-[data-theme='press'] .mobile-tab.is-active svg {
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab.is-active,
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab.is-active span,
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab.is-active svg {
   color: var(--press-ink);
 }
 
-[data-theme='press'] .mobile-tab {
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab {
   position: relative;
 }
 
 /* Along the TOP edge: this bar sits at the bottom of the screen, so the rule
    goes on the side facing the content, mirroring where the desktop nav puts it
    relative to its own. */
-[data-theme='press'] .mobile-tab.is-active::after {
+:is([data-theme='press'], [data-theme='athletic']) .mobile-tab.is-active::after {
   content: '';
   position: absolute;
   left: 0.35rem;
@@ -678,7 +678,7 @@ body {
 /* Analytics group panel on mobile. Press maps --color-bg and --color-surface to
    the same white, so the open group's `bg-bg` gives it nothing to sit against.
    The site's own band colour is what that contrast is for. */
-[data-theme='press'] .analytics-subpanel {
+:is([data-theme='press'], [data-theme='athletic']) .analytics-subpanel {
   background: var(--press-band);
 }
 
@@ -741,3 +741,677 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------------------------------------------------------------------------
+   Athletic theme (opt-in via Admin Panel → Appearance / Profile)
+   Concept 8 from docs/ui-concepts, in its light form: white ground, near-black
+   ink, one hard red, and Barlow Condensed set heavy, italic and uppercase for
+   every header, tab and tile name.
+
+   STRUCTURE IS SHARED WITH PRESS. Every Press rule above is written against
+   :is([data-theme='press'], [data-theme='athletic']), and App.jsx / ToolGrid /
+   MobileApp ask usesTopNav() rather than comparing to 'press', so Athletic gets
+   the top nav, the single-column boards and the tile geometry for free. What
+   follows is only the skin, and it wins because it comes later at the same
+   specificity.
+   --------------------------------------------------------------------------- */
+[data-theme='athletic'] {
+  --ath-ink: #0a0a0a;
+  --ath-red: #e11d2a;
+  --ath-red-hover: #b9141f;
+  --ath-line: rgb(0 0 0 / 0.1);
+  --ath-band: #f4f4f2;
+  --ath-display: 'Barlow Condensed', 'Arial Narrow', 'Inter', sans-serif;
+
+  /* Re-point the Press variables too: the shared Press rules read them. */
+  --press-ink: var(--ath-ink);
+  --press-red: var(--ath-red);
+  --press-red-hover: var(--ath-red-hover);
+  --press-line: var(--ath-line);
+  --press-band: var(--ath-band);
+
+  --color-navy: var(--ath-ink);
+  --color-wcs-red: var(--ath-red);
+  --color-wcs-red-hover: var(--ath-red-hover);
+  --color-surface: #ffffff;
+  /* Unlike Press the ground is a warm off-white, so white cards and tiles
+     stand off it without needing shadows. */
+  --color-bg: var(--ath-band);
+  --color-text-primary: var(--ath-ink);
+  --color-text-secondary: rgb(10 10 10 / 0.8);
+  --color-text-muted: rgb(10 10 10 / 0.56);
+  --color-tile-sub: rgb(10 10 10 / 0.5);
+  --color-border: var(--ath-line);
+}
+
+[data-theme='athletic'] h1,
+[data-theme='athletic'] h2,
+[data-theme='athletic'] h3 {
+  font-family: var(--ath-display);
+  font-style: italic;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+}
+
+/* Square, hard edges. Pills and toggles keep rounded-full. */
+[data-theme='athletic'] .rounded-2xl,
+[data-theme='athletic'] .rounded-\[14px\],
+[data-theme='athletic'] .rounded-xl { border-radius: 0.2rem; }
+[data-theme='athletic'] .rounded-lg { border-radius: 0.15rem; }
+
+/* --- Nav: white bar sitting on a heavy red rule ---------------------------- */
+[data-theme='athletic'] .press-nav {
+  background: #ffffff;
+  border-bottom: 3px solid var(--ath-red);
+}
+[data-theme='athletic'] .press-nav__wordmark,
+[data-theme='athletic'] .press-tab,
+[data-theme='athletic'] .press-quick__btn,
+[data-theme='athletic'] .press-nav__loc,
+[data-theme='athletic'] .press-points__n,
+[data-theme='athletic'] .press-pin-panel__head h3,
+[data-theme='athletic'] .press-pin-panel__group {
+  font-family: var(--ath-display);
+  font-weight: 700;
+}
+[data-theme='athletic'] .press-nav__wordmark { font-style: italic; font-weight: 800; font-size: 1.3rem; }
+[data-theme='athletic'] .press-tab {
+  font-size: 1.15rem;
+  letter-spacing: 0.01em;
+  color: rgb(10 10 10 / 0.55);
+  margin-bottom: -3px; /* let the active fill run into the red rule */
+}
+[data-theme='athletic'] .press-tab:hover { color: var(--ath-ink); background: var(--ath-band); }
+
+/* The signature: the active tab is a slanted red block, not an underline. */
+[data-theme='athletic'] .press-tab.is-active {
+  color: #ffffff;
+  background: var(--ath-red);
+  clip-path: polygon(0.6rem 0, 100% 0, calc(100% - 0.6rem) 100%, 0 100%);
+  padding-inline: 1.6rem;
+}
+[data-theme='athletic'] .press-tab.is-active::after { display: none; }
+[data-theme='athletic'] .press-tab.is-active .press-tab__badge { background: #ffffff; color: var(--ath-red); }
+[data-theme='athletic'] .press-tab--back { color: var(--ath-red); }
+[data-theme='athletic'] .press-quick__btn { font-size: 1.15rem; font-style: italic; }
+[data-theme='athletic'] .press-nav__btn { border-radius: 0.15rem; color: var(--ath-ink); }
+[data-theme='athletic'] .press-nav__btn:hover { background: var(--ath-ink); border-color: var(--ath-ink); color: #ffffff; }
+[data-theme='athletic'] .press-points__n { font-size: 1.15rem; font-style: italic; font-weight: 800; }
+[data-theme='athletic'] .press-points:hover { background: var(--ath-ink); color: #ffffff; border-color: var(--ath-ink); }
+[data-theme='athletic'] .press-points:hover .press-points__unit { color: rgb(255 255 255 / 0.7); }
+
+/* --- Board tiles: white blocks that invert to black ------------------------ */
+[data-theme='athletic'] .portal-tile {
+  background: #ffffff;
+  border: 1px solid var(--ath-line);
+  border-radius: 0.2rem;
+}
+[data-theme='athletic'] .portal-tile:hover,
+[data-theme='athletic'] .portal-tile:focus-visible {
+  background: var(--ath-ink);
+  border-color: var(--ath-ink);
+}
+[data-theme='athletic'] .portal-tile__icon {
+  background: rgb(225 29 42 / 0.08);
+  color: var(--ath-red);
+  border-radius: 0.2rem;
+}
+[data-theme='athletic'] .portal-tile:hover .portal-tile__icon,
+[data-theme='athletic'] .portal-tile:focus-visible .portal-tile__icon {
+  background: var(--ath-red);
+  color: #ffffff;
+}
+[data-theme='athletic'] .portal-tile__label {
+  font-family: var(--ath-display);
+  font-weight: 700;
+  font-size: 1.2rem;
+  letter-spacing: 0.01em;
+}
+[data-theme='athletic'] .portal-tile:hover .portal-tile__label,
+[data-theme='athletic'] .portal-tile:focus-visible .portal-tile__label { color: #ffffff; }
+[data-theme='athletic'] .portal-tile:hover .portal-tile__desc,
+[data-theme='athletic'] .portal-tile:focus-visible .portal-tile__desc { color: rgb(255 255 255 / 0.65); }
+
+/* Section captions: italic display face over a short red slab. */
+[data-theme='athletic'] .portal-section > p:first-child {
+  font-family: var(--ath-display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1.4rem;
+  border-bottom: 0;
+  padding-bottom: 0.35rem;
+  background: linear-gradient(var(--ath-red), var(--ath-red)) left bottom / 2.5rem 4px no-repeat;
+}
+
+/* --- Phone ------------------------------------------------------------------
+   The token block already re-skins every mobile screen; the tab bar is the one
+   piece of structure mobile owns, so it takes the nav's marks: display face
+   labels and a red block on the active tab. */
+[data-theme='athletic'] .mobile-tabbar {
+  background: #ffffff;
+  border-top: 3px solid var(--ath-red);
+  box-shadow: none;
+}
+[data-theme='athletic'] .mobile-tab span {
+  font-family: var(--ath-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+[data-theme='athletic'] .mobile-tab,
+[data-theme='athletic'] .mobile-tab span,
+[data-theme='athletic'] .mobile-tab svg { color: rgb(10 10 10 / 0.5); }
+[data-theme='athletic'] .mobile-tab.is-active,
+[data-theme='athletic'] .mobile-tab.is-active span,
+[data-theme='athletic'] .mobile-tab.is-active svg { color: var(--ath-red); }
+/* The shared Press rule draws a thin rule here; Athletic wants a slab that
+   reads as part of the bar's own red edge. */
+[data-theme='athletic'] .mobile-tab.is-active::after {
+  left: 0.75rem;
+  right: 0.75rem;
+  top: -3px;
+  height: 5px;
+  background: var(--ath-red);
+}
+
+/* Phone home tiles. The classes are hooks only; nothing styles them outside
+   Athletic, so Classic and Press are untouched. */
+[data-theme='athletic'] .mobile-home-tile__icon {
+  border-radius: 0.2rem;
+  background: rgb(225 29 42 / 0.08);
+}
+[data-theme='athletic'] .mobile-home-tile__label {
+  font-family: var(--ath-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+[data-theme='athletic'] .mobile-home-tile:active {
+  background: var(--ath-ink);
+}
+
+/* ===========================================================================
+   TOP-NAV SHELL, HOME AND SEARCH  (Press and Athletic)
+   A fixed left sidebar for destinations and pins, a sticky top bar for
+   search / quick actions / account, a Home dashboard (PortalHome.jsx) and a
+   ⌘K command palette (CommandPalette.jsx). Structure first, shared by both
+   themes; then each theme's skin. Every colour comes from the theme tokens or
+   the --sh-* variables each skin sets, so the structure never names a colour.
+   =========================================================================== */
+:is([data-theme='press'], [data-theme='athletic']) {
+  --shell-w: 256px;
+  --sh-side: #ffffff;
+  --sh-hover: rgb(0 0 0 / 0.045);
+  --sh-radius: 10px;
+  --sh-card-radius: 16px;
+  --sh-display: 'Inter', sans-serif;
+}
+
+.has-shell { padding-left: var(--shell-w); }
+
+/* --- Sidebar --------------------------------------------------------------- */
+.shell-side {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--shell-w);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 18px 14px;
+  background: var(--sh-side);
+  border-right: 1px solid var(--color-border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.shell-brand { display: flex; align-items: center; gap: 11px; padding: 4px 8px 2px; }
+.shell-brand img { width: 38px; height: 38px; border-radius: 9999px; flex: none; }
+.shell-brand__text { display: flex; flex-direction: column; min-width: 0; }
+.shell-brand__name { font: 700 14px/1.2 'Inter', sans-serif; color: var(--color-text-primary); white-space: nowrap; }
+.shell-brand__loc { font-size: 12.5px; color: var(--color-text-muted); }
+.shell-nav, .shell-pins { display: flex; flex-direction: column; gap: 2px; }
+.shell-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--sh-radius);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font: 500 14.5px/1.2 'Inter', sans-serif;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.shell-link:hover { background: var(--sh-hover); color: var(--color-text-primary); }
+.shell-link:focus-visible { outline: 2px solid var(--color-wcs-red); outline-offset: 1px; }
+.shell-link svg { flex: none; }
+.shell-link__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shell-link__letter {
+  width: 19px; height: 19px; flex: none; border-radius: 5px;
+  display: grid; place-items: center;
+  font: 700 11px 'Inter', sans-serif;
+  background: var(--color-text-primary); color: var(--color-surface);
+}
+.shell-link__ext { opacity: 0.4; }
+.shell-link--ghost { color: var(--color-text-muted); }
+.shell-heading {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 0; padding: 0 6px 6px 12px;
+  font: 600 11.5px 'Inter', sans-serif; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.shell-heading__add {
+  display: grid; place-items: center; width: 28px; height: 28px;
+  border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer;
+}
+.shell-heading__add:hover { background: var(--sh-hover); color: var(--color-text-primary); }
+.shell-badge {
+  min-width: 20px; height: 20px; padding: 0 6px; flex: none;
+  border-radius: 999px; background: var(--color-wcs-red); color: #fff;
+  font: 700 11px/20px 'Inter', sans-serif; text-align: center;
+}
+
+/* --- Top bar --------------------------------------------------------------- */
+.shell-top {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; gap: 12px;
+  height: 64px; padding: 0 28px;
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--color-border);
+}
+.shell-back {
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px 0 10px;
+  border: 1px solid var(--color-border); border-radius: var(--sh-radius);
+  background: var(--color-surface); color: var(--color-text-primary);
+  font: 600 13.5px 'Inter', sans-serif; cursor: pointer;
+}
+.shell-back:hover { border-color: var(--color-text-primary); }
+.shell-search {
+  flex: 1; max-width: 520px; height: 40px;
+  display: flex; align-items: center; gap: 10px; padding: 0 8px 0 12px;
+  border: 1px solid var(--color-border); border-radius: var(--sh-radius);
+  background: var(--color-surface); color: var(--color-text-muted);
+  font: 14px 'Inter', sans-serif; cursor: pointer; transition: border-color 0.15s ease;
+}
+.shell-search:hover { border-color: rgb(0 0 0 / 0.25); }
+.shell-search span { flex: 1; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shell-search kbd, .cmdk kbd {
+  font: 600 11px 'Inter', sans-serif; color: var(--color-text-muted);
+  border: 1px solid var(--color-border); border-radius: 6px; padding: 2px 6px; background: var(--color-bg);
+}
+.shell-top__right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.shell-top .shell-btn,
+.shell-top .press-nav__btn {
+  height: 38px; padding: 0 14px;
+  border: 1px solid var(--color-border); border-radius: var(--sh-radius);
+  background: var(--color-surface); color: var(--color-text-primary);
+  font: 600 13px 'Inter', sans-serif; letter-spacing: 0; text-transform: none; cursor: pointer;
+}
+.shell-top .shell-btn:hover,
+.shell-top .press-nav__btn:hover { border-color: var(--color-text-primary); color: var(--color-text-primary); background: var(--color-surface); }
+.shell-top .press-quick__btn {
+  height: 38px; padding: 0 14px; border: 0; border-radius: var(--sh-radius);
+  background: var(--color-wcs-red); color: #fff;
+  font: 600 13.5px 'Inter', sans-serif; font-style: normal; letter-spacing: 0; text-transform: none;
+}
+.shell-top .press-quick__btn:hover,
+.shell-top .press-quick__btn.is-open { background: var(--color-wcs-red-hover); }
+.shell-top .press-points {
+  height: 38px; border-radius: var(--sh-radius); border-color: var(--color-border); background: var(--color-surface);
+}
+
+/* Narrow desktops and the front-desk tablet: the sidebar becomes an icon rail. */
+@media (max-width: 1100px) {
+  :is([data-theme='press'], [data-theme='athletic']) { --shell-w: 76px; }
+  .shell-side { padding-inline: 12px; align-items: center; }
+  .shell-brand { padding: 4px 0; }
+  .shell-brand__text, .shell-link__label, .shell-link__ext, .shell-heading span { display: none; }
+  .shell-heading { justify-content: center; padding: 0 0 4px; }
+  .shell-link { justify-content: center; padding: 10px; width: 48px; }
+  .shell-link .shell-badge { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; font-size: 10px; line-height: 17px; padding: 0 4px; }
+  .shell-top { padding: 0 16px; }
+  .shell-search span { display: none; }
+  .shell-search { flex: 0 0 auto; }
+  .shell-top .press-points__unit { display: none; }
+}
+
+/* --- Home ------------------------------------------------------------------ */
+.home { max-width: 1240px; margin: 0 auto; padding: 36px 32px 0; display: flex; flex-direction: column; gap: 24px; }
+.home-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 400px); gap: 32px; align-items: end; }
+.home-eyebrow { margin: 0 0 12px; font: 600 13px 'Inter', sans-serif; color: var(--color-text-muted); }
+.home-title { margin: 0; font-size: clamp(44px, 5.4vw, 72px); line-height: 0.95; color: var(--color-text-primary); }
+.home-title em { font-style: inherit; color: var(--color-wcs-red); }
+.home-sub { margin: 14px 0 0; font-size: 16px; line-height: 1.5; color: var(--color-text-secondary); max-width: 56ch; }
+.home-hero__actions { display: flex; flex-direction: column; gap: 10px; }
+.home-search {
+  display: flex; align-items: center; gap: 12px; height: 58px; padding: 0 20px;
+  border: 1px solid var(--color-border); border-radius: var(--sh-card-radius);
+  background: var(--color-surface); color: var(--color-text-muted);
+  font: 500 16px 'Inter', sans-serif; text-align: left; cursor: pointer;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 30px rgb(0 0 0 / 0.05);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.home-search:hover { border-color: var(--color-text-primary); box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 14px 34px rgb(0 0 0 / 0.08); }
+.home-search svg { color: var(--color-wcs-red); }
+
+.home-stats {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--sh-card-radius); overflow: hidden;
+}
+.home-stat {
+  display: flex; flex-direction: column; gap: 6px; padding: 20px 24px;
+  border: 0; border-left: 1px solid var(--color-border); background: transparent;
+  color: inherit; font: inherit; text-align: left;
+}
+.home-stat:first-child { border-left: 0; }
+button.home-stat { cursor: pointer; transition: background 0.15s ease; }
+button.home-stat:hover { background: var(--sh-hover); }
+.home-stat__label { font: 600 12.5px 'Inter', sans-serif; color: var(--color-text-muted); }
+.home-stat__value { font-size: 40px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.home-stat__note { font-size: 12.5px; color: var(--color-text-muted); }
+.home-stat--accent .home-stat__value { color: var(--color-wcs-red); }
+
+.home-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.home-side { display: flex; flex-direction: column; gap: 24px; }
+.home-card, .home-apps {
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--sh-card-radius); padding: 20px 22px;
+}
+.home-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.home-card__head h2 { margin: 0; font-size: 18px; line-height: 1.1; color: var(--color-text-primary); }
+.home-link {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 0;
+  border: 0; background: none; color: var(--color-wcs-red);
+  font: 600 13px 'Inter', sans-serif; cursor: pointer; white-space: nowrap;
+}
+.home-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.home-agenda, .home-board { list-style: none; margin: 0; padding: 0; }
+.home-appt {
+  display: grid; grid-template-columns: 76px 12px minmax(0, 1fr) auto; align-items: center; gap: 14px;
+  padding: 14px 0; border-top: 1px solid var(--color-border);
+}
+.home-appt:first-child { border-top: 0; }
+.home-appt__time { font: 600 14px 'Inter', sans-serif; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.home-appt__dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid rgb(0 0 0 / 0.2); }
+.home-appt__main { display: flex; flex-direction: column; min-width: 0; }
+.home-appt__name { font: 600 15px 'Inter', sans-serif; color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-appt__meta { font-size: 13px; color: var(--color-text-muted); }
+.home-appt.is-past { opacity: 0.5; }
+.home-appt.is-past .home-appt__dot { background: var(--color-text-muted); border-color: var(--color-text-muted); }
+.home-appt.is-next .home-appt__dot {
+  background: var(--color-wcs-red); border-color: var(--color-wcs-red);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-wcs-red) 18%, transparent);
+}
+.home-tag {
+  padding: 4px 10px; border-radius: 999px; white-space: nowrap;
+  font: 600 12px 'Inter', sans-serif; background: var(--sh-hover); color: var(--color-text-secondary);
+}
+.home-appt.is-next .home-tag { background: var(--color-wcs-red); color: #fff; }
+
+.home-rank {
+  display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: center; gap: 10px;
+  margin: 0 -10px; padding: 10px; border-radius: var(--sh-radius); font-size: 14.5px; color: var(--color-text-primary);
+}
+.home-rank__n { font-weight: 700; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.home-rank__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-rank__pts { font-weight: 700; font-variant-numeric: tabular-nums; }
+.home-rank.is-me { background: color-mix(in srgb, var(--color-wcs-red) 9%, transparent); color: var(--color-wcs-red); font-weight: 600; }
+.home-rank.is-me .home-rank__n { color: inherit; }
+
+.home-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.home-shortcut, .home-app {
+  display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 9px 10px;
+  border: 1px solid var(--color-border); border-radius: calc(var(--sh-radius) + 2px);
+  background: var(--color-surface); color: var(--color-text-primary);
+  font: 600 13.5px 'Inter', sans-serif; text-align: left; text-decoration: none; cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.home-shortcut:hover, .home-app:hover { border-color: var(--color-text-primary); }
+.home-shortcut__icon {
+  width: 32px; height: 32px; flex: none; border-radius: 8px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--color-wcs-red) 9%, transparent); color: var(--color-wcs-red);
+}
+.home-shortcut__label, .home-app__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-letter {
+  width: 32px; height: 32px; flex: none; border-radius: 8px; display: grid; place-items: center;
+  background: var(--color-text-primary); color: var(--color-surface); font: 700 13px 'Inter', sans-serif;
+}
+.home-apps__row { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+
+.home-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 30px 0; color: var(--color-text-muted); font-size: 14px; }
+.home-empty p, .home-muted { margin: 0; color: var(--color-text-muted); font-size: 14px; }
+.home-skel i { display: block; height: 46px; margin-top: 8px; border-radius: var(--sh-radius); background: var(--sh-hover); }
+@media (prefers-reduced-motion: no-preference) {
+  .home-skel i { animation: home-pulse 1.1s ease-in-out infinite alternate; }
+}
+@keyframes home-pulse { to { opacity: 0.45; } }
+
+@media (max-width: 1100px) {
+  .home { padding: 24px 20px 0; }
+  .home-hero, .home-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* --- Command palette ------------------------------------------------------- */
+.cmdk-backdrop {
+  position: fixed; inset: 0; z-index: 210;
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 12vh 16px 16px; background: rgb(10 10 12 / 0.45);
+}
+.cmdk {
+  width: 100%; max-width: 640px; max-height: 70vh;
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--color-surface); border: 1px solid var(--color-border);
+  border-radius: var(--sh-card-radius); box-shadow: 0 30px 90px rgb(0 0 0 / 0.3);
+}
+.cmdk__input { display: flex; align-items: center; gap: 12px; height: 62px; padding: 0 18px; border-bottom: 1px solid var(--color-border); color: var(--color-wcs-red); }
+.cmdk__input input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 500 17px 'Inter', sans-serif; color: var(--color-text-primary); }
+.cmdk__input input::placeholder { color: var(--color-text-muted); }
+.cmdk__list { overflow-y: auto; padding: 6px 8px 10px; }
+.cmdk__group { margin: 10px 10px 4px; font: 600 11.5px 'Inter', sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
+.cmdk__item {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 8px 10px;
+  border: 0; border-radius: var(--sh-radius); background: transparent; color: var(--color-text-primary);
+  font: 500 14.5px 'Inter', sans-serif; text-align: left; cursor: pointer;
+}
+.cmdk__item.is-sel { background: var(--sh-hover); }
+.cmdk__icon { width: 30px; height: 30px; flex: none; border-radius: 8px; display: grid; place-items: center; background: var(--sh-hover); color: var(--color-wcs-red); }
+.cmdk__item.is-sel .cmdk__icon { background: var(--color-wcs-red); color: #fff; }
+.cmdk__letter { font: 700 13px 'Inter', sans-serif; color: inherit; }
+.cmdk__item:not(.is-sel) .cmdk__letter { color: var(--color-text-primary); }
+.cmdk__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmdk__desc { margin-left: auto; padding-left: 12px; font-size: 12.5px; color: var(--color-text-muted); white-space: nowrap; }
+.cmdk__ext { color: var(--color-text-muted); flex: none; }
+.cmdk__empty { margin: 0; padding: 28px; text-align: center; color: var(--color-text-muted); font-size: 14px; }
+.cmdk__foot { display: flex; gap: 18px; padding: 10px 18px; border-top: 1px solid var(--color-border); font-size: 12px; color: var(--color-text-muted); }
+.cmdk__foot kbd { margin-right: 3px; }
+
+/* ---- Press skin: editorial, hairlines, display face, one red --------------- */
+[data-theme='press'] {
+  --sh-radius: 4px;
+  --sh-card-radius: 4px;
+  --sh-hover: #f4f4f2;
+}
+[data-theme='press'] .shell-link.is-active { background: var(--press-band); color: var(--press-ink); font-weight: 600; }
+[data-theme='press'] .shell-link.is-active::before {
+  content: ''; position: absolute; left: -14px; top: 8px; bottom: 8px; width: 3px; background: var(--press-red);
+}
+[data-theme='press'] .shell-brand__name,
+[data-theme='press'] .home-stat__value,
+[data-theme='press'] .home-appt__time,
+[data-theme='press'] .home-rank__pts {
+  font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif; font-weight: 400;
+}
+[data-theme='press'] .shell-brand__name { text-transform: uppercase; font-size: 17px; letter-spacing: 0.02em; }
+[data-theme='press'] .home-stat__value { font-size: 50px; letter-spacing: 0.01em; }
+[data-theme='press'] .home-appt__time { font-size: 18px; }
+[data-theme='press'] .home-rank__pts { font-size: 18px; }
+[data-theme='press'] .home-title { font-size: clamp(56px, 7vw, 96px); line-height: 0.9; }
+[data-theme='press'] .home-card,
+[data-theme='press'] .home-apps,
+[data-theme='press'] .home-stats { box-shadow: none; }
+[data-theme='press'] .home-card__head { border-bottom: 2px solid var(--press-ink); padding-bottom: 8px; margin-bottom: 4px; }
+[data-theme='press'] .home-card__head h2 { font-size: 22px; }
+[data-theme='press'] .home-search { box-shadow: none; border-color: var(--press-ink); }
+[data-theme='press'] .home-tag { border-radius: 2px; }
+[data-theme='press'] .home-appt.is-next .home-dot,
+[data-theme='press'] .home-appt.is-next .home-appt__dot { box-shadow: none; }
+
+/* ---- Athletic skin: heavy italic condensed type, hard red, slanted blocks -- */
+[data-theme='athletic'] {
+  --sh-radius: 3px;
+  --sh-card-radius: 4px;
+  --sh-hover: #f1f1ef;
+}
+[data-theme='athletic'] .shell-side { border-right: 0; box-shadow: inset -3px 0 0 var(--ath-red); }
+[data-theme='athletic'] .shell-brand__name {
+  font-family: var(--ath-display); font-style: italic; font-weight: 800; font-size: 20px; text-transform: uppercase; letter-spacing: 0;
+}
+[data-theme='athletic'] .shell-link {
+  font-family: var(--ath-display); font-weight: 700; font-size: 17px; text-transform: uppercase; letter-spacing: 0.02em;
+}
+[data-theme='athletic'] .shell-link.is-active {
+  background: var(--ath-red); color: #fff;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+[data-theme='athletic'] .shell-link.is-active .shell-badge { background: #fff; color: var(--ath-red); }
+[data-theme='athletic'] .shell-heading { font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 14px; letter-spacing: 0.04em; }
+[data-theme='athletic'] .shell-top { border-bottom-color: var(--ath-line); }
+[data-theme='athletic'] .shell-top .press-quick__btn {
+  font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 16px; text-transform: uppercase;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); padding-inline: 20px;
+}
+[data-theme='athletic'] .home-title { font-size: clamp(56px, 7vw, 100px); line-height: 0.88; }
+[data-theme='athletic'] .home-eyebrow { font-family: var(--ath-display); font-weight: 800; font-size: 15px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ath-red); }
+[data-theme='athletic'] .home-stats { border: 0; background: var(--ath-ink); }
+[data-theme='athletic'] .home-stat { border-left-color: rgb(255 255 255 / 0.12); }
+[data-theme='athletic'] .home-stat__label { color: rgb(255 255 255 / 0.6); }
+[data-theme='athletic'] .home-stat__note { color: rgb(255 255 255 / 0.5); }
+[data-theme='athletic'] .home-stat__value {
+  font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 60px; color: #fff; letter-spacing: 0;
+}
+[data-theme='athletic'] button.home-stat:hover { background: rgb(255 255 255 / 0.06); }
+[data-theme='athletic'] .home-stat--accent { background: var(--ath-red); }
+[data-theme='athletic'] .home-stat--accent .home-stat__value { color: #fff; }
+[data-theme='athletic'] .home-stat--accent .home-stat__label,
+[data-theme='athletic'] .home-stat--accent .home-stat__note { color: rgb(255 255 255 / 0.8); }
+[data-theme='athletic'] button.home-stat--accent:hover { background: var(--ath-red-hover); }
+[data-theme='athletic'] .home-card__head h2 { font-size: 26px; }
+[data-theme='athletic'] .home-card__head h2::after {
+  content: ''; display: block; width: 32px; height: 4px; margin-top: 4px; background: var(--ath-red);
+}
+[data-theme='athletic'] .home-link { font-family: var(--ath-display); font-weight: 700; font-size: 15px; text-transform: uppercase; letter-spacing: 0.03em; }
+[data-theme='athletic'] .home-appt__time,
+[data-theme='athletic'] .home-rank__pts,
+[data-theme='athletic'] .home-rank__n {
+  font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 20px;
+}
+[data-theme='athletic'] .home-tag { border-radius: 2px; font-family: var(--ath-display); font-weight: 700; font-size: 13px; text-transform: uppercase; letter-spacing: 0.03em; }
+[data-theme='athletic'] .home-shortcut__label,
+[data-theme='athletic'] .home-app__label { font-family: var(--ath-display); font-weight: 700; font-size: 16px; text-transform: uppercase; letter-spacing: 0.01em; }
+[data-theme='athletic'] .home-shortcut:hover,
+[data-theme='athletic'] .home-app:hover { background: var(--ath-ink); border-color: var(--ath-ink); color: #fff; }
+[data-theme='athletic'] .home-shortcut:hover .home-shortcut__icon { background: var(--ath-red); color: #fff; }
+[data-theme='athletic'] .home-shortcut:hover .home-letter,
+[data-theme='athletic'] .home-app:hover .home-letter { background: var(--ath-red); }
+[data-theme='athletic'] .home-search { box-shadow: none; border: 2px solid var(--ath-ink); }
+
+/* Apps and Tools inside the shell: a page with a real title, not a board
+   pressed against the top bar. */
+.has-shell main.press-single { width: 100%; max-width: 1300px; margin: 0 auto; padding: 32px 32px 56px; }
+.has-shell .press-single .portal-section > p:first-child {
+  margin-bottom: 20px;
+  font-size: 44px;
+  line-height: 1;
+}
+[data-theme='athletic'] .has-shell .press-single .portal-section > p:first-child,
+[data-theme='athletic'].has-shell .press-single .portal-section > p:first-child { font-size: 52px; padding-bottom: 10px; background-size: 3.5rem 5px; }
+@media (max-width: 1100px) { .has-shell main.press-single { padding: 24px 20px 48px; } }
+
+/* --- Phone Home (ShellHome.jsx), Press and Athletic ------------------------ */
+.mh { padding: 14px 18px 24px; display: flex; flex-direction: column; gap: 16px; }
+.mh-top { display: flex; align-items: center; justify-content: space-between; padding-top: 6px; }
+.mh-eyebrow { font: 600 13px 'Inter', sans-serif; color: var(--color-text-muted); }
+.mh-avatar {
+  width: 38px; height: 38px; border-radius: 999px; border: 1px solid var(--color-border);
+  background: var(--color-surface); color: var(--color-text-primary); font: 700 13px 'Inter', sans-serif;
+}
+.mh-title { margin: 0; font-size: 52px; line-height: 0.95; color: var(--color-text-primary); }
+.mh-title em { font-style: inherit; color: var(--color-wcs-red); }
+.mh-sub { margin: -8px 0 0; font-size: 15px; color: var(--color-text-secondary); }
+.mh-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--color-border); border: 1px solid var(--color-border); border-radius: var(--sh-card-radius); overflow: hidden; }
+.mh-stat { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 0; background: var(--color-surface); text-align: left; font: inherit; color: inherit; }
+.mh-stat__v { font-size: 32px; line-height: 1; font-weight: 700; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.mh-stat__l { font: 600 12px 'Inter', sans-serif; color: var(--color-text-muted); }
+.mh-stat--accent .mh-stat__v { color: var(--color-wcs-red); }
+.mh-next {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%;
+  padding: 18px; border: 0; border-radius: var(--sh-card-radius);
+  background: var(--color-text-primary); color: #fff; text-align: left; font: inherit;
+}
+.mh-next__eyebrow { font: 700 12px 'Inter', sans-serif; color: #ff6b6b; letter-spacing: 0.02em; }
+.mh-next__name { font: 700 22px/1.15 'Inter', sans-serif; }
+.mh-next__meta { font-size: 14px; color: rgb(255 255 255 / 0.65); }
+.mh-next__cta { margin-top: 10px; padding: 10px 14px; border-radius: var(--sh-radius); background: var(--color-wcs-red); font: 600 14px 'Inter', sans-serif; }
+.mh-next--empty { background: var(--color-surface); color: var(--color-text-primary); border: 1px solid var(--color-border); }
+.mh-next--empty .mh-next__meta { color: var(--color-text-muted); }
+.mh-section { display: flex; flex-direction: column; gap: 8px; }
+.mh-h { margin: 6px 0 0; display: flex; align-items: baseline; gap: 8px; font-size: 20px; color: var(--color-text-primary); }
+.mh-h span { font: 600 13px 'Inter', sans-serif; color: var(--color-text-muted); }
+.mh-list { list-style: none; margin: 0; padding: 0 14px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--sh-card-radius); }
+.mh-row { display: flex; align-items: center; gap: 12px; min-height: 50px; border-top: 1px solid var(--color-border); font-size: 15px; color: var(--color-text-primary); }
+.mh-row:first-child { border-top: 0; }
+.mh-row__t { width: 68px; flex: none; font-weight: 600; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.mh-row__n { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mh-row__k { font: 600 11.5px 'Inter', sans-serif; padding: 3px 8px; border-radius: 999px; background: var(--sh-hover); color: var(--color-text-secondary); }
+.mh-row__p { font-weight: 700; font-variant-numeric: tabular-nums; }
+.mh-row.is-me { color: var(--color-wcs-red); }
+.mh-row.is-me .mh-row__t { color: inherit; }
+.mh-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mh-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 92px; padding: 12px 6px; border: 1px solid var(--color-border); border-radius: var(--sh-card-radius);
+  background: var(--color-surface); color: var(--color-text-primary); font: 600 13px 'Inter', sans-serif;
+}
+.mh-tile:active { background: var(--color-text-primary); color: #fff; }
+.mh-tile__i { width: 42px; height: 42px; border-radius: var(--sh-radius); display: grid; place-items: center; background: color-mix(in srgb, var(--color-wcs-red) 9%, transparent); }
+.mh-tile__i svg { width: 22px; height: 22px; }
+.mh-tile__l { text-align: center; line-height: 1.15; }
+
+[data-theme='press'] .mh-stat__v, [data-theme='press'] .mh-row__p { font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif; font-weight: 400; }
+[data-theme='press'] .mh-stat__v { font-size: 40px; }
+[data-theme='press'] .mh-title { font-size: 60px; }
+[data-theme='press'] .mh-next__name { font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif; font-weight: 400; text-transform: uppercase; font-size: 28px; }
+
+[data-theme='athletic'] .mh-eyebrow { font-family: var(--ath-display); font-weight: 800; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ath-red); }
+[data-theme='athletic'] .mh-title { font-size: 66px; line-height: 0.88; }
+[data-theme='athletic'] .mh-stats { background: rgb(255 255 255 / 0.12); border-color: var(--ath-ink); }
+[data-theme='athletic'] .mh-stat { background: var(--ath-ink); }
+[data-theme='athletic'] .mh-stat__v { font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 44px; color: #fff; }
+[data-theme='athletic'] .mh-stat__l { color: rgb(255 255 255 / 0.6); }
+[data-theme='athletic'] .mh-stat--accent { background: var(--ath-red); }
+[data-theme='athletic'] .mh-stat--accent .mh-stat__v { color: #fff; }
+[data-theme='athletic'] .mh-stat--accent .mh-stat__l { color: rgb(255 255 255 / 0.85); }
+[data-theme='athletic'] .mh-next { background: #fff; color: var(--ath-ink); border: 2px solid var(--ath-ink); }
+[data-theme='athletic'] .mh-next__eyebrow { font-family: var(--ath-display); font-weight: 800; font-size: 14px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ath-red); }
+[data-theme='athletic'] .mh-next__name { font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 34px; text-transform: uppercase; line-height: 1; }
+[data-theme='athletic'] .mh-next__meta { color: var(--color-text-muted); }
+[data-theme='athletic'] .mh-next__cta { font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 17px; text-transform: uppercase; color: #fff; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); padding-inline: 18px; }
+[data-theme='athletic'] .mh-h { font-size: 26px; }
+[data-theme='athletic'] .mh-row__t, [data-theme='athletic'] .mh-row__p { font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 18px; }
+[data-theme='athletic'] .mh-row__k { border-radius: 2px; font-family: var(--ath-display); font-weight: 700; font-size: 13px; text-transform: uppercase; }
+[data-theme='athletic'] .mh-tile__l { font-family: var(--ath-display); font-weight: 700; font-size: 15px; text-transform: uppercase; letter-spacing: 0.01em; }
+.mh-list--lb .mh-row__t { width: 30px; }

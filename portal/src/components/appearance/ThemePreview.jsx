@@ -14,6 +14,7 @@ export default function ThemePreview({ s }) {
         <div
           style={{
             color: s.ink, fontFamily: s.font, fontWeight: 800, fontSize: '18px',
+            fontStyle: s.italic ? 'italic' : 'normal',
             lineHeight: 1.05, textTransform: s.upper ? 'uppercase' : 'none',
             letterSpacing: s.upper ? '0.01em' : 0,
           }}

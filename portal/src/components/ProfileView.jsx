@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAppearancePrefs } from '../lib/useAppearancePrefs'
 import AppearanceControls from './appearance/AppearanceControls'
 import BackgroundPicker from './appearance/BackgroundPicker'
-import { getBackgroundPrefs, setBackgroundPrefs } from '../lib/theme'
+import { getBackgroundPrefs, setBackgroundPrefs, usesTopNav } from '../lib/theme'
 
 /**
  * Everyone's own appearance settings. Unlike the admin panel's copy of these
@@ -23,7 +23,7 @@ export default function ProfileView({ user, onBackgroundUrlChange }) {
   // Press paints a white ground and drops the photo (see App.jsx shellBg), so
   // the control would do nothing there. The pref is still stored, so switching
   // back to another theme restores whatever was chosen.
-  const themePaintsBackground = prefs.theme !== 'press'
+  const themePaintsBackground = !usesTopNav(prefs.theme)
 
   return (
     <div className="max-w-3xl mx-auto w-full px-6 py-6 space-y-6">
