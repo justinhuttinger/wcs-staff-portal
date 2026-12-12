@@ -1415,3 +1415,93 @@ button.home-stat:hover { background: var(--sh-hover); }
 [data-theme='athletic'] .mh-row__k { border-radius: 2px; font-family: var(--ath-display); font-weight: 700; font-size: 13px; text-transform: uppercase; }
 [data-theme='athletic'] .mh-tile__l { font-family: var(--ath-display); font-weight: 700; font-size: 15px; text-transform: uppercase; letter-spacing: 0.01em; }
 .mh-list--lb .mh-row__t { width: 30px; }
+
+/* --- Reporting, Press and Athletic ------------------------------------------
+   ReportingView and the ~35 report bodies are Tailwind-utility markup with no
+   shared component beyond StatBlock, so the skin is applied by scope: the
+   hooks (.rpt-*) carry the page chrome, and the generic rules below restyle
+   the utilities every report already uses (rounded cards, tables, big bold
+   numbers). Classic never matches any of this. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt {
+  --rpt-display: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif;
+  --rpt-radius: 4px;
+  max-width: 1400px; padding-top: 32px;
+}
+[data-theme='athletic'] .rpt { --rpt-display: var(--ath-display); --rpt-radius: 2px; }
+
+/* Flat, square cards with a hairline, no frosted glass. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt :is(.rounded-xl, .rounded-2xl, .rounded-lg) { border-radius: var(--rpt-radius); }
+:is([data-theme='press'], [data-theme='athletic']) .rpt :is(.rounded-md) { border-radius: 2px; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt :is(.shadow, .shadow-sm, .shadow-md, .shadow-lg) { box-shadow: none; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt .rpt-head { background: var(--color-surface); backdrop-filter: none; }
+
+/* Report nav: a quiet list with a red bar on the open report. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt-side > div { background: transparent; border: 0; padding: 0; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-group {
+  font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-text-muted);
+  padding-top: 14px;
+}
+:is([data-theme='press'], [data-theme='athletic']) .rpt-link { border-radius: 0; position: relative; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-link.is-active {
+  background: var(--color-surface); color: var(--color-text-primary); font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--color-wcs-red);
+}
+:is([data-theme='press'], [data-theme='athletic']) .rpt-link.is-active svg { color: var(--color-wcs-red); }
+
+/* Header: big display title over a 2px ink rule. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt .rpt-head { border: 0; border-bottom: 2px solid var(--press-ink); border-radius: 0; padding: 0 0 16px; background: transparent; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-title {
+  font-family: var(--rpt-display); font-weight: 400; font-size: 44px; line-height: 0.95;
+  text-transform: uppercase; letter-spacing: 0.01em;
+}
+[data-theme='athletic'] .rpt-title { font-weight: 800; font-style: italic; font-size: 50px; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-chip { border-radius: var(--rpt-radius); font-weight: 600; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-chip.is-active { background: var(--press-ink); border-color: var(--press-ink); color: #fff; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt input[type='date'],
+:is([data-theme='press'], [data-theme='athletic']) .rpt select { border-radius: var(--rpt-radius); background: var(--color-surface); }
+
+/* Section headings. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt :is(h3, h4).font-bold,
+:is([data-theme='press'], [data-theme='athletic']) .rpt-h {
+  font-family: var(--rpt-display); font-weight: 400; text-transform: uppercase;
+  letter-spacing: 0.02em; font-size: 20px; line-height: 1.05;
+}
+[data-theme='athletic'] .rpt :is(h3, h4).font-bold,
+[data-theme='athletic'] .rpt-h { font-weight: 800; font-style: italic; font-size: 22px; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-sechead { border-bottom: 1px solid var(--color-border); margin: 0 20px 14px; padding-left: 0; padding-right: 0; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-h::before {
+  content: ''; display: inline-block; width: 4px; height: 0.8em; margin-right: 10px;
+  background: var(--color-wcs-red); vertical-align: -0.04em;
+}
+[data-theme='athletic'] .rpt-h::before { transform: skewX(-12deg); }
+
+/* Headline numbers: the display face, left-aligned like a scoreboard. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt-stat { text-align: left; padding: 20px 22px; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-stat__l { font-weight: 600; letter-spacing: 0.08em; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-stat__v,
+:is([data-theme='press'], [data-theme='athletic']) .rpt :is(.text-2xl, .text-3xl, .text-4xl, .text-5xl):is(.font-bold, .font-extrabold, .font-black) {
+  font-family: var(--rpt-display); font-weight: 400; letter-spacing: 0.01em; font-variant-numeric: tabular-nums;
+}
+:is([data-theme='press'], [data-theme='athletic']) .rpt-stat__v { font-size: 48px; line-height: 1; }
+[data-theme='athletic'] .rpt-stat__v,
+[data-theme='athletic'] .rpt :is(.text-2xl, .text-3xl, .text-4xl, .text-5xl):is(.font-bold, .font-extrabold, .font-black) { font-weight: 800; font-style: italic; }
+
+/* Tables: no zebra fill, uppercase small heads over an ink rule. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt table thead { background: transparent; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt table thead tr { background: transparent; border-bottom: 2px solid var(--press-ink); }
+:is([data-theme='press'], [data-theme='athletic']) .rpt table thead th {
+  font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-primary);
+  background: transparent;
+}
+:is([data-theme='press'], [data-theme='athletic']) .rpt table tbody tr:hover { background: var(--press-band); }
+:is([data-theme='press'], [data-theme='athletic']) .rpt table td { font-variant-numeric: tabular-nums; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt table tfoot tr { border-top: 2px solid var(--press-ink); font-weight: 700; }
+
+@media (max-width: 1100px) {
+  :is([data-theme='press'], [data-theme='athletic']) .rpt-title { font-size: 34px; }
+}
+/* A drillable stat is a button around the cell; fill it so the grid's
+   hairline colour does not show above and below a shorter cell. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt :is(button, a):has(> .rpt-stat) { background: var(--color-surface); display: flex; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt :is(button, a) > .rpt-stat { flex: 1; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt button.rounded-full { border-radius: var(--rpt-radius); }

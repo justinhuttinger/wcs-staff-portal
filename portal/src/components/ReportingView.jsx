@@ -393,7 +393,7 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
         <button
           type="button"
           onClick={() => navigateToReport(reportKey)}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+          className={`rpt-link w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${active ? 'is-active' : ''} ${
             active
               ? 'bg-wcs-red/10 text-wcs-red'
               : 'text-text-primary hover:bg-bg'
@@ -409,9 +409,9 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
   }
 
   return (
-    <div className="w-full px-6 py-6 max-w-7xl mx-auto flex gap-6">
+    <div className="rpt w-full px-6 py-6 max-w-7xl mx-auto flex gap-6">
       {/* Left sidebar — grouped report nav */}
-      <aside className="w-56 flex-shrink-0 hidden md:block">
+      <aside className="rpt-side w-56 flex-shrink-0 hidden md:block">
         <div className="bg-surface rounded-xl border border-border p-2 sticky top-6 max-h-[calc(100vh_-_3rem)] overflow-y-auto">
           {onBack && (
             <button
@@ -450,7 +450,7 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
                   type="button"
                   onClick={() => toggleGroup(group.key)}
                   aria-expanded={expanded}
-                  className="w-full flex items-center justify-between gap-2 px-3 pt-1 pb-1.5 text-sm font-bold text-text-primary hover:text-wcs-red transition-colors"
+                  className="rpt-group w-full flex items-center justify-between gap-2 px-3 pt-1 pb-1.5 text-sm font-bold text-text-primary hover:text-wcs-red transition-colors"
                 >
                   <span className="truncate text-left">{group.label}</span>
                   <svg
@@ -477,7 +477,7 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
       {/* Main content pane */}
       <div className="flex-1 min-w-0">
       {/* Header card */}
-      <div className="relative z-20 bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-6">
+      <div className="rpt-head relative z-20 bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-6">
         {(() => {
           const showDateControls = activeReport !== 'pt-roster' && activeReport !== 'compliance' && activeReport !== 'payroll' && activeReport !== 'session-frequency' && activeReport !== 'meta-ads' && activeReport !== 'google-marketing' && activeReport !== 'marketing-scoreboard' && activeReport !== 'challenge'
           const showLocation = hasMultipleReportLocations
@@ -485,7 +485,7 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
             <>
               {/* Title row: report title + location selector on the same line */}
               <div className="flex items-center gap-3 mb-4">
-                <h2 className="text-xl font-bold text-text-primary">
+                <h2 className="rpt-title text-xl font-bold text-text-primary">
                   {activeReportTile?.label || currentGroup?.label || 'Reporting'}
                 </h2>
                 {activeReport && (
@@ -555,7 +555,7 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
                       <button
                         key={qr.key}
                         onClick={() => applyQuickRange(qr.key)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${
+                        className={`rpt-chip px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap ${activeQuick === qr.key ? 'is-active' : ''} ${
                           activeQuick === qr.key
                             ? 'bg-text-primary text-white border-text-primary'
                             : 'bg-bg text-text-muted border-border hover:text-text-primary'
@@ -599,7 +599,7 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
                         key={opt.slug}
                         type="button"
                         onClick={() => setLocationSlug(opt.slug)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors whitespace-nowrap ${
+                        className={`rpt-chip px-3 py-1.5 rounded-full text-xs font-medium border transition-colors whitespace-nowrap ${active ? 'is-active' : ''} ${
                           active
                             ? 'bg-wcs-red text-white border-wcs-red'
                             : 'bg-bg text-text-muted border-border hover:text-text-primary'
