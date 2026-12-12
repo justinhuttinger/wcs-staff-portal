@@ -61,14 +61,14 @@ function labelFontSize(label) {
 
 export function StatCell({ label, value, sub, valueClassName = '', className = '' }) {
   return (
-    <div className={`@container bg-surface p-6 text-center ${className}`}>
+    <div className={`rpt-stat @container bg-surface p-6 text-center ${className}`}>
       <p
-        className="leading-tight text-text-muted uppercase tracking-wide whitespace-nowrap"
+        className="rpt-stat__l leading-tight text-text-muted uppercase tracking-wide whitespace-nowrap"
         style={{ fontSize: labelFontSize(label) }}
       >
         {label}
       </p>
-      <p className={`text-4xl font-bold text-text-primary mt-2 ${valueClassName}`}>{value}</p>
+      <p className={`rpt-stat__v text-4xl font-bold text-text-primary mt-2 ${valueClassName}`}>{value}</p>
       {sub && <p className="text-[11px] text-text-muted mt-1">{sub}</p>}
     </div>
   )
@@ -103,8 +103,8 @@ export function ReportSection({ title, action, children, bodyClassName = 'px-5 s
   return (
     <div>
       {title && (
-        <div className="flex items-center gap-3 px-5 sm:px-6 pt-4 pb-3">
-          <h3 className="text-sm font-bold uppercase tracking-[0.12em] text-text-primary">{title}</h3>
+        <div className="rpt-sechead flex items-center gap-3 px-5 sm:px-6 pt-4 pb-3">
+          <h3 className="rpt-h text-sm font-bold uppercase tracking-[0.12em] text-text-primary">{title}</h3>
           {action}
         </div>
       )}

@@ -43,12 +43,14 @@ import './lib/ghlSession'
 import AnalyticsView from './components/AnalyticsView'
 import ProfileView from './components/ProfileView'
 import GlobalProgressBar from './components/GlobalProgressBar'
-import PortalNav from './components/PortalNav'
+import PortalNav, { navDestinations } from './components/PortalNav'
 import UserMenu from './components/UserMenu'
 import PinPicker from './components/PinPicker'
+import CommandPalette from './components/shell/CommandPalette'
+import PortalHome from './components/home/PortalHome'
 import QuickActions from './components/QuickActions'
 import PointsChip from './components/PointsChip'
-import { getTheme, THEME_EVENT, getBackgroundPrefs, DEFAULT_BACKGROUND, DEFAULT_BACKGROUND_DIM } from './lib/theme'
+import { getTheme, THEME_EVENT, getBackgroundPrefs, DEFAULT_BACKGROUND, DEFAULT_BACKGROUND_DIM, usesTopNav } from './lib/theme'
 import { getPinned, setPinned, togglePin, PINNED_EVENT } from './lib/pinnedTabs'
 import { swapTicketsForHub, HUB_PIN_SWAP_KEY } from './lib/hubPin'
 import { useOpenTicketCount } from './lib/useOpenTicketCount'
@@ -138,17 +140,33 @@ export default function App() {
   // It is the only theme that changes structure rather than just tokens, so it
   // needs to be live state here, not just an attribute on <html>.
   const [theme, setThemeState] = useState(getTheme)
-  const press = theme === 'press'
+  // Named for the theme that introduced it; true for every top-nav theme
+  // (Press and Athletic), see TOP_NAV_THEMES in lib/theme.js.
+  const press = usesTopNav(theme)
   // The signed URL for a gallery/upload background, from the same
   // GET /ui-preferences hydrateUiPrefs() makes. Kept in memory only — never
   // written to localStorage, since it expires after an hour.
   const [backgroundUrl, setBackgroundUrl] = useState(null)
   const [bgPrefs, setBgPrefs] = useState(getBackgroundPrefs)
-  // Which column the board shows when no other view is open. The Press nav's
-  // Apps and Tools tabs are both "home", differing only in this.
-  const [boardMode, setBoardMode] = useState('apps')
+  // What the top-nav shell shows when no other view is open: the Home
+  // dashboard, or one column of the board (Apps or Tools). All three are
+  // "home" in the isHome sense, differing only in this.
+  const [boardMode, setBoardMode] = useState('home')
   const [pinned, setPinnedState] = useState(getPinned)
   const [showPinPicker, setShowPinPicker] = useState(false)
+  // ⌘K / Ctrl+K search, top-nav themes only.
+  const [showPalette, setShowPalette] = useState(false)
+  useEffect(() => {
+    if (!press) return
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) {
+        e.preventDefault()
+        setShowPalette(o => !o)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [press])
   // Custom tiles, for the pin picker only. ToolGrid fetches these too; this is
   // a second read of a small endpoint rather than hoisting the board's whole
   // data flow up here just so a shortcut can be pinned.
@@ -794,14 +812,23 @@ export default function App() {
     } else if (key === 'leaderboard') {
       setShowLeaderboard(true)
     } else {
-      // 'apps' | 'tools' — both land on the board, showing one column each.
+      // 'home' | 'apps' | 'tools' — all land on the shell's home surface:
+      // the dashboard, or the board showing one column.
       setBoardMode(key)
     }
   }
 
+  // What ⌘K can reach: the nav destinations, then every Tool and App this
+  // person may open (PINNABLE carries the same gates as their tiles). A Tool
+  // closes whatever is open first, so search behaves like a tab, not a stack.
+  const paletteDestinations = navDestinations(user?.staff?.role).map(d => ({
+    key: 'go:' + d.key, label: d.label, icon: d.icon, kind: 'go', open: () => selectTab(d.key),
+  }))
+  const paletteCatalog = PINNABLE.map(p => (p.kind === 'app' ? p : { ...p, open: () => { handleBackToPortal(); p.open() } }))
+
 
   return (
-    <div className="min-h-screen bg-bg flex flex-col relative">
+    <div className={`min-h-screen bg-bg flex flex-col relative${press ? ' has-shell' : ''}`}>
       {user?.impersonating?.active && (
         <div className="sticky top-0 z-[100] flex items-center justify-center gap-3 bg-wcs-red text-white text-sm font-semibold px-4 py-2">
           <span>👁 Viewing as {user.impersonating.target.name} ({user.impersonating.target.role}) — read-only</span>
@@ -826,6 +853,7 @@ export default function App() {
           onAdmin={() => { handleBackToPortal(); setShowAdmin(true) }}
           onSignOut={handleLogout}
           onProfile={() => { window.location.hash = '#profile'; setShowProfile(true) }}
+          onSearch={() => setShowPalette(true)}
           userName={user?.staff?.display_name || user?.staff?.email}
           location={location}
           isAdmin={isAdmin}
@@ -1000,15 +1028,41 @@ export default function App() {
         <HubView onBack={() => setShowHub(false)} openTickets={openTickets}
           onOpenTickets={() => { setShowHub(false); setShowTicketsBoard(true) }} />
       ) : (
+        press && boardMode === 'home' ? (
+        <main className="flex-1 pb-12">
+          <PortalHome
+            theme={theme}
+            user={user}
+            location={location}
+            locationId={user.staff.locations?.find(l => l.is_primary)?.id}
+            catalog={paletteCatalog}
+            pins={pins}
+            onSearch={() => setShowPalette(true)}
+            onSelect={selectTab}
+            onOpenPicker={() => setShowPinPicker(true)}
+            showLeaderboard={!roleAtLeast(user?.staff?.role, 'corporate')}
+          />
+        </main>
+        ) : (
         <main className={`flex-1 flex items-start pt-1 pb-12${press ? ' press-single' : ''}`}>
           <ToolGrid only={press ? (boardMode === 'apps' ? 'apps' : 'tools') : undefined} exclude={press ? NAV_OWNED_TILES : undefined} driveInTools={press} abcUrl={abcUrl} location={location} visibleTools={user.visible_tools} locationId={user.staff.locations?.find(l => l.is_primary)?.id} onCalendar={() => setShowCalendar(true)} onTrainerAvail={() => setShowTrainerAvail(true)} onLeaderboard={() => setShowLeaderboard(true)} onHR={() => setShowHR(true)} onHelpCenter={() => setShowHelpCenter(true)} onTicketsBoard={() => setShowTicketsBoard(true)} onDrive={() => setShowDriveHub(true)} onCommunicationNotes={() => setShowCommunicationNotes(true)} onReporting={() => { window.location.hash = '#reporting'; setShowReporting(true) }} onMarketingSection={openMarketing} onEventCalendar={() => setShowEventCalendar(true)} onMemos={() => setShowMemos(true)} onInventory={() => setShowInventory(true)} onReceipts={canReceipts ? () => setShowReceipts(true) : undefined} onForms={() => setShowForms(true)} onQuizzes={() => setShowQuizzes(true)} onNps={() => setShowNps(true)} onGroupX={() => setShowGroupX(true)} onFacility={() => setShowFacility(true)} onTill={() => setShowTill(true)} onCoaching={() => setShowCoaching(true)} onTraining={() => setShowTraining(true)} onGhlScripts={() => setShowGhlScripts(true)} onAdsManager={() => setShowAdsManager(true)} onWorkflowTransfer={canWorkflowTransfer ? () => setShowWorkflowTransfer(true) : undefined} onHub={canHub ? () => setShowHub(true) : undefined} onProjects={canProjects ? () => setShowProjects(true) : undefined} userRole={user.staff?.role} userName={user.staff?.display_name || user.staff?.first_name || ''} marketingAddon={!!user.staff?.marketing_addon} marketingCaps={mAccess} customReports={user.staff?.custom_reports || []} />
         </main>
+        )
       )}
       </div>
 
       <p className="fixed bottom-2 right-3 text-[10px] font-medium text-white/80 bg-black/30 backdrop-blur-sm rounded px-2 py-0.5 select-none pointer-events-none">
         Portal v1.3.7{window.wcsElectron?.version ? ` · App v${window.wcsElectron.version}` : ''}
       </p>
+
+      {press && (
+        <CommandPalette
+          open={showPalette}
+          onClose={() => setShowPalette(false)}
+          destinations={paletteDestinations}
+          catalog={paletteCatalog}
+        />
+      )}
 
       {press && showPinPicker && (
         <PinPicker

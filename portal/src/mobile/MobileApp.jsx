@@ -42,7 +42,7 @@ import { marketingAccess } from '../config/marketingAccess'
 import {
   MobileAnalyticsHome, MobileAnalyticsReport, MobileFavoriteStar, reportHidesDates, reportLabel,
 } from './components/analytics/MobileAnalytics'
-import { getTheme, THEME_EVENT } from '../lib/theme'
+import { getTheme, THEME_EVENT, usesTopNav } from '../lib/theme'
 import { hydrateUiPrefs, startUiPrefsSync } from '../lib/uiPrefs'
 import { invalidate as invalidateApiCache } from '../lib/apiCache'
 import { LOCATION_BACKGROUNDS } from '../config/locations'
@@ -127,7 +127,7 @@ export default function MobileApp() {
   // picker and deliberately no push back up, which is why startUiPrefsSync is
   // not called. Mobile is a reader of this setting, not a second author of it.
   const [theme, setTheme] = useState(getTheme)
-  const press = theme === 'press'
+  const press = usesTopNav(theme) // Press and Athletic share this shell
 
   useEffect(() => {
     // hydrateUiPrefs applies the server row through setPrefs, which fires this
@@ -377,7 +377,7 @@ export default function MobileApp() {
     switch (route) {
       case 'home':
       case '':
-        return <HomeScreen user={user} navigate={navigate} onLogout={handleLogout} />
+        return <HomeScreen user={user} navigate={navigate} onLogout={handleLogout} topNav={press} theme={theme} />
       case 'reports':
         return (
           <div className="pt-4 px-4">
