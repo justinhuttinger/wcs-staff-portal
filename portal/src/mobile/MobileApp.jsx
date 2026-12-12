@@ -714,7 +714,7 @@ export default function MobileApp() {
         </>
       )}
       {/* Main content area — scrollable, between fixed header space and bottom nav */}
-      <div className="flex-1 overflow-y-auto relative z-10 pb-20">
+      <div className={`flex-1 overflow-y-auto relative z-10 pb-20 ${route.startsWith('reports') ? 'rpt rpt--m' : ''}`}>
         {renderView()}
       </div>
 
