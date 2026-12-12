@@ -86,7 +86,7 @@ export default function MobileReportShell({ title, children, user, hideDateRange
     <div className="flex flex-col min-h-0">
       <div className={flush
         ? 'bg-surface border-b border-border px-4 py-3 space-y-2'
-        : 'mx-4 mt-3 mb-2 bg-surface/95 backdrop-blur-sm rounded-2xl border border-border p-4 space-y-2'}>
+        : 'rpt-head mx-4 mt-3 mb-2 bg-surface/95 backdrop-blur-sm rounded-2xl border border-border p-4 space-y-2'}>
         {!flush && <h2 className="text-lg font-bold text-text-primary">{title}</h2>}
 
       {/* Location selector */}
@@ -106,7 +106,7 @@ export default function MobileReportShell({ title, children, user, hideDateRange
               <button
                 key={range.key}
                 onClick={() => handleRangeSelect(range.key)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
+                className={`rpt-chip px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${activeRange === range.key ? 'is-active' : ''} ${
                   activeRange === range.key
                     ? 'bg-wcs-red text-white'
                     : 'bg-surface border border-border text-text-secondary'

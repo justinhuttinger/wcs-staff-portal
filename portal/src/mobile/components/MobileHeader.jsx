@@ -8,7 +8,7 @@ import ReportInfoButton from '../../components/ReportInfoButton'
  */
 export default function MobileHeader({ title, subtitle, onBack, rightAction, info, flush = false }) {
   return (
-    <div className={`bg-surface px-4 py-3 flex items-center gap-3 ${
+    <div className={`m-head bg-surface px-4 py-3 flex items-center gap-3 ${
       flush ? 'border-b border-border' : 'border border-border shadow-sm rounded-2xl'
     }`}>
       {/* Back button */}
@@ -26,7 +26,7 @@ export default function MobileHeader({ title, subtitle, onBack, rightAction, inf
 
       {/* Title area */}
       <div className="flex-1 min-w-0 flex items-center gap-2">
-        <h1 className="text-lg font-semibold text-text-primary truncate">{title}</h1>
+        <h1 className="m-head__title text-lg font-semibold text-text-primary truncate">{title}</h1>
         {info && <ReportInfoButton info={info} />}
         {subtitle && (
           <p className="text-sm text-text-muted truncate">{subtitle}</p>

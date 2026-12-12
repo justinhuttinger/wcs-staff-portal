@@ -301,10 +301,10 @@ export default function ReportsHome({ onNavigate, user, activeGroup, onSelectGro
               <button
                 key={tile.key}
                 onClick={() => onNavigate(tile.key)}
-                className="bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform"
+                className="rpt-tile bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform"
               >
                 <div className="text-wcs-red mb-2">{tile.icon}</div>
-                <p className="text-sm font-semibold text-text-primary">{tile.label}</p>
+                <p className="rpt-tile__l text-sm font-semibold text-text-primary">{tile.label}</p>
                 <p className="text-xs text-text-muted mt-0.5">{tile.description}</p>
               </button>
             )
@@ -328,11 +328,11 @@ export default function ReportsHome({ onNavigate, user, activeGroup, onSelectGro
             <button
               key={key}
               onClick={() => onNavigate(key)}
-              className="col-span-2 bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform flex items-center gap-3"
+              className="rpt-tile col-span-2 bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform flex items-center gap-3"
             >
               <div className="text-wcs-red flex-shrink-0">{tile.icon}</div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-text-primary">{tile.label}</p>
+                <p className="rpt-tile__l text-sm font-semibold text-text-primary">{tile.label}</p>
                 <p className="text-xs text-text-muted mt-0.5">{tile.description}</p>
               </div>
             </button>
@@ -342,10 +342,10 @@ export default function ReportsHome({ onNavigate, user, activeGroup, onSelectGro
           <button
             key={group.key}
             onClick={() => onSelectGroup(group.key)}
-            className="bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform"
+            className="rpt-tile bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform"
           >
             <div className="text-wcs-red mb-2">{group.icon}</div>
-            <p className="text-sm font-semibold text-text-primary">{group.label}</p>
+            <p className="rpt-tile__l text-sm font-semibold text-text-primary">{group.label}</p>
             <p className="text-xs text-text-muted mt-0.5">{group.description}</p>
             <p className="text-[10px] text-text-muted mt-2 leading-snug">
               {group.reports.length} {group.reports.length === 1 ? 'report' : 'reports'}

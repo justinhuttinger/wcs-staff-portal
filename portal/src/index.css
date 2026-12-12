@@ -1505,3 +1505,51 @@ button.home-stat:hover { background: var(--sh-hover); }
 :is([data-theme='press'], [data-theme='athletic']) .rpt :is(button, a):has(> .rpt-stat) { background: var(--color-surface); display: flex; }
 :is([data-theme='press'], [data-theme='athletic']) .rpt :is(button, a) > .rpt-stat { flex: 1; }
 :is([data-theme='press'], [data-theme='athletic']) .rpt button.rounded-full { border-radius: var(--rpt-radius); }
+
+/* --- Phone: screen headers and Reports, Press and Athletic ----------------- */
+:is([data-theme='press'], [data-theme='athletic']) .m-head {
+  border-radius: 4px; box-shadow: none; background: var(--color-surface);
+}
+[data-theme='athletic'] .m-head { border-radius: 2px; }
+:is([data-theme='press'], [data-theme='athletic']) .m-head__title {
+  font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif; font-weight: 400;
+  font-size: 26px; line-height: 1; text-transform: uppercase; letter-spacing: 0.01em; padding-top: 2px;
+}
+[data-theme='athletic'] .m-head__title { font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 28px; }
+
+:is([data-theme='press'], [data-theme='athletic']) .rpt.rpt--m { max-width: none; padding-top: 0; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt--m .rpt-head {
+  padding: 4px 0 14px; margin-top: 8px; margin-bottom: 12px;
+}
+:is([data-theme='press'], [data-theme='athletic']) .rpt--m .rpt-chip { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-secondary); padding: 7px 12px; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt--m .rpt-chip.is-active { background: var(--press-ink); border-color: var(--press-ink); color: #fff; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt--m :is(.rounded-3xl) { border-radius: var(--rpt-radius); }
+:is([data-theme='press'], [data-theme='athletic']) .rpt--m input[type='date'] { background: var(--color-surface); }
+:is([data-theme='press'], [data-theme='athletic']) .rpt--m .bg-surface\/95:not(.rpt-head) { background: var(--color-surface); backdrop-filter: none; }
+/* The shell repeats the screen title the header already shows. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt--m .rpt-head > h2 { display: none; }
+/* Section labels drawn as little floating pills become plain headings. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt--m div:has(> h3:only-child) {
+  background: transparent; border: 0; box-shadow: none; padding-left: 0; backdrop-filter: none;
+}
+
+/* Reports hub tiles: flat, with the label in the display face. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt-tile { position: relative; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-tile:active { background: var(--press-ink); color: #fff; transform: none; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-tile:active * { color: #fff; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt-tile__l {
+  font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif; font-weight: 400;
+  font-size: 19px; line-height: 1.05; text-transform: uppercase; letter-spacing: 0.01em;
+}
+[data-theme='athletic'] .rpt-tile__l { font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 20px; }
+
+/* Report bodies on the phone: numbers in the display face; small uppercase
+   labels stay Inter so they read at 11px. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt--m :is(.text-xl, .text-2xl, .text-3xl, .text-4xl):is(.font-bold, .font-extrabold, .font-black) {
+  font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif; font-weight: 400; letter-spacing: 0.01em; font-variant-numeric: tabular-nums;
+}
+[data-theme='athletic'] .rpt--m :is(.text-xl, .text-2xl, .text-3xl, .text-4xl):is(.font-bold, .font-extrabold, .font-black) { font-family: var(--ath-display); font-weight: 800; font-style: italic; }
+:is([data-theme='press'], [data-theme='athletic']) .rpt--m :is(h2, h3).font-bold:not(.text-xs) {
+  font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; font-size: 19px;
+}
+[data-theme='athletic'] .rpt--m :is(h2, h3).font-bold:not(.text-xs) { font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 21px; }
