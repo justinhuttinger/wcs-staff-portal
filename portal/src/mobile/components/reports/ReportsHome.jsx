@@ -271,11 +271,11 @@ function getVisibleGroups(role, visibleTools) {
     .filter(g => g.reports.length > 0)
 }
 
-export default function ReportsHome({ onNavigate, user, activeGroup, onSelectGroup }) {
+export default function ReportsHome({ onNavigate, user, activeGroup, onSelectGroup, onAnalytics = null }) {
   const role = user?.staff?.role || 'team_member'
   const visibleGroups = getVisibleGroups(role, user?.visible_tools)
 
-  if (visibleGroups.length === 0) {
+  if (visibleGroups.length === 0 && !onAnalytics) {
     return (
       <div className="p-4">
         <MobileEmptyState>No reports available for your role.</MobileEmptyState>
@@ -321,6 +321,24 @@ export default function ReportsHome({ onNavigate, user, activeGroup, onSelectGro
   return (
     <div className="p-4">
       <div className="grid grid-cols-2 gap-3">
+        {/* Analytics sits under Reporting, as in the desktop sidebar. */}
+        {onAnalytics && (
+          <button
+            onClick={onAnalytics}
+            className="rpt-tile col-span-2 bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform flex items-center gap-3"
+          >
+            <div className="text-wcs-red flex-shrink-0">
+              <svg className="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6a7.5 7.5 0 1 0 7.5 7.5h-7.5V6Z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 10.5H21A7.5 7.5 0 0 0 13.5 3v7.5Z" />
+              </svg>
+            </div>
+            <div className="min-w-0">
+              <p className="rpt-tile__l text-sm font-semibold text-text-primary">Analytics</p>
+              <p className="text-xs text-text-muted mt-0.5">Company reports</p>
+            </div>
+          </button>
+        )}
         {standalone.map(key => {
           const tile = tilesById[key]
           if (!tile) return null

@@ -1491,7 +1491,7 @@ button.home-stat:hover { background: var(--sh-hover); }
 :is([data-theme='press'], [data-theme='athletic']) .rpt table thead tr { background: transparent; border-bottom: 2px solid var(--press-ink); }
 :is([data-theme='press'], [data-theme='athletic']) .rpt table thead th {
   font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-primary);
-  background: transparent;
+  background: var(--color-surface);
 }
 :is([data-theme='press'], [data-theme='athletic']) .rpt table tbody tr:hover { background: var(--press-band); }
 :is([data-theme='press'], [data-theme='athletic']) .rpt table td { font-variant-numeric: tabular-nums; }
@@ -1553,3 +1553,40 @@ button.home-stat:hover { background: var(--sh-hover); }
   font-family: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif; font-weight: 400; text-transform: uppercase; letter-spacing: 0.02em; font-size: 19px;
 }
 [data-theme='athletic'] .rpt--m :is(h2, h3).font-bold:not(.text-xs) { font-family: var(--ath-display); font-weight: 800; font-style: italic; font-size: 21px; }
+
+/* Analytics shares the Reporting skin (.rpt) but keeps its wider canvas. */
+:is([data-theme='press'], [data-theme='athletic']) .rpt.rpt--wide { max-width: 1800px; }
+
+/* Analytics sits under Reporting in the shell sidebar. */
+.shell-link--sub { padding-left: 34px; min-height: 36px; font-size: 13.5px; }
+.shell-link--sub svg { opacity: 0.8; }
+@media (max-width: 1100px) { .shell-link--sub { padding-left: 10px; } }
+
+/* --- Receipts, Press and Athletic (desktop and phone) ---------------------- */
+:is([data-theme='press'], [data-theme='athletic']) .rcp {
+  --rpt-display: 'WCSDisplay', 'Arial Narrow', 'Inter', sans-serif; --rpt-radius: 4px;
+}
+[data-theme='athletic'] .rcp { --rpt-display: var(--ath-display); --rpt-radius: 2px; }
+:is([data-theme='press'], [data-theme='athletic']) .rcp :is(.rounded-2xl, .rounded-xl, .rounded-lg) { border-radius: var(--rpt-radius); }
+:is([data-theme='press'], [data-theme='athletic']) .rcp :is(.shadow-sm, .shadow) { box-shadow: none; }
+:is([data-theme='press'], [data-theme='athletic']) .rcp .rpt-chip.is-active { background: var(--press-ink); border-color: var(--press-ink); color: #fff; }
+:is([data-theme='press'], [data-theme='athletic']) .rcp-stat__v,
+:is([data-theme='press'], [data-theme='athletic']) .rcp-amt {
+  font-family: var(--rpt-display); font-weight: 400; letter-spacing: 0.01em; font-variant-numeric: tabular-nums;
+}
+:is([data-theme='press'], [data-theme='athletic']) .rcp-stat__v { font-size: 26px; line-height: 1.05; margin-top: 2px; }
+:is([data-theme='press'], [data-theme='athletic']) .rcp-amt { font-size: 19px; }
+[data-theme='athletic'] .rcp-stat__v, [data-theme='athletic'] .rcp-amt { font-weight: 800; font-style: italic; }
+:is([data-theme='press'], [data-theme='athletic']) .rcp-row:active { transform: none; background: var(--press-band); }
+:is([data-theme='press'], [data-theme='athletic']) .rcp-snap {
+  font-family: var(--rpt-display); font-weight: 400; font-size: 22px; text-transform: uppercase; letter-spacing: 0.02em;
+}
+[data-theme='athletic'] .rcp-snap { font-weight: 800; font-style: italic; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+:is([data-theme='press'], [data-theme='athletic']) .rcp-h {
+  background: transparent; border: 0; box-shadow: none; padding: 0;
+  font-family: var(--rpt-display); font-weight: 400; font-size: 18px; letter-spacing: 0.02em;
+}
+[data-theme='athletic'] .rcp-h { font-weight: 800; font-style: italic; font-size: 20px; }
+:is([data-theme='press'], [data-theme='athletic']) .rcp-h::before {
+  content: ''; display: inline-block; width: 4px; height: 0.8em; margin-right: 8px; background: var(--color-wcs-red); vertical-align: -0.04em;
+}

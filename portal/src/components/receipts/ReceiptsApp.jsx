@@ -64,7 +64,7 @@ export default function ReceiptsApp({ Header, onBack }) {
 // --- Shared bits ------------------------------------------------------------
 
 function Shell({ children }) {
-  return <div className="pt-4 px-4 pb-8 space-y-3 max-w-5xl mx-auto w-full">{children}</div>
+  return <div className="rcp pt-4 px-4 pb-8 space-y-3 max-w-5xl mx-auto w-full">{children}</div>
 }
 
 function Card({ children, className = '' }) {
@@ -268,7 +268,7 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
         <>
           <div className="grid grid-cols-[1fr_auto] gap-2 md:hidden">
             <button onClick={() => cameraRef.current?.click()} disabled={uploading}
-              className="flex items-center justify-center gap-2 py-4 rounded-2xl bg-wcs-red text-white font-bold text-base shadow-sm active:scale-[0.99] transition-transform disabled:opacity-60">
+              className="rcp-snap flex items-center justify-center gap-2 py-4 rounded-2xl bg-wcs-red text-white font-bold text-base shadow-sm active:scale-[0.99] transition-transform disabled:opacity-60">
               <CameraIcon />
               {uploading ? 'Uploading…' : 'Snap a receipt'}
             </button>
@@ -357,7 +357,7 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
       <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
         {STATUS_FILTERS.map(s => (
           <button key={s.key} onClick={() => set({ status: s.key })}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg border whitespace-nowrap ${filters.status === s.key ? 'bg-wcs-red text-white border-wcs-red' : 'bg-surface text-text-muted border-border'}`}>
+            className={`rpt-chip px-3 py-1.5 text-xs font-semibold rounded-lg border whitespace-nowrap ${filters.status === s.key ? 'is-active ' : ''}${filters.status === s.key ? 'bg-wcs-red text-white border-wcs-red' : 'bg-surface text-text-muted border-border'}`}>
             {s.label}
           </button>
         ))}
@@ -456,7 +456,7 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
             <div key={i} className="space-y-2">
               {/* On a pill, not bare text: Classic paints a club photo behind
                   every view and loose dark text disappears into it. */}
-              {s.header && <h3 className="inline-block bg-surface/95 border border-border rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-text-primary shadow-sm">{s.header}</h3>}
+              {s.header && <h3 className="rcp-h inline-block bg-surface/95 border border-border rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide text-text-primary shadow-sm">{s.header}</h3>}
               {s.rows.map(r => <Row key={r.id} r={r} showPerson={everyone} onOpen={() => onOpen(r.id)} />)}
             </div>
           ))}
@@ -476,9 +476,9 @@ function List({ Header, onBack, meta, filters, setFilters, onOpen }) {
 function Stat({ label, value, sub, onClick }) {
   const Tag = onClick ? 'button' : 'div'
   return (
-    <Tag onClick={onClick || undefined} className="bg-surface border border-border rounded-2xl px-3 py-2.5 text-left">
+    <Tag onClick={onClick || undefined} className="rcp-stat bg-surface border border-border rounded-2xl px-3 py-2.5 text-left">
       <p className="text-[10px] font-semibold uppercase tracking-wide text-text-muted">{label}</p>
-      <p className="text-base font-bold text-text-primary truncate">{value}</p>
+      <p className="rcp-stat__v text-base font-bold text-text-primary truncate">{value}</p>
       {sub && <p className="text-[10px] text-text-muted truncate">{sub}</p>}
     </Tag>
   )
@@ -487,14 +487,14 @@ function Stat({ label, value, sub, onClick }) {
 function Row({ r, showPerson, onOpen }) {
   return (
     <button onClick={onOpen}
-      className="w-full text-left bg-surface border border-border rounded-2xl p-2.5 flex items-center gap-3 active:scale-[0.99] transition-transform">
+      className="rcp-row w-full text-left bg-surface border border-border rounded-2xl p-2.5 flex items-center gap-3 active:scale-[0.99] transition-transform">
       <div className="w-14 h-14 rounded-xl bg-bg border border-border overflow-hidden shrink-0 flex items-center justify-center text-text-muted">
         {r.thumb_url ? <img src={r.thumb_url} alt="" loading="lazy" className="w-full h-full object-cover" /> : <DocIcon className="w-6 h-6" />}
       </div>
       <div className="flex-1 min-w-0">
         <div className="flex items-center justify-between gap-2">
           <p className={`text-sm font-semibold truncate ${r.vendor ? 'text-text-primary' : 'text-text-muted italic'}`}>{r.vendor || 'Vendor not set'}</p>
-          <p className={`text-sm font-bold shrink-0 ${r.status === 'void' ? 'line-through text-text-muted' : 'text-text-primary'}`}>{fmtMoney(r.total)}</p>
+          <p className={`rcp-amt text-sm font-bold shrink-0 ${r.status === 'void' ? 'line-through text-text-muted' : 'text-text-primary'}`}>{fmtMoney(r.total)}</p>
         </div>
         <p className="text-[11px] text-text-muted truncate mt-0.5">
           {r.purchase_date ? fmtDay(r.purchase_date) : 'No date'}{r.purchase_time ? ` · ${fmtTime(r.purchase_time)}` : ''} · {r.location_name}

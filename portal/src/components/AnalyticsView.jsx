@@ -803,9 +803,9 @@ export default function AnalyticsView({ user, onBack, location, isAdmin, canAnal
   return (
     // Wider than ReportingView's max-w-7xl: these boards are deliberately
     // column-heavy, and squeezing them into 80rem makes every table scroll.
-    <div className="w-full px-6 py-6 max-w-[1800px] mx-auto flex gap-6">
+    <div className="rpt rpt--wide w-full px-6 py-6 max-w-[1800px] mx-auto flex gap-6">
       {/* Left sidebar */}
-      <aside className="w-56 flex-shrink-0 hidden md:block">
+      <aside className="rpt-side w-56 flex-shrink-0 hidden md:block">
         <div className="bg-surface rounded-xl border border-border p-2 sticky top-6 max-h-[calc(100vh_-_3rem)] overflow-y-auto">
           {onBack && (
             <button
@@ -1000,7 +1000,7 @@ export default function AnalyticsView({ user, onBack, location, isAdmin, canAnal
         {/* z-50 so the Filters popup inside this card clears the table's
             sticky header (z-30). z-20 here made the card its own stacking
             context and trapped the popup underneath the column headers. */}
-        <div className="relative z-50 bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-6">
+        <div className="rpt-head relative z-50 bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-6">
           <div className="flex items-center gap-3 mb-4">
             {onBack && (
               <button
@@ -1014,7 +1014,7 @@ export default function AnalyticsView({ user, onBack, location, isAdmin, canAnal
                 Back
               </button>
             )}
-            <h2 className="text-xl font-bold text-text-primary">{active?.label || 'Analytics'}</h2>
+            <h2 className="rpt-title text-xl font-bold text-text-primary">{active?.label || 'Analytics'}</h2>
             {/* The only way in or out of Favorites. Beside the title, because
                 that is where you are standing when you decide a report is
                 worth coming back to. */}
@@ -1184,7 +1184,7 @@ function ReportLink({ report, active, onSelect, indented = false, className = ''
     <button
       type="button"
       onClick={() => onSelect(report.key)}
-      className={`w-full px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${
+      className={`rpt-link w-full px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${active ? 'is-active' : ''} ${
         indented ? 'pl-6' : ''
       } ${className} ${active ? 'bg-wcs-red/10 text-wcs-red' : 'text-text-primary hover:bg-bg'}`}
     >

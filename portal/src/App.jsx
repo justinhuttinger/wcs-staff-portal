@@ -792,6 +792,7 @@ export default function App() {
   // puts the Back chip in the nav — see the invariant in PortalNav.
   const activeTab =
     showReporting ? 'reporting'
+    : showAnalytics ? 'analytics'
     : showCalendar ? 'calendar'
     : showLeaderboard ? 'leaderboard'
     : isHome ? boardMode
@@ -807,6 +808,8 @@ export default function App() {
     if (key === 'reporting') {
       window.location.hash = '#reporting'
       setShowReporting(true)
+    } else if (key === 'analytics') {
+      openAnalytics()
     } else if (key === 'calendar') {
       setShowCalendar(true)
     } else if (key === 'leaderboard') {
@@ -847,6 +850,7 @@ export default function App() {
         <PortalNav
           active={activeTab}
           onSelect={selectTab}
+          canAnalytics={canAnalytics}
           onBack={handleBackToPortal}
           pins={pins}
           onOpenPicker={() => setShowPinPicker(true)}
