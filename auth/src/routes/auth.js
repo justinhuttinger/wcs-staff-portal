@@ -107,7 +107,18 @@ router.post('/login', loginLimiter, async (req, res) => {
   })
 
   if (authError) {
-    return res.status(401).json({ error: 'Invalid email or password' })
+    res.status(401).json({ error: 'Invalid email or password' })
+    // Failed sign-ins show in Admin › Activity. Tie the row to the staff
+    // member when the email is one of ours; never store the password.
+    const triedEmail = String(email).trim().toLowerCase().slice(0, 200)
+    supabaseAdmin.from('staff').select('id').ilike('email', triedEmail.replace(/[%_\\]/g, '\\$&')).limit(1).maybeSingle()
+      .then(({ data }) => require('../services/auditLog').record(data?.id || null, 'session.login_failed', {
+        ip: req.ip,
+        target: triedEmail,
+        metadata: { reason: 'invalid credentials', known_account: !!data },
+      }))
+      .catch(() => {})
+    return
   }
 
   const { data: staff, error: staffError } = await supabaseAdmin

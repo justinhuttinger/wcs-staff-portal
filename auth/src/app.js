@@ -80,6 +80,9 @@ app.use('/workflow-maps', express.json({ limit: '2mb' }))
 app.use('/ghl-workflows', express.json({ limit: '5mb' }))
 app.use(express.json())
 app.use(cookieParser())
+// Admin › Activity: one audit_log row per signed-in write (and per sensitive
+// read). Runs after the response, never blocks it. ACTIVITY_TRACKING=off disables.
+app.use(require('./middleware/activityTracker')())
 
 // Health check
 app.get('/health', (req, res) => res.json({ status: 'ok' }))
