@@ -18,14 +18,12 @@ import { AddNoteModal, CancelModal, CreateAlertModal, FreezeModal, PaymentModal,
 import MemberPage from './abc/MemberPage'
 import FindMember from './abc/FindMember'
 import PointOfSale from './abc/PointOfSale'
-import Opportunities from './crm/Opportunities'
 import Calendars from './crm/Calendars'
 import { cartReducer, emptyCart } from './abc/cart'
 import { Blocker, Toasts, useToasts } from './abc/ui'
 
 const CONTACT_TABS = ['Smart Lists', 'Bulk Actions', 'Custom Fields', 'Tasks', 'Companies']
 const CONV_TABS = ['Conversations', 'Manual Actions', 'Snippets', 'Trigger Links', 'Settings']
-const OPP_TABS = ['Opportunities', 'Pipelines', 'Bulk Actions']
 const CAL_TABS = ['Calendar View', 'Appointment List View', 'Calendar Settings']
 
 // Practice GHL: a small router over the copied screens. Page, list paging and
@@ -83,9 +81,6 @@ function CrmWorkspace({ state, dispatch, startTab = 'dashboard' }) {
     header = { title: 'Conversations', tabs: CONV_TABS, activeTab: 'Conversations' }
     body = <Conversations key={route.id || 'inbox'} state={state} dispatch={dispatch} initialId={route.id || null}
       onOpenContact={(id) => openContact(id, -1, 'conversations', 'associations')} />
-  } else if (route.page === 'opportunities') {
-    header = { title: 'Opportunities', tabs: OPP_TABS, activeTab: 'Opportunities' }
-    body = <Opportunities state={state} dispatch={dispatch} now={now} onOpenContact={(id) => openContact(id, -1, 'opportunities', 'associations')} />
   } else if (route.page === 'calendars') {
     const calTab = route.tab || 'Calendar View'
     header = { title: 'Calendars', tabs: CAL_TABS, activeTab: calTab, onTab: (t) => go({ page: 'calendars', tab: t }) }
