@@ -4,6 +4,7 @@ import '../index.css'
 import { applyPrefs, getPrefs } from '../lib/theme'
 import { loadClubs } from '../config/locations'
 import BrandSplash, { shouldShowSplash } from './brand/BrandSplash'
+import { restoreNativeSession } from '../lib/nativeSession'
 
 // Same reason as desktop main.jsx: the pre-paint script in mobile.html sets
 // --portal-accent from localStorage but not its derived ink, so without this
@@ -24,7 +25,10 @@ function Boot() {
   const endSplash = useCallback(() => setSplash(false), [])
 
   useEffect(() => {
-    loadClubs()
+    // In the native app, put back a sign-in iOS cleared from web storage
+    // before api.js (imported with the app) reads the tokens.
+    restoreNativeSession()
+      .then(() => loadClubs())
       .then(() => import('./MobileApp'))
       .then(m => setApp(() => m.default))
   }, [])

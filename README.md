@@ -8,6 +8,7 @@ Locked kiosk-style staff portal for West Coast Strength's 7 Oregon locations.
 |-----------|-------------|
 | `portal/` | React + Vite + Tailwind web app — tool launcher homepage |
 | `launcher/` | Electron Windows app — keeps Chrome alive, idle timeout, tray icon |
+| `mobile-app/` | Capacitor iOS/Android app (WCS Staff) — wraps `/mobile`, built on Codemagic. See `mobile-app/README.md` |
 | `scripts/` | PowerShell scripts for Action1 RMM — Chrome lockdown + nightly cleanup |
 
 ## Quick Start

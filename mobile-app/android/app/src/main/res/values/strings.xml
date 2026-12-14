@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">WCS Staff</string>
+    <string name="title_activity_main">WCS Staff</string>
+    <string name="package_name">com.westcoaststrength.staff</string>
+    <string name="custom_url_scheme">com.westcoaststrength.staff</string>
+</resources>
