@@ -1,6 +1,7 @@
 import HubAdmin from './hub/HubAdmin'
 import ProjectsAdmin from './projects/ProjectsAdmin'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { logEvent } from '../lib/audit'
 import AdminStaffTab from './AdminStaffTab'
 import AdminTilesTab from './AdminTilesTab'
 import AdminRolesV2Tab from './AdminRolesV2Tab'
@@ -186,6 +187,13 @@ export default function AdminPanel({ onBack, isElectron, onLocationChange, userR
   // The Hub tile is only for the Hub's owner.
   const groupsForUser = canHub ? CATEGORY_GROUPS : CATEGORY_GROUPS.map(g => ({ ...g, tiles: g.tiles.filter(t => t.key !== 'hub') })).filter(g => g.tiles.length > 0)
   const [query, setQuery] = useState('')
+
+  // Admin › Activity: record which admin tool was opened.
+  useEffect(() => {
+    if (!activeSection) return
+    const tile = ALL_TILES.find(t => t.key === activeSection)
+    logEvent('view.admin.' + activeSection, { metadata: { label: 'Opened Admin › ' + (tile?.label || activeSection), area: 'Admin' } })
+  }, [activeSection])
 
   // Render active section content
   if (activeSection) {

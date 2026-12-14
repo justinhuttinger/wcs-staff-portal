@@ -525,6 +525,22 @@ export async function downloadStaffTemplate() {
   URL.revokeObjectURL(url)
 }
 
+// Admin - Activity log CSV export (same filters as /audit-log).
+export async function downloadActivityCsv(params = {}) {
+  const headers = {}
+  if (authToken) headers['Authorization'] = 'Bearer ' + authToken
+  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== null && v !== undefined && v !== ''))
+  const res = await fetch(API_URL + '/audit-log/export.csv?' + qs.toString(), { headers })
+  if (!res.ok) throw new Error('Failed to export activity')
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'activity-' + new Date().toISOString().slice(0, 10) + '.csv'
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
 // Admin - ABC Employee Roster export. Returns one .xlsx with a tab per
 // location for managers to mark who is still employed and who isn't.
 export async function downloadEmployeeRoster({ activeOnly = false, clubs = null } = {}) {
