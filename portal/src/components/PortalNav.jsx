@@ -159,7 +159,7 @@ export default function PortalNav({
 
         <button type="button" onClick={onSearch} className="shell-search">
           <Icon name="search" size={17} />
-          <span>Search tools, apps and pages</span>
+          <span>Search tools, apps, reports and pages</span>
           <kbd>{isMac ? '⌘' : 'Ctrl'} K</kbd>
         </button>
 

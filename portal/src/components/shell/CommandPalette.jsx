@@ -30,7 +30,7 @@ function score(item, q) {
   return 0
 }
 
-export default function CommandPalette({ open, onClose, destinations, catalog }) {
+export default function CommandPalette({ open, onClose, destinations, catalog, reports }) {
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(0)
   const inputRef = useRef(null)
@@ -55,12 +55,24 @@ export default function CommandPalette({ open, onClose, destinations, catalog })
     const tools = rank((catalog || []).filter(c => c.kind !== 'app'))
     const apps = rank((catalog || []).filter(c => c.kind === 'app'))
     const go = rank(destinations || [])
-    return [
+    // Reports only once something is typed: there are dozens, and an empty
+    // search is for the places people go every day.
+    const reporting = needle ? rank((reports || []).filter(r => r.kind === 'report')) : []
+    const analytics = needle ? rank((reports || []).filter(r => r.kind === 'analytics')) : []
+    const list = [
       { title: 'Go to', items: go },
       { title: 'Tools', items: needle ? tools : tools.slice(0, 6) },
       { title: 'Apps', items: needle ? apps : apps.slice(0, 6) },
+      { title: 'Reports', items: reporting },
+      { title: 'Analytics', items: analytics },
     ].filter(g => g.items.length)
-  }, [q, catalog, destinations])
+    // With a search typed, the group holding the closest match comes first, so
+    // Enter opens "Membership" for "member" rather than a tool that only
+    // mentions members in its description. Ties keep the order above.
+    if (!needle) return list
+    const best = (g) => score(g.items[0], needle)
+    return list.map((g, i) => ({ g, i })).sort((a, b) => best(b.g) - best(a.g) || a.i - b.i).map(x => x.g)
+  }, [q, catalog, destinations, reports])
 
   const flat = groups.flatMap(g => g.items)
 
@@ -95,7 +107,7 @@ export default function CommandPalette({ open, onClose, destinations, catalog })
             value={q}
             onChange={e => setQ(e.target.value)}
             onKeyDown={onKey}
-            placeholder="Search tools, apps and pages"
+            placeholder="Search tools, apps, reports and pages"
             aria-label="Search"
             aria-controls="cmdk-list"
             aria-activedescendant={flat[sel] ? 'cmdk-' + sel : undefined}

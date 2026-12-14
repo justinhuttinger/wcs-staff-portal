@@ -1788,10 +1788,21 @@ button.home-stat:hover { background: var(--sh-hover); }
 [data-theme='wcs'] .rpt-chip.is-active { background: var(--b-red); border-color: var(--b-red); color: #fff; }
 
 /* --- Desktop ---------------------------------------------------------------- */
-[data-theme='wcs'] .shell-side { background: var(--b-surface); border-right: 1px solid var(--b-border); }
+/* Black side menu, the book.westcoaststrength.com header colour. */
+[data-theme='wcs'] .shell-side { background: #18181b; border-right: 0; }
+[data-theme='wcs'] .shell-brand img { background: #fff; }
+[data-theme='wcs'] .shell-brand__name { color: #fff; letter-spacing: .04em; }
+[data-theme='wcs'] .shell-brand__loc { color: rgba(255,255,255,.55); }
+[data-theme='wcs'] .shell-side .shell-link { color: rgba(255,255,255,.72); }
+[data-theme='wcs'] .shell-side .shell-link:hover { background: rgba(255,255,255,.07); color: #fff; }
+[data-theme='wcs'] .shell-side .shell-link--ghost { color: rgba(255,255,255,.5); }
+[data-theme='wcs'] .shell-side .shell-link__letter { background: #fff; color: #18181b; }
+[data-theme='wcs'] .shell-side .shell-heading { color: rgba(255,255,255,.4) !important; }
+[data-theme='wcs'] .shell-side .shell-heading__add { color: rgba(255,255,255,.5); }
+[data-theme='wcs'] .shell-side .shell-heading__add:hover { background: rgba(255,255,255,.07); color: #fff; }
 [data-theme='wcs'] .shell-top { background: rgb(246 246 244 / 0.9); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-bottom: 1px solid var(--b-border); }
 [data-theme='wcs'] .shell-link { font-weight: 600; }
-[data-theme='wcs'] .shell-link.is-active { background: var(--b-canvas); color: var(--b-ink); }
+[data-theme='wcs'] .shell-link.is-active { background: rgba(255,255,255,.1); color: #fff; }
 [data-theme='wcs'] .shell-link.is-active svg { color: var(--b-red); }
 [data-theme='wcs'] .shell-link.is-active::before { display: none; }
 [data-theme='wcs'] .shell-heading { font-weight: 800; letter-spacing: 0.22em; color: var(--b-ink-faint); }

@@ -933,7 +933,10 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
               Its contents are the moreCells list above; it hides itself
               entirely when the user can see none of them. `last` keeps it at
               the end of the board under the Press theme's alphabetical sort. */}
-          {moreCells.length > 0 && (
+          {/* The WCS theme lists every tool on the board itself; the page
+              scrolls instead of hiding the rest behind More. */}
+          {theme === 'wcs' && moreCells}
+          {theme !== 'wcs' && moreCells.length > 0 && (
             <SvgTileButton onClick={() => setShowMore(true)} iconPath={TILE_ICONS.more}
               label="More" desc={moreCells.length === 1 ? '1 more tool' : `${moreCells.length} more tools`} last />
           )}

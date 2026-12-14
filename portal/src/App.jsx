@@ -5,7 +5,7 @@ import ResetPasswordScreen from './components/ResetPasswordScreen'
 import AdminPanel from './components/AdminPanel'
 import SaveCredentialToast from './components/SaveCredentialToast'
 import CalendarView from './components/CalendarView'
-import ReportingView from './components/ReportingView'
+import ReportingView, { reportingSearchList } from './components/ReportingView'
 import MarketingTrackerView from './components/MarketingTrackerView'
 import { marketingAccess } from './config/marketingAccess'
 import InventoryView from './components/InventoryView'
@@ -40,7 +40,7 @@ import { canUseProjects } from './config/projects'
 // Side effect: picks the GHL session out of #open/workflowTransfer?ghl=...
 // and wipes it from the address bar before anything else reads the hash.
 import './lib/ghlSession'
-import AnalyticsView from './components/AnalyticsView'
+import AnalyticsView, { ANALYTICS_REPORTS, ownerAllows } from './components/AnalyticsView'
 import ProfileView from './components/ProfileView'
 import GlobalProgressBar from './components/GlobalProgressBar'
 import PortalNav, { navDestinations } from './components/PortalNav'
@@ -827,6 +827,18 @@ export default function App() {
   const paletteDestinations = navDestinations(user?.staff?.role).map(d => ({
     key: 'go:' + d.key, label: d.label, icon: d.icon, kind: 'go', open: () => selectTab(d.key),
   }))
+  // Every report too, so search reaches a report in one step instead of
+  // Reporting first. Analytics reports follow the Analytics gate.
+  const paletteReports = [
+    ...reportingSearchList(user).map(r => ({
+      key: 'report:' + r.key, label: r.label, desc: r.desc ? 'Reporting · ' + r.desc : 'Reporting', icon: 'reporting', kind: 'report',
+      open: () => { handleBackToPortal(); window.location.hash = '#reporting/' + r.key; setShowReporting(true) },
+    })),
+    ...(canAnalytics ? ANALYTICS_REPORTS.filter(r => ownerAllows(r.key, user?.staff)).map(r => ({
+      key: 'analytics:' + r.key, label: r.label, desc: 'Analytics' + (r.desc ? ' · ' + r.desc : ''), icon: 'reporting', kind: 'analytics',
+      open: () => { handleBackToPortal(); window.location.hash = '#analytics/' + r.key; setShowAnalytics(true) },
+    })) : []),
+  ]
   const paletteCatalog = PINNABLE.map(p => (p.kind === 'app' ? p : { ...p, open: () => { handleBackToPortal(); p.open() } }))
 
 
@@ -1065,6 +1077,7 @@ export default function App() {
           onClose={() => setShowPalette(false)}
           destinations={paletteDestinations}
           catalog={paletteCatalog}
+          reports={paletteReports}
         />
       )}
 

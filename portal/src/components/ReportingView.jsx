@@ -148,6 +148,13 @@ function hasReportGrant(key, role, customReports, visibleTools) {
   return (visibleTools || []).includes(`report:${key}`)
 }
 
+// Every Reporting report this person may open, for the portal search. Same
+// grant rule as the report menu, so search never offers a report the menu hides.
+export function reportingSearchList(user) {
+  return getReportTilesForRole(user?.staff?.role, user?.staff?.custom_reports, user?.visible_tools)
+    .map(t => ({ key: t.key, label: t.label, desc: t.desc }))
+}
+
 // Find the group a report belongs to, if any.
 function findGroupForReport(reportKey) {
   return REPORT_GROUPS.find(g => g.reports.includes(reportKey)) || null
