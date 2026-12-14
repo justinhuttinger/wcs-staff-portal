@@ -168,23 +168,19 @@ test('free play CRM: tagged leads land on matching stages, members are won, extr
   assert.ok(w.appointments.length >= 30)
 })
 
-test('free play ABC: earlier check-ins and sales today, from background members, after opening', () => {
+test('free play ABC: earlier check-ins today, from background members, after opening', () => {
   const now = new Date('2026-12-14T19:30:00Z') // 11:30 AM club time
   const w = buildWorld(SANDBOXES.abc, Math.random, now)
   const refIds = new Set(w.members.filter(m => m.ref).map(m => m.id))
   assert.equal(w.checkins.length, SANDBOXES.abc.feed + SANDBOXES.abc.day_checkins)
   for (const c of w.checkins) assert.ok(clubParts(c.at).date === '2026-12-14' && clubParts(c.at).time >= '05:00')
   for (let i = 1; i < w.checkins.length; i++) assert.ok(Date.parse(w.checkins[i - 1].at) >= Date.parse(w.checkins[i].at), 'feed stays newest-first')
-  assert.equal(w.sales.length, SANDBOXES.abc.day_sales)
-  for (const s of w.sales) {
-    assert.ok(!s.member_id || !refIds.has(s.member_id))
-    assert.equal(new Set(s.lines.map(l => l.product_id)).size, s.lines.length)
-  }
+  for (const c of w.checkins) assert.ok(!refIds.has(c.member_id))
+  assert.equal(w.sales.length, 0)
 })
 
 test('before opening there is no earlier traffic, and nothing breaks', () => {
   const w = buildWorld(SANDBOXES.abc, Math.random, new Date('2026-12-14T12:00:00Z')) // 4 AM club time
-  assert.equal(w.sales.length, 0)
   assert.equal(w.checkins.length, SANDBOXES.abc.feed)
 })
 

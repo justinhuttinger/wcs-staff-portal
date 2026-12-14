@@ -106,6 +106,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   const [blocked, setBlocked] = useState(false)
   const [fresh, setFresh] = useState(-1) // index of the card that fades in
   const [cart, cartDispatch] = useReducer(cartReducer, undefined, () => emptyCart())
+  const [posItem, setPosItem] = useState(null) // Club Home item tile -> POS with it added
   const { toasts, push, fade } = useToasts()
   const timer = useRef(null)
 
@@ -145,8 +146,12 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
 
   let body
   if (tab === 'home') {
-    body = <ClubHome state={state} onNav={nav} onOpenMember={openMember}
-      onFind={() => openFind('view', {}, (m) => openMember(m.id))} />
+    body = (
+      <ClubHome state={state} member={byId(attended)} onNav={nav} onOpenMember={openMember}
+        onPickItem={(p) => { setPosItem({ id: p.id, n: Date.now() }); setTab('pos') }}
+        onPosMember={(m) => { if (m) cartDispatch({ type: 'set_member', member_id: m.id }); nav('pos') }}
+        onAddToEvent={(done) => openFind('select', {}, (m) => { setFind(null); busy(600, () => { done(); push(`${m.first_name} ${m.last_name} was added to the event.`, 'success') }) })} />
+    )
   } else if (tab === 'checkin') {
     const m = byId(attended)
     const current = latestCheckin(state)
@@ -158,7 +163,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
       : null
   } else if (tab === 'pos') {
     body = (
-      <PointOfSale state={state} cart={cart} cartDispatch={cartDispatch} busy={busy} toast={push}
+      <PointOfSale key={posItem?.n || 'pos'} initialItemId={posItem?.id || null} state={state} cart={cart} cartDispatch={cartDispatch} busy={busy} toast={push}
         openFindMember={(mode, prefill, onPick) => openFind(mode, prefill, (m) => { setFind(null); onPick(m) })}
         completeSale={(sale) => dispatch({ type: 'complete_sale', ...sale })} />
     )
@@ -172,7 +177,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
         <CheckInPanel state={state} fresh={fresh}
           onBarcode={(m) => checkIn(m, 'barcode')}
           onFind={(prefill) => openFind('checkin', prefill, (m) => checkIn(m, 'search'))}
-          onOpenMember={(id) => { setTab('checkin'); busy(600, () => setAttended(id)) }} />
+          onOpenMember={(id) => { if (tab === 'home') busy(600, () => setAttended(id)); else { setTab('checkin'); busy(600, () => setAttended(id)) } }} />
       )}
       overlay={(
         <>

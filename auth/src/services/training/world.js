@@ -297,19 +297,17 @@ function buildWorld(seedTemplate, rand = Math.random, now = new Date(), opts = {
     freezes: [],
     cancellations: [],
   }
-  addEarlierToday(world, seed, rand, now)
+  addEarlierCheckins(world, seed, rand, now)
   world.vars = buildVars(world)
   return world
 }
 
-// Free play's "today so far" for Club Home: day_checkins more check-ins and
-// day_sales POS sales between opening (5:00 AM club time) and the feed, from
-// background members only. Kept in the seed world, so graders (which only
-// look past the seed) never see them as the trainee's.
-function addEarlierToday(world, seed, rand, now) {
+// Free play's "today so far": day_checkins more check-ins between opening
+// (5:00 AM club time) and the feed, from background members only. Kept in the
+// seed world, so graders (which only look past the seed) never count them.
+function addEarlierCheckins(world, seed, rand, now) {
   const nCheckins = Number(seed.day_checkins || 0)
-  const nSales = Number(seed.day_sales || 0)
-  if (!nCheckins && !nSales) return
+  if (!nCheckins) return
   const open = Date.parse(clubTime(now, 0, '05:00'))
   const oldestFeed = Math.min(now.getTime(), ...world.checkins.map(c => Date.parse(c.at)))
   const span = oldestFeed - open
@@ -320,23 +318,6 @@ function addEarlierToday(world, seed, rand, now) {
   const earlier = Array.from({ length: nCheckins }, () => ({ member_id: pick(pool, rand).id, at: when(), via: rand() < 0.85 ? 'barcode' : 'search' }))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   world.checkins.push(...earlier) // feed stays newest-first
-  const shelf = world.products
-  if (!shelf.length) return
-  for (let i = 0; i < nSales; i++) {
-    const n = 1 + pickIndex(2, rand)
-    const ids = [...new Set(Array.from({ length: n }, () => pick(shelf, rand).id))]
-    const lines = ids.map(id => ({ product_id: id, qty: 1 + (rand() < 0.2 ? 1 : 0) }))
-    const walkIn = rand() < 0.3
-    world.sales.push({
-      id: `earlier-${i + 1}`,
-      member_id: walkIn ? null : pick(pool, rand).id,
-      lines,
-      tender: walkIn ? (rand() < 0.5 ? 'cash' : 'card') : (rand() < 0.7 ? 'card_on_file' : 'card'),
-      cash_tendered: null,
-      at: when(),
-    })
-  }
-  world.sales.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
 
 // Fill {{ref.field}} from world.vars. Unknown placeholders stay visible so a

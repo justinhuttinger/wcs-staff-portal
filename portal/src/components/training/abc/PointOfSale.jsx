@@ -210,7 +210,8 @@ function FindClubItem({ products, query, onQuery, onPick, onBack }) {
 }
 
 // ---------- the register ----------
-export default function PointOfSale({ state, cart, cartDispatch, busy, toast, openFindMember, completeSale }) {
+// initialItemId: an item tile clicked on Club Home, added once on arrival.
+export default function PointOfSale({ state, cart, cartDispatch, busy, toast, openFindMember, completeSale, initialItemId }) {
   const products = state.products || []
   const byId = useMemo(() => Object.fromEntries(products.map(p => [p.id, p])), [products])
   const member = cart.member_id ? (state.members || []).find(m => m.id === cart.member_id) : null
@@ -252,6 +253,11 @@ export default function PointOfSale({ state, cart, cartDispatch, busy, toast, op
       }
     })
   }
+
+  useEffect(() => {
+    const p = initialItemId && (state.products || []).find(x => x.id === initialItemId)
+    if (p) addItem(p)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const closeCommission = (rows) => {
     const m = modal

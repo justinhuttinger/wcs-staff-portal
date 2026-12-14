@@ -61,8 +61,7 @@ const ABC_SANDBOX = {
     { ref: 'bar1', category: 'PROTEIN BARS' },
   ],
   shelf: 'all', // the whole live drinks / snacks / bars catalog
-  day_checkins: 140, // Club Home: today's traffic so far (plus the feed)
-  day_sales: 18,
+  day_checkins: 140, // today's traffic so far (plus the feed)
 }
 
 const SANDBOXES = { crm: CRM_SANDBOX, abc: ABC_SANDBOX }
