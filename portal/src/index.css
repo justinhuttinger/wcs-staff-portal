@@ -1966,3 +1966,26 @@ button.home-stat:hover { background: var(--sh-hover); }
 [data-theme='wcs'] .rpt--m .rhub__h::before { content: ''; width: 4px; height: 22px; background: var(--b-red); border-radius: 2px; }
 .b-lb .b-card { padding-top: 6px; padding-bottom: 6px; }
 html.wcs-boot, html.wcs-boot body { background: #f6f6f4; }
+
+/* ── WCS shell: Recent, breadcrumb, shrink ── */
+.shell-crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; flex: none; max-width: 40%; font: 600 14px 'Inter', sans-serif; color: var(--color-text-muted); white-space: nowrap; }
+.shell-crumbs > button { border: 0; background: none; padding: 4px 2px; font: inherit; color: inherit; cursor: pointer; border-radius: 6px; }
+.shell-crumbs > button:hover { color: var(--color-text-primary); text-decoration: underline; text-underline-offset: 4px; }
+.shell-crumbs > span[aria-current] { color: var(--color-text-primary); font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.shell-crumbs__sep { color: var(--color-text-muted); opacity: .6; }
+.shell-crumbs + .shell-search { margin-left: auto; }
+.shell-recent { margin-bottom: 4px; }
+.shell-collapse { margin-top: auto; opacity: .75; }
+.shell-collapse:hover { opacity: 1; }
+html.shell-collapsed .shell-collapse svg { transform: rotate(180deg); }
+
+/* Shrunk by choice: the same icon rail narrow screens get. */
+html.shell-collapsed[data-theme='wcs'] { --shell-w: 76px; }
+html.shell-collapsed .shell-side { padding-inline: 12px; align-items: center; }
+html.shell-collapsed .shell-brand { padding: 4px 0; }
+html.shell-collapsed :is(.shell-brand__text, .shell-side .shell-link__label, .shell-link__ext, .shell-heading span) { display: none; }
+html.shell-collapsed .shell-heading { justify-content: center; padding: 0 0 4px; }
+html.shell-collapsed .shell-side .shell-link { justify-content: center; padding: 10px; width: 48px; }
+html.shell-collapsed .shell-link .shell-badge { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; font-size: 10px; line-height: 17px; padding: 0 4px; }
+html.shell-collapsed .shell-recent .shell-heading::after { content: ''; display: block; width: 18px; height: 1px; background: rgba(255,255,255,.25); }
+@media (max-width: 1100px) { .shell-collapse { display: none; } .shell-crumbs { max-width: 30%; } }

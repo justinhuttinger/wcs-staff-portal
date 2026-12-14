@@ -6,6 +6,7 @@ import AdminPanel from './components/AdminPanel'
 import SaveCredentialToast from './components/SaveCredentialToast'
 import CalendarView from './components/CalendarView'
 import ReportingView, { reportingSearchList } from './components/ReportingView'
+import { readRecents, pushRecent, saveRecents } from './lib/recents'
 import MarketingTrackerView from './components/MarketingTrackerView'
 import { marketingAccess } from './config/marketingAccess'
 import InventoryView from './components/InventoryView'
@@ -143,6 +144,21 @@ export default function App() {
   // Named for the theme that introduced it; true for every top-nav theme
   // (Press and Athletic), see TOP_NAV_THEMES in lib/theme.js.
   const press = usesTopNav(theme)
+  const wcs = theme === 'wcs'
+  // The hash names the open report; held in state so the breadcrumb and the
+  // Recent list follow it.
+  const [hash, setHash] = useState(() => window.location.hash)
+  useEffect(() => {
+    const on = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  const [recentKeys, setRecentKeys] = useState(readRecents)
+  const [navCollapsed, setNavCollapsed] = useState(() => { try { return localStorage.getItem('wcs-nav-collapsed') === '1' } catch { return false } })
+  useEffect(() => {
+    document.documentElement.classList.toggle('shell-collapsed', wcs && navCollapsed)
+    try { localStorage.setItem('wcs-nav-collapsed', navCollapsed ? '1' : '0') } catch { /* private mode */ }
+  }, [wcs, navCollapsed])
   // The signed URL for a gallery/upload background, from the same
   // GET /ui-preferences hydrateUiPrefs() makes. Kept in memory only — never
   // written to localStorage, since it expires after an hour.
@@ -586,6 +602,47 @@ export default function App() {
     return () => window.removeEventListener('wcs:open-workflow-transfer', open)
   }, [canWorkflowTransfer]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const openViewKey =
+    showDriveHub ? 'tool:drive'
+    : showMediaLibrary ? 'tool:media'
+    : showHR ? 'tool:hr'
+    : showHelpCenter ? 'tool:helpCenter'
+    : showTicketsBoard ? 'tool:ticketing'
+    : showTrainerAvail ? 'tool:trainerAvail'
+    : showGroupX ? 'tool:groupX'
+    : showFacility ? 'tool:facility'
+    : showTill ? 'tool:till'
+    : showCoaching ? 'tool:coaching'
+    : showTraining ? 'tool:training'
+    : showGhlScripts ? 'tool:ghlScripts'
+    : showCommunicationNotes ? 'tool:commNotes'
+    : showInventory ? 'tool:inventory'
+    : showReceipts ? 'tool:receipts'
+    : showForms ? 'tool:forms'
+    : showQuizzes ? 'tool:quizzes'
+    : showNps ? 'tool:nps'
+    : showMarketingTracker ? ({ tracker: 'tool:marketingTracker', needs: 'tool:marketingNeeds', research: 'tool:marketingResearch', workflows: 'tool:workflowMaps' }[marketingSection] || 'tool:marketingTracker')
+    : showEventCalendar ? 'tool:eventCalendar'
+    : showMemos ? 'tool:memos'
+    : showAdsManager ? 'tool:adsManager'
+    : showWorkflowTransfer ? 'tool:workflowTransfer'
+    : showHub ? 'tool:hub'
+    : showProjects ? 'tool:projects'
+    : showAnalytics ? 'tool:analytics'
+    : null
+
+  // Recent: the last tools and reports opened, newest first.
+  const reportSlug = showReporting && hash.startsWith('#reporting/') ? hash.slice('#reporting/'.length) : null
+  const analyticsSlug = showAnalytics && hash.startsWith('#analytics/') ? hash.slice('#analytics/'.length) : null
+  const currentKey = reportSlug ? 'report:' + reportSlug
+    : analyticsSlug ? 'analytics:' + analyticsSlug
+    : (openViewKey && openViewKey !== 'tool:analytics') ? openViewKey
+    : null
+  useEffect(() => {
+    if (!currentKey) return
+    setRecentKeys(prev => { const next = pushRecent(prev, currentKey); saveRecents(next); return next })
+  }, [currentKey])
+
   if (recovery) {
     return (
       <ResetPasswordScreen
@@ -757,34 +814,6 @@ export default function App() {
   // tab can light up when you are inside it.
   // Calendar, Leaderboard and Reporting are absent: they are fixed tabs, so
   // activeTab resolves them above without ever consulting this.
-  const openViewKey =
-    showDriveHub ? 'tool:drive'
-    : showMediaLibrary ? 'tool:media'
-    : showHR ? 'tool:hr'
-    : showHelpCenter ? 'tool:helpCenter'
-    : showTicketsBoard ? 'tool:ticketing'
-    : showTrainerAvail ? 'tool:trainerAvail'
-    : showGroupX ? 'tool:groupX'
-    : showFacility ? 'tool:facility'
-    : showTill ? 'tool:till'
-    : showCoaching ? 'tool:coaching'
-    : showTraining ? 'tool:training'
-    : showGhlScripts ? 'tool:ghlScripts'
-    : showCommunicationNotes ? 'tool:commNotes'
-    : showInventory ? 'tool:inventory'
-    : showReceipts ? 'tool:receipts'
-    : showForms ? 'tool:forms'
-    : showQuizzes ? 'tool:quizzes'
-    : showNps ? 'tool:nps'
-    : showMarketingTracker ? ({ tracker: 'tool:marketingTracker', needs: 'tool:marketingNeeds', research: 'tool:marketingResearch', workflows: 'tool:workflowMaps' }[marketingSection] || 'tool:marketingTracker')
-    : showEventCalendar ? 'tool:eventCalendar'
-    : showMemos ? 'tool:memos'
-    : showAdsManager ? 'tool:adsManager'
-    : showWorkflowTransfer ? 'tool:workflowTransfer'
-    : showHub ? 'tool:hub'
-    : showProjects ? 'tool:projects'
-    : showAnalytics ? 'tool:analytics'
-    : null
 
   // Which Press nav tab is lit. Apps and Tools are both "home" — they differ
   // only in which column of the board renders — so they fall out of boardMode.
@@ -841,6 +870,27 @@ export default function App() {
   ]
   const paletteCatalog = PINNABLE.map(p => (p.kind === 'app' ? p : { ...p, open: () => { handleBackToPortal(); p.open() } }))
 
+  const recentPool = [...paletteCatalog.filter(c => c.kind !== 'app'), ...paletteReports]
+  const recents = recentKeys
+    .filter(k => k !== currentKey)
+    .map(k => recentPool.find(c => c.key === k))
+    .filter(Boolean)
+    .slice(0, 3)
+
+  // Breadcrumb for the top bar: where you are, and one click back up.
+  const labelOf = (key) => recentPool.find(c => c.key === key)?.label
+  const crumbs = (() => {
+    if (showAdmin) return [{ label: 'Admin' }]
+    if (showProfile) return [{ label: 'Profile' }]
+    if (showReporting) return [{ label: 'Reporting', onClick: reportSlug ? () => selectTab('reporting') : undefined }, ...(reportSlug && labelOf('report:' + reportSlug) ? [{ label: labelOf('report:' + reportSlug) }] : [])]
+    if (showAnalytics) return [{ label: 'Reporting', onClick: () => selectTab('reporting') }, { label: 'Analytics', onClick: analyticsSlug ? () => selectTab('analytics') : undefined }, ...(analyticsSlug && labelOf('analytics:' + analyticsSlug) ? [{ label: labelOf('analytics:' + analyticsSlug) }] : [])]
+    if (showCalendar) return [{ label: 'Calendar' }]
+    if (showLeaderboard) return [{ label: 'Leaderboard' }]
+    if (openViewKey && labelOf(openViewKey)) return [{ label: 'Tools', onClick: () => selectTab('tools') }, { label: labelOf(openViewKey) }]
+    if (isHome) return [{ label: { home: 'Home', apps: 'Apps', tools: 'Tools' }[boardMode] || 'Home' }]
+    return null
+  })()
+
 
   return (
     <div className={`min-h-screen bg-bg flex flex-col relative${press ? ' has-shell' : ''}`}>
@@ -870,6 +920,10 @@ export default function App() {
           onSignOut={handleLogout}
           onProfile={() => { window.location.hash = '#profile'; setShowProfile(true) }}
           onSearch={() => setShowPalette(true)}
+          recents={wcs ? recents : undefined}
+          crumbs={wcs ? crumbs : undefined}
+          collapsed={wcs && navCollapsed}
+          onToggleCollapse={wcs ? () => setNavCollapsed(c => !c) : undefined}
           userName={user?.staff?.display_name || user?.staff?.email}
           location={location}
           isAdmin={isAdmin}
