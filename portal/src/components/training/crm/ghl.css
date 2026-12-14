@@ -631,3 +631,60 @@
 .gx-sts.showed { border-color: #75e0a7; background: #ecfdf3; color: #067647; }
 .gx-sts.noshow { border-color: #fec84b; background: #fffaeb; color: #b54708; }
 .gx-sts.cancelled { border-color: #fda29b; background: #fef3f2; color: #b42318; }
+
+/* ---------- Manual Actions (list from GHL help screenshots; chips, script
+   banner and Log call are the club's own custom JS) ---------- */
+.gx-ma { position: absolute; inset: 92px 0 0 0; overflow: auto; padding: 24px 24px 32px 24px; background: var(--gray-50); font-family: var(--inter); }
+.gx-ma-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.gx-ma-hd h1 { margin: 0; font: 700 24px/32px var(--inter); color: var(--gray-900); }
+.gx-ma-hd p { margin: 2px 0 0; font: 400 14px/20px var(--inter); color: var(--gray-600); }
+.gx-ma-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.gx-ma-chips button { height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--gray-300); background: #fff; font: 500 13px/18px var(--inter); color: var(--gray-700); }
+.gx-ma-chips button span { background: var(--gray-100); border-radius: 999px; padding: 0 7px; font-size: 11.5px; color: var(--gray-600); }
+.gx-ma-chips button.on { background: var(--p-600); border-color: var(--p-600); color: #fff; }
+.gx-ma-chips button.on span { background: rgba(255, 255, 255, .25); color: #fff; }
+.gx-ma-card { background: #fff; border: 1px solid var(--gray-200); border-radius: 8px; }
+.gx-ma-f { display: flex; gap: 16px; padding: 12px; border-bottom: 1px solid var(--gray-200); }
+.gx-mad { height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--gray-300); border-radius: 4px; background: #fff; font: 400 14px/20px var(--inter); color: var(--gray-900); color: var(--gray-700); }
+.gx-mad .trunc { flex: 1; text-align: left; }
+.gx-mad .ph { color: var(--gray-500); }
+.gx-mad svg { color: var(--gray-500); }
+.gx-ma-t { width: 100%; border-collapse: collapse; font: 400 14px/20px var(--inter); color: var(--gray-800); }
+.gx-ma-t th { text-align: left; padding: 12px 16px; font: 500 14px/20px var(--inter); color: var(--gray-700); background: var(--gray-50); border-bottom: 1px solid var(--gray-200); }
+.gx-ma-t td { padding: 10px 16px; border-bottom: 1px solid var(--gray-200); white-space: nowrap; }
+.gx-ma-t th + th, .gx-ma-t td + td { border-left: 1px solid var(--gray-200); }
+.gx-ma-t .cb { width: 44px; padding: 0 12px; text-align: center; }
+.gx-ma-t input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--p-600); }
+.gx-ma-c { display: inline-flex; align-items: center; gap: 8px; }
+.gx-ma-del { color: var(--gray-700); display: grid; place-items: center; }
+.gx-ma-del:hover { color: #d92d20; }
+.gx-ma-pg { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 12px; }
+.gx-ma-pg button { height: 28px; padding: 0 10px; border: 1px solid var(--gray-200); border-radius: 4px; background: #fff; font: 400 13px/18px var(--inter); color: var(--gray-700); }
+.gx-ma-pg button:disabled { color: var(--gray-300); }
+.gx-ma-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 56px 0; font: 400 14px/20px var(--inter); color: var(--gray-500); }
+.gx-ma-empty span { width: 52px; height: 52px; border-radius: 50%; border: 3px solid #12b76a; color: #12b76a; display: grid; place-items: center; margin-bottom: 8px; }
+.gx-ma-empty b { font: 600 22px/30px var(--inter); color: var(--gray-900); }
+
+.gx-ma-run { position: absolute; inset: 92px 0 0 0; display: flex; flex-direction: column; }
+.gx-ma-run .ghl-cd { position: relative; top: auto; left: auto; right: auto; bottom: auto; flex: 1; min-height: 0; }
+.gx-cb { flex-shrink: 0; background: #101828; color: #fff; font-family: var(--inter); z-index: 5; }
+.gx-cb-row { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
+.gx-cb-row .sp { flex: 1; }
+.gx-dial { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 5px; border-radius: 999px; background: #1d2939; max-width: 320px; font-size: 13px; }
+.gx-dial b { font-weight: 600; }
+.gx-dial > span:not(.ghl-av) { color: #98a2b3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gx-dial.connected > span:not(.ghl-av) { color: #75e0a7; }
+.gx-dial button { width: 26px; height: 26px; border-radius: 50%; background: #f04438; color: #fff; display: grid; place-items: center; transform: rotate(135deg); }
+.gx-cb-wf { font: 500 13px/18px var(--inter); color: #d0d5dd; background: #344054; border-radius: 6px; padding: 3px 8px; white-space: nowrap; }
+.gx-cb-log { display: inline-flex; align-items: center; gap: 6px; }
+.gx-cb-log b { font: 600 13px/18px var(--inter); color: #d0d5dd; margin-right: 2px; }
+.gx-cb-log button { height: 30px; padding: 0 12px; border-radius: 6px; background: #344054; color: #fff; font: 600 13px/18px var(--inter); }
+.gx-cb-log button:hover { background: #475467; }
+.gx-cb-log button.an { background: #079455; } .gx-cb-log button.an:hover { background: #067647; }
+.gx-cb-log button.ni { background: #b42318; } .gx-cb-log button.ni:hover { background: #912018; }
+.gx-cb-left { font: 400 12px/16px var(--inter); color: #98a2b3; white-space: nowrap; }
+.gx-cb-x { height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid #475467; color: #d0d5dd; font: 500 12.5px/18px var(--inter); }
+.gx-cb-script { display: flex; gap: 12px; align-items: flex-start; padding: 2px 16px 10px; }
+.gx-cb-script button { flex-shrink: 0; font: 500 12px/20px var(--inter); color: #84adff; }
+.gx-cb-script p { margin: 0; font: 400 14px/21px var(--inter); color: #f2f4f7; max-width: 1100px; }
+.gx-cb-script.min { padding-bottom: 6px; }

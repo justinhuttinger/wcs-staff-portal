@@ -19,6 +19,8 @@ import MemberPage from './abc/MemberPage'
 import FindMember from './abc/FindMember'
 import PointOfSale from './abc/PointOfSale'
 import Calendars from './crm/Calendars'
+import { CallBar, ManualActionsList } from './crm/ManualActions'
+import { nextInQueue } from './crm/manualActions'
 import { cartReducer, emptyCart } from './abc/cart'
 import { Blocker, Toasts, useToasts } from './abc/ui'
 
@@ -48,6 +50,7 @@ function CrmWorkspace({ state, dispatch, startTab = 'dashboard' }) {
   const onNav = (key) => { if (key === 'contacts') toList('back'); else go({ page: key }) }
   const openContact = (id, index, from = 'list', view = 'associations') => go({ page: 'contact', id, index, from, view })
   const openSearch = useCallback(() => setSearching(true), [])
+  const convTab = (t) => { if (t === 'Conversations') go({ page: 'conversations' }); else if (t === 'Manual Actions') go({ page: 'manual' }) }
 
   const filtered = useMemo(() => listFor(rows, list.view, list.q), [rows, list.view, list.q])
   let body
@@ -77,8 +80,27 @@ function CrmWorkspace({ state, dispatch, startTab = 'dashboard' }) {
     } else {
       body = <ContactsList rows={rows} now={now} list={list} setList={setList} loadKind={listLoad.kind} loadKey={listLoad.key} onOpen={(id, i) => openContact(id, i)} />
     }
+  } else if (route.page === 'manual' || route.page === 'manual_run') {
+    header = { title: 'Conversations', tabs: CONV_TABS, activeTab: 'Manual Actions', onTab: convTab }
+    active = 'conversations'
+    const next = route.page === 'manual_run' ? nextInQueue(state.manual_actions, route.queue, route.i) : null
+    const row = next && rows.find(r => r.contact.id === next.action.contact_id)
+    if (next && row) {
+      const left = route.queue.slice(next.index).filter(id => state.manual_actions.find(a => a.id === id)?.status === 'pending').length
+      body = (
+        <div className="gx-ma-run">
+          <CallBar key={next.action.id} action={next.action} contact={row.contact} left={left} dispatch={dispatch}
+            onLogged={() => go({ ...route, i: next.index + 1 })} onExit={() => go({ page: 'manual' })} />
+          <ContactDetail key={row.contact.id} state={state} contact={row.contact} created={row.created} from="manual_actions"
+            view={'view' in route ? route.view : 'notes'} setView={(v) => setRoute(r => ({ ...r, view: v }))}
+            onBack={() => go({ page: 'manual' })} dispatch={dispatch} />
+        </div>
+      )
+    } else {
+      body = <ManualActionsList state={state} dispatch={dispatch} onStart={(queue) => go({ page: 'manual_run', queue, i: 0 })} />
+    }
   } else if (route.page === 'conversations') {
-    header = { title: 'Conversations', tabs: CONV_TABS, activeTab: 'Conversations' }
+    header = { title: 'Conversations', tabs: CONV_TABS, activeTab: 'Conversations', onTab: convTab }
     body = <Conversations key={route.id || 'inbox'} state={state} dispatch={dispatch} initialId={route.id || null}
       onOpenContact={(id) => openContact(id, -1, 'conversations', 'associations')} />
   } else if (route.page === 'calendars') {

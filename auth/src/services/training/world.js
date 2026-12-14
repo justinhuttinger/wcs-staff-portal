@@ -253,6 +253,7 @@ function buildManualActions(seed, contacts, rand, now) {
   const add = (c, workflow, minutes) => out.push({
     id: crypto.randomUUID(), contact_id: c.id, workflow: String(workflow), type: 'call',
     created_at: ago(now, minutes), status: 'pending',
+    assigned_to: rand() < 0.35 ? 'me' : null, // 'me' = the trainee's own user
   })
   for (const a of seed.manual_actions || []) {
     const c = byRef[a.ref]

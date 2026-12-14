@@ -42,6 +42,7 @@ const EXTRA = {
   note: { vb: '0 0 24 24', mode: 'stroke', body: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM14 2v6h6M16 13H8M16 17H8"/>' },
   checkSq: { vb: '0 0 24 24', mode: 'stroke', body: '<path d="m9 11 3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
   calPlus: { vb: '0 0 24 24', mode: 'stroke', body: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/>' },
+  trash: { vb: '0 0 24 24', mode: 'stroke', body: '<path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6h14z"/>' },
   upload: { vb: '0 0 24 24', mode: 'stroke', body: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>' },
 }
 
