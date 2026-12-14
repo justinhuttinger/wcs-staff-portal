@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icon, { iconFor } from './icons'
+import AppMark from './AppMark'
 
 // ⌘K / Ctrl+K search over everything the person can open: the nav
 // destinations, every Tool and App they are allowed (the same PINNABLE catalog
@@ -136,7 +137,7 @@ export default function CommandPalette({ open, onClose, destinations, catalog, r
                   >
                     <span className="cmdk__icon">
                       {item.kind === 'app'
-                        ? <span className="cmdk__letter">{item.label[0]}</span>
+                        ? <AppMark item={item} className="cmdk__letter" />
                         : <Icon name={iconFor(item)} size={17} />}
                     </span>
                     <span className="cmdk__label">{item.label}</span>
