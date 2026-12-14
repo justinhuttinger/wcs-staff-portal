@@ -2,13 +2,13 @@
 // (day / week / month), the Book Appointment dialog, and the Appointment List
 // View with its inline status dropdown. Everything goes through the sim's
 // book / reschedule / set-status actions, so the contact page shows the same.
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { CALENDARS, clubParts } from '../sim/clubTime'
 import { Icon } from './icons'
 import { Avatar, Menu, useOutside } from './ui'
 import { APPT_LABEL, fullName } from './crmData'
 import { ContactPicker, Field, GModal, Select } from './Form'
-import { DOW, apptTitle, dayNum, fmt12, lanes, listView, monthDays, rangeLabel, slots, step, tiles, toIso, weekDays } from './calendarData'
+import { DOW, apptTitle, blockTiles, dayNum, fmt12, lanes, listView, monthDays, rangeLabel, slots, step, tiles, toIso, weekDays } from './calendarData'
 
 const START_H = 6
 const END_H = 21
@@ -29,32 +29,71 @@ function Dd({ label, value, options, onPick, blue, width = 150 }) {
   )
 }
 
-function BookDialog({ init, contacts, onClose, onSave }) {
+// Half-hour times for blocked off time, 6:00 AM to 9:00 PM.
+const BLOCK_TIMES = Array.from({ length: 31 }, (_, i) => { const n = 6 * 60 + i * 30; return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}` })
+
+function BlockForm({ f, set }) {
+  return (
+    <>
+      <Field label="Title"><input className="gx-in" placeholder="(eg) Staff meeting" value={f.title} onChange={(e) => set('title')(e.target.value)} aria-label="Block title" /></Field>
+      <Field label="Calendar"><Select value={f.calendar} onChange={set('calendar')} options={[['all', 'All calendars'], ...Object.entries(CALENDARS).map(([k, c]) => [k, c.name])]} aria-label="Block calendar" /></Field>
+      <div className="gx-row2">
+        <Field label="Date" half><input className="gx-in" type="date" value={f.date} onChange={(e) => set('date')(e.target.value)} aria-label="Block date" /></Field>
+        <div className="gx-row2 half" style={{ flex: 1 }}>
+          <Field label="From" half><Select value={f.from} onChange={set('from')} options={BLOCK_TIMES.slice(0, -1).map(t => [t, fmt12(t)])} aria-label="From" /></Field>
+          <Field label="To" half><Select value={f.to} onChange={set('to')} options={BLOCK_TIMES.slice(1).map(t => [t, fmt12(t)])} aria-label="To" /></Field>
+        </div>
+      </div>
+      <div className="gx-hint">No one can book these calendars during blocked off time. Pacific Time.</div>
+      {f.to <= f.from && <div className="gx-hint" style={{ color: '#d92d20' }}>End time must be after the start time.</div>}
+    </>
+  )
+}
+
+function BookDialog({ init, contacts, onClose, onSave, onSaveBlock, onDeleteBlock }) {
   const editing = !!init.id
+  const [mode, setMode] = useState(init.mode || 'appt')
   const [f, setF] = useState(() => ({ calendar: 'tour', title: '', status: 'confirmed', contact_id: '', ...init }))
+  const [b, setB] = useState(() => {
+    const from = BLOCK_TIMES.includes(init.from || init.time) ? (init.from || init.time) : '12:00'
+    const to = init.to || BLOCK_TIMES[Math.min(BLOCK_TIMES.length - 1, BLOCK_TIMES.indexOf(from) + 2)]
+    return { calendar: init.mode === 'block' ? init.calendar : 'all', title: init.mode === 'block' ? init.title : '', date: init.date, from, to }
+  })
   const set = (k) => (v) => setF(x => ({ ...x, [k]: v }))
+  const setBk = (k) => (v) => setB(x => ({ ...x, [k]: v }))
   const times = slots(f.calendar)
   const time = times.includes(f.time) ? f.time : (f.time || times[0])
   const contact = contacts.find(c => c.id === f.contact_id)
-  const ok = f.contact_id && f.date && time
+  const ok = mode === 'block' ? !!(b.date && b.to > b.from) : !!(f.contact_id && f.date && time)
+  const blockEdit = editing && init.mode === 'block'
+  const title = blockEdit ? 'Edit Blocked Off Time' : editing ? 'Edit Appointment' : mode === 'block' ? 'Blocked Off Time' : 'Book Appointment'
   return (
-    <GModal title={editing ? 'Edit Appointment' : 'Book Appointment'} onClose={onClose} width={640}
-      left={<label className="gx-stsel">Status <Select value={f.status} onChange={set('status')} options={STATUS_OPTS} aria-label="Status" /></label>}
+    <GModal title={title} onClose={onClose} width={640}
+      left={mode === 'appt' ? <label className="gx-stsel">Status <Select value={f.status} onChange={set('status')} options={STATUS_OPTS} aria-label="Status" /></label>
+        : blockEdit ? <button type="button" className="ghl-btn" style={{ color: '#d92d20' }} onClick={() => onDeleteBlock(init.id)}><Icon n="trash" size={16} />Delete</button> : null}
       foot={<>
         <button type="button" className="ghl-btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="ghl-btn pri" disabled={!ok} onClick={() => onSave({ ...f, time })}>{editing ? 'Update' : 'Book Appointment'}</button>
+        <button type="button" className="ghl-btn pri" disabled={!ok} onClick={() => (mode === 'block' ? onSaveBlock({ ...b, id: init.mode === 'block' ? init.id : null }) : onSave({ ...f, time }))}>
+          {mode === 'block' ? 'Save' : editing ? 'Update' : 'Book Appointment'}
+        </button>
       </>}>
-      <div className="gx-mtabs"><span className="on">Appointment</span><span>Blocked off time</span></div>
-      <Field label="Calendar"><Select value={f.calendar} onChange={set('calendar')} options={Object.entries(CALENDARS).map(([k, c]) => [k, c.name])} disabled={editing} aria-label="Calendar" /></Field>
-      <Field label="Appointment Title"><input className="gx-in" placeholder="(eg) Appointment with Bob" value={f.title} onChange={(e) => set('title')(e.target.value)} /></Field>
-      <div className="gx-row2">
-        <Field label="Date" half><input className="gx-in" type="date" value={f.date} onChange={(e) => set('date')(e.target.value)} aria-label="Date" /></Field>
-        <Field label="Time" half><Select value={time} onChange={set('time')} options={times.map(t => [t, fmt12(t)])} aria-label="Time" /></Field>
+      <div className="gx-mtabs" role="tablist">
+        {[['appt', 'Appointment'], ['block', 'Blocked off time']].map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={mode === k} className={mode === k ? 'on' : ''} disabled={editing && mode !== k} onClick={() => setMode(k)}>{l}</button>
+        ))}
       </div>
-      <div className="gx-hint">Slot length {CALENDARS[f.calendar].minutes} mins · Pacific Time</div>
-      <Field label="Select Contact" req>
-        {editing ? <div className="gx-in ro">{fullName(contact)}</div> : <ContactPicker contacts={contacts} value={f.contact_id} onChange={set('contact_id')} />}
-      </Field>
+      {mode === 'block' ? <BlockForm f={b} set={setBk} /> : <>
+        <Field label="Calendar"><Select value={f.calendar} onChange={set('calendar')} options={Object.entries(CALENDARS).map(([k, c]) => [k, c.name])} disabled={editing} aria-label="Calendar" /></Field>
+        <Field label="Appointment Title"><input className="gx-in" placeholder="(eg) Appointment with Bob" value={f.title} onChange={(e) => set('title')(e.target.value)} /></Field>
+        <div className="gx-row2">
+          <Field label="Date" half><input className="gx-in" type="date" value={f.date} onChange={(e) => set('date')(e.target.value)} aria-label="Date" /></Field>
+          <Field label="Time" half><Select value={time} onChange={set('time')} options={times.map(t => [t, fmt12(t)])} aria-label="Time" /></Field>
+        </div>
+        <div className="gx-hint">Slot length {CALENDARS[f.calendar].minutes} mins · Pacific Time</div>
+        <Field label="Select Contact" req>
+          {editing ? <div className="gx-in ro">{fullName(contact)}</div> : <ContactPicker contacts={contacts} value={f.contact_id} onChange={set('contact_id')} />}
+        </Field>
+      </>}
     </GModal>
   )
 }
@@ -201,6 +240,60 @@ function ListView({ appts, byId, now, onOpen, onStatus, onOpenContact }) {
   )
 }
 
+// Calendar Settings: the club's calendars, from GHL's Calendars settings list.
+// Practice-only: status toggles and details don't change booking rules.
+const CAL_INFO = {
+  tour: { type: 'Event', desc: 'Free tour of the club with a coach.', team: 'Front Desk', interval: 30, buffer: 0, notice: '1 hour' },
+  day_one: { type: 'Event', desc: 'First workout with a coach after joining.', team: 'Coaches', interval: 60, buffer: 15, notice: '12 hours' },
+}
+function CalendarSettings({ appts, now }) {
+  const [on, setOn] = useState(() => Object.fromEntries(Object.keys(CALENDARS).map(k => [k, true])))
+  const [open, setOpen] = useState(null)
+  const [copied, setCopied] = useState(null)
+  const upcoming = (k) => appts.filter(a => a.calendar === k && a.status !== 'cancelled' && Date.parse(a.at) >= Date.parse(now)).length
+  return (
+    <div className="gx-cs">
+      <div className="gx-ma-hd"><div><h1>Calendars</h1><p>Create and manage the calendars people book into.</p></div></div>
+      <div className="gx-ma-card">
+        <table className="gx-ma-t">
+          <thead><tr><th>Calendar Name</th><th>Type</th><th>Duration</th><th>Upcoming</th><th>Status</th><th /></tr></thead>
+          <tbody>
+            {Object.entries(CALENDARS).map(([k, c]) => (
+              <Fragment key={k}>
+                <tr data-cal={k}>
+                  <td><button type="button" className="lnk" style={{ color: '#155eef', fontWeight: 500 }} onClick={() => setOpen(open === k ? null : k)}>{c.name}</button></td>
+                  <td>{CAL_INFO[k]?.type || 'Event'}</td>
+                  <td>{c.minutes} mins</td>
+                  <td>{upcoming(k)}</td>
+                  <td><button type="button" className={`gx-tog${on[k] ? ' on' : ''}`} role="switch" aria-checked={on[k]} aria-label={`${c.name} active`} onClick={() => setOn(o => ({ ...o, [k]: !o[k] }))} /></td>
+                  <td style={{ width: 150 }}>
+                    <button type="button" className="ghl-btn" style={{ height: 30 }} onClick={() => { navigator.clipboard?.writeText(`https://example.com/book/${k}`).catch(() => {}); setCopied(k) }}>
+                      {copied === k ? 'Copied' : 'Copy link'}
+                    </button>
+                  </td>
+                </tr>
+                {open === k && (
+                  <tr><td colSpan={6} style={{ padding: 0 }}>
+                    <div className="gx-cs-det">
+                      <span>Description</span><b>{CAL_INFO[k]?.desc}</b>
+                      <span>Team</span><b>{CAL_INFO[k]?.team}</b>
+                      <span>Availability</span><b>Mon to Sun, 6:00 AM to 9:00 PM (Pacific Time)</b>
+                      <span>Slot interval</span><b>{CAL_INFO[k]?.interval} mins</b>
+                      <span>Buffer after</span><b>{CAL_INFO[k]?.buffer} mins</b>
+                      <span>Minimum notice</span><b>{CAL_INFO[k]?.notice}</b>
+                      <span>Booking link</span><b>https://example.com/book/{k}</b>
+                    </div>
+                  </td></tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 export default function Calendars({ state, dispatch, now, tab = 'Calendar View', onOpenContact }) {
   const today = clubParts(now).date
   const nowMin = (() => { const [h, m] = clubParts(now).time.split(':').map(Number); return h * 60 + m })()
@@ -215,7 +308,11 @@ export default function Calendars({ state, dispatch, now, tab = 'Calendar View',
   const contacts = state.contacts || []
   const byId = useMemo(() => Object.fromEntries(contacts.map(c => [c.id, c])), [contacts])
   const appts = state.appointments || []
-  const shown = useMemo(() => (kind === 'blocked' ? [] : tiles(appts.filter(a => (cal === 'all' || a.calendar === cal)), byId)), [appts, byId, cal, kind])
+  const blocks = state.blocked_slots
+  const shown = useMemo(() => [
+    ...(kind === 'blocked' ? [] : tiles(appts.filter(a => (cal === 'all' || a.calendar === cal)), byId)),
+    ...(kind === 'appointments' ? [] : blockTiles(blocks, cal)),
+  ], [appts, blocks, byId, cal, kind])
   const byDay = useMemo(() => {
     const m = {}
     for (const t of shown) (m[t.date] = m[t.date] || []).push(t)
@@ -223,7 +320,15 @@ export default function Calendars({ state, dispatch, now, tab = 'Calendar View',
   }, [shown])
 
   const openNew = (d = today, time) => setDialog({ date: d, time: time || '10:00', calendar: cal === 'all' ? 'tour' : cal })
-  const openAppt = (a) => { const p = clubParts(a.at); setDialog({ ...a, title: a.title || '', date: p.date, time: p.time }) }
+  const openAppt = (a) => {
+    if (a._block) { const s0 = clubParts(a.start); const e0 = clubParts(a.end); setDialog({ mode: 'block', id: a.id, calendar: a.calendar, title: a.title, date: s0.date, from: s0.time, to: e0.time }); return }
+    const p = clubParts(a.at); setDialog({ ...a, title: a.title || '', date: p.date, time: p.time })
+  }
+  const saveBlock = (b) => {
+    dispatch({ type: 'block_time', block_id: b.id || `block-${Date.now().toString(36)}`, calendar: b.calendar, title: b.title, start: toIso(b.date, b.from), end: toIso(b.date, b.to) })
+    setDialog(null)
+  }
+  const deleteBlock = (id) => { dispatch({ type: 'remove_blocked_time', block_id: id }); setDialog(null) }
   const save = (f) => {
     const start = toIso(f.date, f.time)
     if (!f.id) {
@@ -238,11 +343,7 @@ export default function Calendars({ state, dispatch, now, tab = 'Calendar View',
   }
   const setStatus = (a, status) => { if (status !== a.status) dispatch({ type: 'set_appointment_status', appointment_id: a.id, status }) }
 
-  if (tab === 'Calendar Settings') {
-    return (
-      <div className="ghl-empty"><div className="ghl-empty-card"><div className="ghl-empty-ic"><Icon n="gear" size={22} /></div><b>Calendar Settings</b>Not part of practice yet. Try Calendar View or Appointment List View.</div></div>
-    )
-  }
+  if (tab === 'Calendar Settings') return <CalendarSettings appts={appts} now={now} />
 
   return (
     <div className="gx-cals">
@@ -289,7 +390,7 @@ export default function Calendars({ state, dispatch, now, tab = 'Calendar View',
           </div>
         </div>
       )}
-      {dialog && <BookDialog init={dialog} contacts={contacts} onClose={() => setDialog(null)} onSave={save} />}
+      {dialog && <BookDialog init={dialog} contacts={contacts} onClose={() => setDialog(null)} onSave={save} onSaveBlock={saveBlock} onDeleteBlock={deleteBlock} />}
     </div>
   )
 }

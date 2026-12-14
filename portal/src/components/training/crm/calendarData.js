@@ -93,3 +93,15 @@ export function slots(calendar) {
 }
 
 export const toIso = (date, time) => { const [y, m, d] = ymd(date); const [h, mi] = time.split(':').map(Number); return new Date(fromClub(y, m, d, h, mi)).toISOString() }
+
+// Blocked off time as calendar tiles (same shape as tiles(); a._block marks
+// them). A block for 'all' shows on every calendar filter.
+export function blockTiles(blocks, cal = 'all') {
+  return (blocks || []).filter(b => cal === 'all' || b.calendar === 'all' || b.calendar === cal).map(b => {
+    const s = clubParts(b.start)
+    const e = clubParts(b.end)
+    const start = mins(s.time)
+    const end = e.date === s.date ? mins(e.time) : 24 * 60
+    return { a: { ...b, status: 'blocked', _block: true }, id: b.id, date: s.date, start, end, time: `${fmt12(s.time)} - ${fmt12(hhmm(end))}`, title: b.title || 'Blocked off time' }
+  })
+}

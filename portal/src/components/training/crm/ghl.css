@@ -688,3 +688,33 @@
 .gx-cb-script button { flex-shrink: 0; font: 500 12px/20px var(--inter); color: #84adff; }
 .gx-cb-script p { margin: 0; font: 400 14px/21px var(--inter); color: #f2f4f7; max-width: 1100px; }
 .gx-cb-script.min { padding-bottom: 6px; }
+
+/* ---- Snippets / Trigger Links pickers in the composer ---- */
+.ghl-comp { position: relative; }
+.ghl-comp-tool { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 4px; color: var(--gray-500); }
+.ghl-comp-tool:hover { background: var(--gray-100); color: var(--gray-700); }
+.gx-ins { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 30; width: 360px; background: #fff; border: 1px solid var(--gray-200); border-radius: 8px; box-shadow: 0 12px 16px -4px rgba(16, 24, 40, .08), 0 4px 6px -2px rgba(16, 24, 40, .03); padding: 10px; font-family: var(--inter); }
+.gx-ins-h { font: 600 14px/20px var(--inter); color: var(--gray-900); margin-bottom: 8px; }
+.gx-ins .gx-sbox { width: 100%; }
+.gx-ins-l { max-height: 260px; overflow: auto; margin-top: 8px; }
+.gx-ins-o { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px; border-radius: 6px; text-align: left; }
+.gx-ins-o:hover { background: var(--gray-50); }
+.gx-ins-o b { font: 500 14px/20px var(--inter); color: var(--gray-900); max-width: 100%; }
+.gx-ins-o small { font: 400 12px/18px var(--inter); color: var(--gray-500); max-width: 100%; }
+.gx-ins-none { padding: 16px; text-align: center; color: var(--gray-500); font-size: 13px; }
+
+/* ---- Blocked off time ---- */
+.gx-mtabs button { background: none; border-top: 0; border-left: 0; border-right: 0; cursor: pointer; }
+.gx-mtabs button:disabled { cursor: default; opacity: .5; }
+.gx-ev.blocked, .gx-mev.blocked { background: repeating-linear-gradient(135deg, var(--gray-100) 0 6px, var(--gray-200) 6px 12px); border-left-color: var(--gray-500); color: var(--gray-700); }
+.gx-ev.blocked:hover { background: var(--gray-200); }
+
+/* ---- Calendar Settings ---- */
+.gx-cs { position: absolute; inset: 90px 0 0 0; overflow: auto; padding: 24px; background: var(--gray-50); font-family: var(--inter); }
+.gx-cs .gx-ma-hd { margin-bottom: 16px; }
+.gx-tog { width: 36px; height: 20px; border-radius: 999px; background: var(--gray-200); position: relative; border: 0; cursor: pointer; vertical-align: middle; }
+.gx-tog::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .2); transition: left .15s; }
+.gx-tog.on { background: var(--p-600); }
+.gx-tog.on::after { left: 18px; }
+.gx-cs-det { padding: 16px; border-top: 1px solid var(--gray-200); display: grid; grid-template-columns: 180px 1fr; row-gap: 8px; font: 400 14px/20px var(--inter); color: var(--gray-700); }
+.gx-cs-det b { font-weight: 500; color: var(--gray-900); }

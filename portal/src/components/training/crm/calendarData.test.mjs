@@ -35,3 +35,19 @@ test('tiles, lanes and the list view', () => {
   assert.equal(slots('day_one')[0], '06:00')
   assert.equal(slots('tour').at(-1), '20:30')
 })
+
+test('blockTiles: shape, calendar filter and all-calendar blocks', async () => {
+  const { blockTiles } = await import('./calendarData.js')
+  const blocks = [
+    { id: 'b1', calendar: 'tour', start: '2026-12-15T20:00:00Z', end: '2026-12-15T21:30:00Z', title: 'Staff meeting' },
+    { id: 'b2', calendar: 'all', start: '2026-12-16T17:00:00Z', end: '2026-12-16T18:00:00Z', title: '' },
+  ]
+  const t = blockTiles(blocks)
+  assert.equal(t.length, 2)
+  assert.equal(t[0].date, '2026-12-15')
+  assert.equal(t[0].start, 12 * 60)
+  assert.equal(t[0].end, 13 * 60 + 30)
+  assert.equal(t[0].a.status, 'blocked')
+  assert.equal(t[1].title, 'Blocked off time')
+  assert.deepEqual(blockTiles(blocks, 'day_one').map(x => x.id), ['b2'])
+})

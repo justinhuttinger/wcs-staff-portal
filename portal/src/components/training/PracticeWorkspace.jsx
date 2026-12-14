@@ -2,6 +2,7 @@
 // look-alike, with its own tab/nav state. Used for free play and missions.
 import { useCallback, useMemo, useReducer, useRef, useState } from 'react'
 import CrmShell, { NotInPractice, navLabel } from './crm/CrmShell'
+import { Snippets, TriggerLinks } from './crm/ConvTools'
 import Conversations from './crm/Conversations'
 import Dashboard from './crm/Dashboard'
 import ContactsList, { listFor } from './crm/ContactsList'
@@ -50,7 +51,7 @@ function CrmWorkspace({ state, dispatch, startTab = 'dashboard' }) {
   const onNav = (key) => { if (key === 'contacts') toList('back'); else go({ page: key }) }
   const openContact = (id, index, from = 'list', view = 'associations') => go({ page: 'contact', id, index, from, view })
   const openSearch = useCallback(() => setSearching(true), [])
-  const convTab = (t) => { if (t === 'Conversations') go({ page: 'conversations' }); else if (t === 'Manual Actions') go({ page: 'manual' }) }
+  const convTab = (t) => { const page = { Conversations: 'conversations', 'Manual Actions': 'manual', Snippets: 'snippets', 'Trigger Links': 'trigger_links' }[t]; if (page) go({ page }) }
 
   const filtered = useMemo(() => listFor(rows, list.view, list.q), [rows, list.view, list.q])
   let body
@@ -103,6 +104,11 @@ function CrmWorkspace({ state, dispatch, startTab = 'dashboard' }) {
     header = { title: 'Conversations', tabs: CONV_TABS, activeTab: 'Conversations', onTab: convTab }
     body = <Conversations key={route.id || 'inbox'} state={state} dispatch={dispatch} initialId={route.id || null}
       onOpenContact={(id) => openContact(id, -1, 'conversations', 'associations')} />
+  } else if (route.page === 'snippets' || route.page === 'trigger_links') {
+    const snip = route.page === 'snippets'
+    header = { title: 'Conversations', tabs: CONV_TABS, activeTab: snip ? 'Snippets' : 'Trigger Links', onTab: convTab }
+    active = 'conversations'
+    body = snip ? <Snippets state={state} dispatch={dispatch} /> : <TriggerLinks state={state} dispatch={dispatch} />
   } else if (route.page === 'calendars') {
     const calTab = route.tab || 'Calendar View'
     header = { title: 'Calendars', tabs: CAL_TABS, activeTab: calTab, onTab: (t) => go({ page: 'calendars', tab: t }) }
