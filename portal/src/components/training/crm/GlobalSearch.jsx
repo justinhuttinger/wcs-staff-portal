@@ -27,7 +27,7 @@ export function searchAll(state, q) {
   const groups = {
     contacts: contacts.slice(0, 50).map(c => ({ key: `c:${c.id}`, id: c.id, title: fullName(c) || '-', sub: [maskEmail(c.email), e164(c.phone)].filter(Boolean).join(' | '), go: { id: c.id, view: 'associations' } })),
     opportunities: contacts.filter(isLead).map(c => ({ key: `o:${c.id}`, id: c.id, title: fullName(c), go: { id: c.id, view: 'opportunities' } })),
-    calendars: contacts.flatMap(c => appointmentsFor(c, state.now || new Date().toISOString()).upcoming.map(a => ({ key: `a:${a.id}`, id: c.id, title: a.title, sub: `${fmtDateTime(a.at).date} | ${a.status}`, go: { id: c.id, view: 'appointments' } }))),
+    calendars: contacts.flatMap(c => appointmentsFor(c, state.now || new Date().toISOString(), state).upcoming.map(a => ({ key: `a:${a.id}`, id: c.id, title: a.title, sub: `${fmtDateTime(a.at).date} | ${a.status}`, go: { id: c.id, view: 'appointments' } }))),
     conversations: contacts.filter(c => state.conversations.some(cv => cv.contact_id === c.id)).map(c => ({ key: `v:${c.id}`, id: c.id, title: fullName(c), sub: state.conversations.find(cv => cv.contact_id === c.id)?.messages.at(-1)?.body || '', chips: ['SMS'], go: { id: c.id, conversation: true } })),
   }
   return groups

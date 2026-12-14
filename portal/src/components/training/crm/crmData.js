@@ -156,7 +156,16 @@ export function associationsFor(c, now) {
   })
 }
 
-export function opportunitiesFor(c) {
+const cap = (x) => String(x || '').charAt(0).toUpperCase() + String(x || '').slice(1)
+export const APPT_LABEL = { confirmed: 'Confirmed', showed: 'Showed', noshow: 'No Show', cancelled: 'Cancelled' }
+
+// A contact's opportunities and appointments, from the practice world, so the
+// Opportunities board, Calendars and Contact Details all show the same records.
+export function opportunitiesFor(c, state) {
+  if (state && Array.isArray(state.opportunities)) {
+    return state.opportunities.filter(o => o.contact_id === c.id)
+      .map(o => ({ ...o, status: o.status === 'won' || o.stage === 'Joined' ? 'Won' : cap(o.status || 'open') }))
+  }
   if (isLead(c)) {
     const stage = has(c, 'vip pass') ? 'Trial Started' : has(c, 'tour booked') ? 'Tour Booked' : 'New Lead'
     return [{ id: `${c.id}:opp`, name: fullName(c), pipeline: 'Membership Pipeline', stage, value: 0, status: 'Open' }]
@@ -165,7 +174,18 @@ export function opportunitiesFor(c) {
   return []
 }
 
-export function appointmentsFor(c, now) {
+export function appointmentsFor(c, now, state) {
+  if (state && Array.isArray(state.appointments)) {
+    const nowMs = Date.parse(now)
+    const list = state.appointments.filter(a => a.contact_id === c.id)
+      .map(a => {
+        const cal = CAL_NAMES[a.calendar] || a.calendar
+        return { ...a, calendar: cal, title: a.title || `${cal} - ${fullName(c)}` }
+      })
+      .sort((x, y) => Date.parse(x.at) - Date.parse(y.at))
+    const done = (a) => Date.parse(a.at) < nowMs || a.status === 'showed' || a.status === 'noshow'
+    return { upcoming: list.filter(a => !done(a) && a.status !== 'cancelled'), past: list.filter(a => done(a) || a.status === 'cancelled').reverse() }
+  }
   const h = hash(c.id)
   const at = (days, hour) => {
     const d = new Date(new Date(now).getTime() + days * 86400000)
@@ -177,6 +197,7 @@ export function appointmentsFor(c, now) {
   if (has(c, 'vip pass')) list.push({ id: `${c.id}:d1`, calendar: 'Day One', title: `Day One - ${fullName(c)}`, at: at(1, 4), status: 'confirmed' })
   return { upcoming: list, past: [] }
 }
+const CAL_NAMES = { tour: 'Gym Tour', day_one: 'Day One' }
 
 // ---- Fields (left panel folders) ----
 const S = (key, label, options) => ({ key, label, type: 'select', options })

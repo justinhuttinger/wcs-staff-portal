@@ -347,7 +347,7 @@ export default function ContactDetail({ state, contact, created, pager, from, vi
           <div className={`ghl-rh${dl ? ' drag' : ''}`} onMouseDown={dragL} role="separator" aria-orientation="vertical" aria-label="Resize details panel" />
           <Center contact={contact} conv={conv} created={created} now={now} dispatch={dispatch} />
           {view && <div className={`ghl-rh${dr ? ' drag' : ''}`} onMouseDown={dragR} role="separator" aria-orientation="vertical" aria-label="Resize side panel" />}
-          {view && <RightPanel view={view} contact={contact} now={now} created={created} dispatch={dispatch} onClose={() => setView(null)} onOpenRecord={setRecord} style={{ width: rightW }} />}
+          {view && <RightPanel state={state} view={view} contact={contact} now={now} created={created} dispatch={dispatch} onClose={() => setView(null)} onOpenRecord={setRecord} style={{ width: rightW }} />}
         </>
       )}
       {!view && <div style={{ width: 16 }} />}
