@@ -7,7 +7,9 @@
 // move_opportunity, set_opportunity_status, book_appointment,
 // reschedule_appointment, set_appointment_status (CRM);
 // check_in, complete_sale, take_payment, freeze_member, cancel_member,
-// add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event (front desk).
+// add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event,
+// new_agreement (front desk). new_agreement saves an agreement; with Save and Pay
+// it also creates the member and a pending POS item for what is due today.
 // Member actions write to the one member record, so Club Home, Check In,
 // Members and the Club Check In feed all show the same thing.
 // A send with a blank body, a blank tag, a blank note, a field update with no
@@ -59,6 +61,7 @@ function isNoop(action) {
   if (action.type === 'freeze_member') return !(Number(action.months) > 0)
   if (action.type === 'add_member_alert' || action.type === 'add_member_note') return !String(action.text || '').trim()
   if (action.type === 'enroll_event' || action.type === 'unenroll_event') return !action.event_id
+  if (action.type === 'new_agreement') return !action.agreement || !action.agreement.plan_id || !String(action.agreement.first_name || '').trim() || !String(action.agreement.last_name || '').trim()
   return false
 }
 
@@ -170,6 +173,22 @@ export function simReducer(state, action) {
         : { ...m, enrollments: [...(m.enrollments || []), { event_id: action.event_id, name: String(action.name || ''), start: action.start || null }] }))
     case 'unenroll_event':
       return updateMember(state, action.member_id, m => ({ ...m, enrollments: (m.enrollments || []).filter(e => e.event_id !== action.event_id) }))
+    case 'new_agreement': {
+      const a = action.agreement
+      const n = (state.agreements || []).length + 1
+      const rec = { id: a.id || `agr-${n}`, ...a, status: action.pay ? 'pending_payment' : 'hold', at: action.at || new Date().toISOString() }
+      let s1 = { ...state, agreements: [...(state.agreements || []), rec] }
+      if (!action.pay) return s1
+      const memberId = a.member_id || `new-member-${n}`
+      s1 = { ...s1, members: [...(s1.members || []), {
+        id: memberId, first_name: a.first_name.trim(), last_name: a.last_name.trim(), barcode: String(a.barcode || ''),
+        agreement_number: String(a.agreement_number || ''), membership_type: a.membership_type || 'SINGLE', status: 'active',
+        birth_year: Number(String(a.dob || '').slice(0, 4)) || null, past_due: 0, next_due: Number(a.dues) || 0, join_months_ago: 0, alerts: [],
+        email: a.email || null, phone: a.phone || null, plan: a.plan_name || null,
+      }] }
+      if (a.product_id) s1 = { ...s1, products: [...(s1.products || []), { id: a.product_id, name: `New Agreement: ${a.plan_name}`, category: 'Agreements', price: Number(a.due_today) || 0, agreement_id: rec.id }] }
+      return s1
+    }
     default:
       return state
   }

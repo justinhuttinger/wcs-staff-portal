@@ -13,6 +13,7 @@ import CheckInPanel from './abc/CheckInPanel'
 import ClubHome from './abc/ClubHome'
 import MemberDetails from './abc/MemberDetails'
 import AbcCalendar from './abc/Calendar'
+import NewAgreement from './abc/NewAgreement'
 import { AddNoteModal, CancelModal, CreateAlertModal, FreezeModal, PaymentModal, QuickEnrollModal } from './abc/MemberDialogs'
 import MemberPage from './abc/MemberPage'
 import FindMember from './abc/FindMember'
@@ -113,6 +114,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   const [fresh, setFresh] = useState(-1) // index of the card that fades in
   const [cart, cartDispatch] = useReducer(cartReducer, undefined, () => emptyCart())
   const [posItem, setPosItem] = useState(null) // an item tile -> POS with it added
+  const [agreementKey, setAgreementKey] = useState(0) // a fresh New Agreement after each save
   const { toasts, push, fade } = useToasts()
   const timer = useRef(null)
   const now = state.now || new Date().toISOString()
@@ -209,12 +211,31 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
     body = <AbcCalendar state={state} now={now} member={byId(calMember)} setMember={(m) => setCalMember(m ? m.id : null)}
       openFind={(onPick) => openFind('select', {}, (m) => { setFind(null); onPick(m) })}
       onEnroll={enroll} dispatch={dispatch} toast={push} busy={busy} onOpenMember={(id) => openMember(id)} />
+  } else if (tab === 'agreement') {
+    body = <NewAgreement key={agreementKey} state={state} now={now} toast={push} busy={busy}
+      onCheckIn={() => nav('checkin')}
+      onOpenFind={(prefill) => openFind('view', prefill, (m) => { setFind(null); openMember(m.id) })}
+      onSaved={(a, pay) => {
+        if (!pay) { dispatch({ type: 'new_agreement', agreement: a, pay: false }); setAgreementKey(k => k + 1); return }
+        const n = (state.agreements || []).length + 1
+        const member_id = `new-member-${n}-${Date.now()}`
+        const product_id = `agreement-item-${n}-${Date.now()}`
+        dispatch({ type: 'new_agreement', agreement: { ...a, member_id, product_id }, pay: true })
+        setAgreementKey(k => k + 1)
+        cartDispatch({ type: 'clear' })
+        cartDispatch({ type: 'set_member', member_id })
+        setPosItem({ id: product_id, n: Date.now() })
+        setTab('pos')
+        push(`Agreement saved. ${a.first_name} ${a.last_name} is ready to pay in Point Of Sale.`, 'success')
+      }} />
+  } else if (tab === 'more') {
+    body = <MoreMenu onNewAgreement={() => { setTab('agreement'); busy(800) }} />
   } else {
     body = <ComingSoon title={ABC_TABS.find(t => t.key === tab)?.label} />
   }
 
   return (
-    <AbcShell club={state.club} active={tab} onNav={nav}
+    <AbcShell club={state.club} active={tab === 'agreement' ? 'more' : tab} onNav={nav} onNewAgreement={() => { setFind(null); setTab('agreement'); busy(800) }}
       panel={(
         <CheckInPanel state={state} fresh={fresh}
           onBarcode={(m) => checkIn(m, 'barcode')}
@@ -234,6 +255,20 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
       )}>
       {body}
     </AbcShell>
+  )
+}
+
+// More: the menu ABC opens from the More tab; only Members > New Agreement works.
+function MoreMenu({ onNewAgreement }) {
+  const groups = [['Members', ['New Agreement', 'Agreements', 'Manage Members']], ['Sales', ['Leads', 'Prospects']], ['Employees', ['Manage Employees']]]
+  return (
+    <div className="abc-more">
+      {groups.map(([g, items]) => (
+        <div key={g}><h4>{g}</h4>{items.map(i => i === 'New Agreement'
+          ? <a key={i} className="abc-link" onClick={onNewAgreement}>{i}</a>
+          : <span key={i} className="abc-more-off" title="Not part of practice yet">{i}</span>)}</div>
+      ))}
+    </div>
   )
 }
 

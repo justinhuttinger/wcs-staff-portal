@@ -249,3 +249,17 @@ test('alerts, notes and enrollments land on the member; danger alerts cannot be 
   sim = dispatchSim(sim, { type: 'dismiss_member_alert', member_id: 'm1', index: 1 })
   assert.deepEqual(sim.state.members[0].alerts.map(a => a.text), ['PAYMENT OVERDUE 3 DAYS'])
 })
+
+test('new_agreement: Save & Hold stores the agreement only; Save and Pay adds the member and a POS item', () => {
+  const base = { members: [], products: [] }
+  const a = { plan_id: 'single-m', plan_name: 'Single Monthly', membership_type: 'SINGLE', dues: 39.99, first_name: 'Avery', last_name: 'Lane', barcode: '123456', due_today: 88.99 }
+  const held = simReducer(base, { type: 'new_agreement', agreement: a, pay: false })
+  assert.equal(held.agreements[0].status, 'hold')
+  assert.equal(held.members.length, 0)
+  const paid = simReducer(base, { type: 'new_agreement', agreement: { ...a, member_id: 'm-new', product_id: 'p-new' }, pay: true })
+  assert.equal(paid.agreements[0].status, 'pending_payment')
+  assert.equal(paid.members[0].id, 'm-new')
+  assert.equal(paid.members[0].next_due, 39.99)
+  assert.deepEqual(paid.products[0], { id: 'p-new', name: 'New Agreement: Single Monthly', category: 'Agreements', price: 88.99, agreement_id: 'agr-1' })
+  assert.equal(simReducer(base, { type: 'new_agreement', agreement: { ...a, first_name: ' ' }, pay: true }), base)
+})

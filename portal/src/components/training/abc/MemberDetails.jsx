@@ -22,8 +22,8 @@ export function personal(m) {
   let h = 0
   for (const ch of String(m.id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return {
-    email: `${m.first_name}.${m.last_name}`.toLowerCase().replace(/[^a-z.]/g, '') + '@example.com',
-    phone: `(${['503', '971', '541'][h % 3]}) 555-01${String(h % 100).padStart(2, '0')}`,
+    email: m.email || `${m.first_name}.${m.last_name}`.toLowerCase().replace(/[^a-z.]/g, '') + '@example.com',
+    phone: m.phone || `(${['503', '971', '541'][h % 3]}) 555-01${String(h % 100).padStart(2, '0')}`,
     address: `${100 + (h % 9000)} Main St, Anytown, OR`,
     birthday: `${String(1 + (h % 12)).padStart(2, '0')}/${String(1 + (h % 28)).padStart(2, '0')}/${m.birth_year || 1990}`,
   }
