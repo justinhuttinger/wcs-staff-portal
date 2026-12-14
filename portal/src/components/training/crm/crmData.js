@@ -11,7 +11,6 @@ export const TIMING = {
   detail: 1600, // Contact Details panel skeletons
   associations: 600,
   appointments: 900,
-  opportunities: 1400,
   dashboard: 1200, // widgets before the charts animate in
   searchDebounce: 280,
   searchLoad: 450,
@@ -156,24 +155,10 @@ export function associationsFor(c, now) {
   })
 }
 
-const cap = (x) => String(x || '').charAt(0).toUpperCase() + String(x || '').slice(1)
 export const APPT_LABEL = { confirmed: 'Confirmed', showed: 'Showed', noshow: 'No Show', cancelled: 'Cancelled' }
 
-// A contact's opportunities and appointments, from the practice world, so the
-// Opportunities board, Calendars and Contact Details all show the same records.
-export function opportunitiesFor(c, state) {
-  if (state && Array.isArray(state.opportunities)) {
-    return state.opportunities.filter(o => o.contact_id === c.id)
-      .map(o => ({ ...o, status: o.status === 'won' || o.stage === 'Joined' ? 'Won' : cap(o.status || 'open') }))
-  }
-  if (isLead(c)) {
-    const stage = has(c, 'vip pass') ? 'Trial Started' : has(c, 'tour booked') ? 'Tour Booked' : 'New Lead'
-    return [{ id: `${c.id}:opp`, name: fullName(c), pipeline: 'Membership Pipeline', stage, value: 0, status: 'Open' }]
-  }
-  if (isMember(c)) return [{ id: `${c.id}:opp`, name: fullName(c), pipeline: 'Membership Pipeline', stage: 'Won', value: 0, status: 'Won' }]
-  return []
-}
-
+// A contact's appointments, from the practice world, so Calendars and
+// Contact Details show the same records.
 export function appointmentsFor(c, now, state) {
   if (state && Array.isArray(state.appointments)) {
     const nowMs = Date.parse(now)

@@ -1,14 +1,13 @@
 // Contact Details right side (build sheet section 9): the panel (Associations,
-// Notes, Appointments, Opportunities and the unrecorded ones), the icon rail
+// Notes, Appointments and the unrecorded ones), the icon rail
 // with tooltips, and the "Edit record" drawer with its mask.
 import { useMemo, useRef, useState } from 'react'
 import { Icon } from './icons'
 import { Segmented, Sk, useLoaded } from './ui'
-import { APPT_LABEL, TIMING, appointmentsFor, associationsFor, fmtDate, fmtStamp, fmtTime, opportunitiesFor } from './crmData'
+import { APPT_LABEL, TIMING, appointmentsFor, associationsFor, fmtDate, fmtStamp, fmtTime } from './crmData'
 
 export const RAIL = [
   ['associations', 'Associations', 'I34'],
-  ['opportunities', 'Opportunities', 'I23'],
   ['tasks', 'Tasks', 'I35'],
   ['notes', 'Notes', 'I36'],
   ['appointments', 'Appointments', 'calendar'],
@@ -169,22 +168,6 @@ function Appointments({ contact, now, state }) {
   )
 }
 
-function Opportunities({ contact, state }) {
-  const loaded = useLoaded(TIMING.opportunities, contact.id)
-  if (!loaded) return <div style={{ display: 'grid', placeItems: 'center', height: '100%', minHeight: 300 }}><div className="ghl-ring" role="status" aria-label="Loading" /></div>
-  const opps = opportunitiesFor(contact, state)
-  if (!opps.length) return <PanelEmpty icon="I23" title="No opportunities" text="Opportunities for this contact will appear here." />
-  return opps.map(o => (
-    <div key={o.id} className="ghl-appt">
-      <b>{o.name}</b>
-      <span>{o.pipeline}</span>
-      <span>Stage: <b style={{ font: 'inherit', color: '#101828' }}>{o.stage}</b></span>
-      <span>Value: ${Number(o.value || 0).toFixed(2)}</span>
-      <span className="ghl-status" style={o.status === 'Won' ? null : { background: '#eff4ff', color: '#004eeb' }}>{o.status}</span>
-    </div>
-  ))
-}
-
 const EMPTY = {
   tasks: ['I35', 'No tasks', 'Tasks for this contact will appear here.'],
   documents: ['I37', 'No documents', 'Documents and contracts sent to this contact will appear here.'],
@@ -200,7 +183,6 @@ export function RightPanel({ view, contact, now, created, dispatch, onClose, onO
   if (view === 'associations') body = <Associations contact={contact} now={now} onOpenRecord={onOpenRecord} />
   else if (view === 'notes') body = <Notes contact={contact} created={created} adding={adding} setAdding={setAdding} dispatch={dispatch} />
   else if (view === 'appointments') body = <Appointments contact={contact} now={now} state={state} />
-  else if (view === 'opportunities') body = <Opportunities contact={contact} state={state} />
   else { const e = EMPTY[view] || EMPTY.tasks; body = <PanelEmpty icon={e[0]} title={e[1]} text={e[2]} /> }
   return (
     <aside className="ghl-rp" style={style} aria-label={label}>
