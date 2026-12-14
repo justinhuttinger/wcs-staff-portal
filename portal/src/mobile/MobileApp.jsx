@@ -2,6 +2,8 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { getMe, getToken, clearToken, onAuthExpired, logout } from '../lib/api'
 import GlobalProgressBar from '../components/GlobalProgressBar'
 import LoginScreen from './components/LoginScreen'
+import BrandLogin from '../components/login/BrandLogin'
+import { useLoginStyle } from '../components/login/loginStyle'
 import MobileHeader from './components/MobileHeader'
 import BrandTabBar from './brand/BrandTabBar'
 import { rememberSplashName } from './brand/BrandSplash'
@@ -120,6 +122,7 @@ function getActiveTab(route) {
 }
 
 export default function MobileApp({ onReady }) {
+  const loginStyle = useLoginStyle()
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [route, setRoute] = useState(window.location.hash.slice(1) || 'home')
@@ -242,7 +245,7 @@ export default function MobileApp({ onReady }) {
   }
 
   if (!user) {
-    return <LoginScreen onLogin={handleLogin} />
+    return loginStyle === 'new' ? <BrandLogin onLogin={handleLogin} mobile /> : <LoginScreen onLogin={handleLogin} />
   }
 
   // Lead+ access gate. Leads get a limited app (Inventory, Calendar, Tickets,

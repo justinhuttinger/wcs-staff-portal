@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import UserMenu from './UserMenu'
 import Icon, { iconFor } from './shell/icons'
+import AppMark from './shell/AppMark'
 
 // The shell for the top-nav themes (Press and Athletic): a fixed left sidebar
 // for WHERE you are going, and a slim sticky top bar for search, the shift's
@@ -53,6 +54,10 @@ export default function PortalNav({
   rightSlot,
   quickActions,
   points,
+  recents,
+  crumbs,
+  collapsed = false,
+  onToggleCollapse,
 }) {
   const tabs = navDestinations(userRole)
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '')
@@ -100,6 +105,18 @@ export default function PortalNav({
           ))}
         </nav>
 
+        {recents && recents.length > 0 && (
+          <div className="shell-pins shell-recent">
+            <p className="shell-heading"><span>Recent</span></p>
+            {recents.map(r => (
+              <button key={r.key} type="button" onClick={() => r.open && r.open()} className="shell-link" title={r.label}>
+                <Icon name={iconFor(r)} size={18} />
+                <span className="shell-link__label">{r.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="shell-pins">
           <p className="shell-heading">
             <span>Pinned</span>
@@ -124,7 +141,7 @@ export default function PortalNav({
               title={p.desc || p.label}
               className="shell-link"
             >
-              <span className="shell-link__letter">{p.label[0]}</span>
+              <AppMark item={p} className="shell-link__letter" />
               <span className="shell-link__label">{p.label}</span>
               <Icon name="external" size={13} className="shell-link__ext" />
             </a>
@@ -145,6 +162,20 @@ export default function PortalNav({
             </button>
           )))}
         </div>
+
+        {onToggleCollapse && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className="shell-link shell-collapse"
+            title={collapsed ? 'Expand menu' : 'Shrink menu'}
+            aria-label={collapsed ? 'Expand menu' : 'Shrink menu'}
+            aria-pressed={collapsed}
+          >
+            <Icon name="back" size={17} stroke={2} />
+            <span className="shell-link__label">Shrink menu</span>
+          </button>
+        )}
       </aside>
 
       <header className="shell-top">
@@ -155,6 +186,19 @@ export default function PortalNav({
             <Icon name="back" size={16} stroke={2.2} />
             Back
           </button>
+        )}
+
+        {crumbs && crumbs.length > 0 && (
+          <nav className="shell-crumbs" aria-label="You are here">
+            {crumbs.map((c, i) => (
+              <Fragment key={i}>
+                {i > 0 && <span className="shell-crumbs__sep" aria-hidden="true">›</span>}
+                {c.onClick
+                  ? <button type="button" onClick={c.onClick}>{c.label}</button>
+                  : <span aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{c.label}</span>}
+              </Fragment>
+            ))}
+          </nav>
         )}
 
         <button type="button" onClick={onSearch} className="shell-search">

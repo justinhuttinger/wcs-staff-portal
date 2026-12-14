@@ -1,15 +1,19 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import ToolGrid from './components/ToolGrid'
 import LoginScreen from './components/LoginScreen'
+import BrandLogin from './components/login/BrandLogin'
+import { useLoginStyle } from './components/login/loginStyle'
 import ResetPasswordScreen from './components/ResetPasswordScreen'
 import AdminPanel from './components/AdminPanel'
 import SaveCredentialToast from './components/SaveCredentialToast'
 import CalendarView from './components/CalendarView'
 import ReportingView, { reportingSearchList } from './components/ReportingView'
+import { readRecents, pushRecent, saveRecents } from './lib/recents'
 import MarketingTrackerView from './components/MarketingTrackerView'
 import { marketingAccess } from './config/marketingAccess'
 import InventoryView from './components/InventoryView'
 import ReceiptsApp from './components/receipts/ReceiptsApp'
+import { receipts as receiptsApi } from './lib/api'
 import MobileHeader from './mobile/components/MobileHeader'
 import DayOneTrackerView from './components/DayOneTrackerView'
 import TrainerAvailabilityView from './components/TrainerAvailabilityView'
@@ -88,6 +92,7 @@ const initialRecovery = (() => {
 })()
 
 export default function App() {
+  const loginStyle = useLoginStyle()
   const [user, setUser] = useState(null)
   const [recovery, setRecovery] = useState(initialRecovery)
   const [loading, setLoading] = useState(false)
@@ -143,6 +148,22 @@ export default function App() {
   // Named for the theme that introduced it; true for every top-nav theme
   // (Press and Athletic), see TOP_NAV_THEMES in lib/theme.js.
   const press = usesTopNav(theme)
+  const wcs = theme === 'wcs'
+  // The hash names the open report; held in state so the breadcrumb and the
+  // Recent list follow it.
+  const [hash, setHash] = useState(() => window.location.hash)
+  useEffect(() => {
+    const on = () => setHash(window.location.hash)
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  const [recentKeys, setRecentKeys] = useState(readRecents)
+  const [receiptDrafts, setReceiptDrafts] = useState(null)
+  const [navCollapsed, setNavCollapsed] = useState(() => { try { return localStorage.getItem('wcs-nav-collapsed') === '1' } catch { return false } })
+  useEffect(() => {
+    document.documentElement.classList.toggle('shell-collapsed', wcs && navCollapsed)
+    try { localStorage.setItem('wcs-nav-collapsed', navCollapsed ? '1' : '0') } catch { /* private mode */ }
+  }, [wcs, navCollapsed])
   // The signed URL for a gallery/upload background, from the same
   // GET /ui-preferences hydrateUiPrefs() makes. Kept in memory only — never
   // written to localStorage, since it expires after an hour.
@@ -586,6 +607,54 @@ export default function App() {
     return () => window.removeEventListener('wcs:open-workflow-transfer', open)
   }, [canWorkflowTransfer]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const openViewKey =
+    showDriveHub ? 'tool:drive'
+    : showMediaLibrary ? 'tool:media'
+    : showHR ? 'tool:hr'
+    : showHelpCenter ? 'tool:helpCenter'
+    : showTicketsBoard ? 'tool:ticketing'
+    : showTrainerAvail ? 'tool:trainerAvail'
+    : showGroupX ? 'tool:groupX'
+    : showFacility ? 'tool:facility'
+    : showTill ? 'tool:till'
+    : showCoaching ? 'tool:coaching'
+    : showTraining ? 'tool:training'
+    : showGhlScripts ? 'tool:ghlScripts'
+    : showCommunicationNotes ? 'tool:commNotes'
+    : showInventory ? 'tool:inventory'
+    : showReceipts ? 'tool:receipts'
+    : showForms ? 'tool:forms'
+    : showQuizzes ? 'tool:quizzes'
+    : showNps ? 'tool:nps'
+    : showMarketingTracker ? ({ tracker: 'tool:marketingTracker', needs: 'tool:marketingNeeds', research: 'tool:marketingResearch', workflows: 'tool:workflowMaps' }[marketingSection] || 'tool:marketingTracker')
+    : showEventCalendar ? 'tool:eventCalendar'
+    : showMemos ? 'tool:memos'
+    : showAdsManager ? 'tool:adsManager'
+    : showWorkflowTransfer ? 'tool:workflowTransfer'
+    : showHub ? 'tool:hub'
+    : showProjects ? 'tool:projects'
+    : showAnalytics ? 'tool:analytics'
+    : null
+
+  // Recent: the last tools and reports opened, newest first.
+  const reportSlug = showReporting && hash.startsWith('#reporting/') ? hash.slice('#reporting/'.length) : null
+  const analyticsSlug = showAnalytics && hash.startsWith('#analytics/') ? hash.slice('#analytics/'.length) : null
+  const currentKey = reportSlug ? 'report:' + reportSlug
+    : analyticsSlug ? 'analytics:' + analyticsSlug
+    : (openViewKey && openViewKey !== 'tool:analytics') ? openViewKey
+    : null
+  const onToolsBoard = wcs && !!user && boardMode === 'tools' && !showReceipts
+  useEffect(() => {
+    if (!onToolsBoard || !canReceipts) return
+    let live = true
+    receiptsApi.list({ limit: 1 }).then(d => { if (live) setReceiptDrafts(d?.summary?.drafts || 0) }).catch(() => {})
+    return () => { live = false }
+  }, [onToolsBoard, canReceipts])
+  useEffect(() => {
+    if (!currentKey) return
+    setRecentKeys(prev => { const next = pushRecent(prev, currentKey); saveRecents(next); return next })
+  }, [currentKey])
+
   if (recovery) {
     return (
       <ResetPasswordScreen
@@ -601,7 +670,9 @@ export default function App() {
     if (kioskMode === 'dayone') {
       return <div className="min-h-screen bg-bg flex items-center justify-center"><p className="text-text-muted text-sm">Loading Day One Tracker...</p></div>
     }
-    return <LoginScreen onLogin={handleLogin} bgImage={clubPhoto} />
+    return loginStyle === 'new'
+      ? <BrandLogin onLogin={handleLogin} />
+      : <LoginScreen onLogin={handleLogin} bgImage={clubPhoto} />
   }
 
   // Kiosk mode: show only Day One Tracker, no header/navigation
@@ -686,7 +757,7 @@ export default function App() {
   const canMedia = (user?.visible_tools || []).includes('drive')
   const PINNABLE = [
     ...appsForLocation({ location, abcUrl }).map(t => ({
-      key: 'app:' + t.id, kind: 'app', label: t.label, desc: t.description, url: t.url,
+      key: 'app:' + t.id, kind: 'app', label: t.label, desc: t.description, url: t.url, icon: t.icon,
     })),
     // Board apps that are not in tools.json.
     { key: 'app:insights', kind: 'app', label: 'Insights', desc: 'ABC', url: 'https://app.fitnessbi.com/signin', show: (user?.visible_tools || []).includes('insights') },
@@ -757,34 +828,6 @@ export default function App() {
   // tab can light up when you are inside it.
   // Calendar, Leaderboard and Reporting are absent: they are fixed tabs, so
   // activeTab resolves them above without ever consulting this.
-  const openViewKey =
-    showDriveHub ? 'tool:drive'
-    : showMediaLibrary ? 'tool:media'
-    : showHR ? 'tool:hr'
-    : showHelpCenter ? 'tool:helpCenter'
-    : showTicketsBoard ? 'tool:ticketing'
-    : showTrainerAvail ? 'tool:trainerAvail'
-    : showGroupX ? 'tool:groupX'
-    : showFacility ? 'tool:facility'
-    : showTill ? 'tool:till'
-    : showCoaching ? 'tool:coaching'
-    : showTraining ? 'tool:training'
-    : showGhlScripts ? 'tool:ghlScripts'
-    : showCommunicationNotes ? 'tool:commNotes'
-    : showInventory ? 'tool:inventory'
-    : showReceipts ? 'tool:receipts'
-    : showForms ? 'tool:forms'
-    : showQuizzes ? 'tool:quizzes'
-    : showNps ? 'tool:nps'
-    : showMarketingTracker ? ({ tracker: 'tool:marketingTracker', needs: 'tool:marketingNeeds', research: 'tool:marketingResearch', workflows: 'tool:workflowMaps' }[marketingSection] || 'tool:marketingTracker')
-    : showEventCalendar ? 'tool:eventCalendar'
-    : showMemos ? 'tool:memos'
-    : showAdsManager ? 'tool:adsManager'
-    : showWorkflowTransfer ? 'tool:workflowTransfer'
-    : showHub ? 'tool:hub'
-    : showProjects ? 'tool:projects'
-    : showAnalytics ? 'tool:analytics'
-    : null
 
   // Which Press nav tab is lit. Apps and Tools are both "home" — they differ
   // only in which column of the board renders — so they fall out of boardMode.
@@ -841,6 +884,32 @@ export default function App() {
   ]
   const paletteCatalog = PINNABLE.map(p => (p.kind === 'app' ? p : { ...p, open: () => { handleBackToPortal(); p.open() } }))
 
+  // Live lines on the WCS Tools tiles, from counts the portal already has.
+  const toolLive = {
+    tickets: openTickets ? { text: `${openTickets} open`, tone: 'alert' } : { text: 'All clear', tone: 'good' },
+    receipts: receiptDrafts ? { text: `${receiptDrafts} to finish`, tone: 'alert' } : null,
+  }
+  const recentPool = [...paletteCatalog.filter(c => c.kind !== 'app'), ...paletteReports]
+  const recents = recentKeys
+    .filter(k => k !== currentKey)
+    .map(k => recentPool.find(c => c.key === k))
+    .filter(Boolean)
+    .slice(0, 3)
+
+  // Breadcrumb for the top bar: where you are, and one click back up.
+  const labelOf = (key) => recentPool.find(c => c.key === key)?.label
+  const crumbs = (() => {
+    if (showAdmin) return [{ label: 'Admin' }]
+    if (showProfile) return [{ label: 'Profile' }]
+    if (showReporting) return [{ label: 'Reporting', onClick: reportSlug ? () => selectTab('reporting') : undefined }, ...(reportSlug && labelOf('report:' + reportSlug) ? [{ label: labelOf('report:' + reportSlug) }] : [])]
+    if (showAnalytics) return [{ label: 'Reporting', onClick: () => selectTab('reporting') }, { label: 'Analytics', onClick: analyticsSlug ? () => selectTab('analytics') : undefined }, ...(analyticsSlug && labelOf('analytics:' + analyticsSlug) ? [{ label: labelOf('analytics:' + analyticsSlug) }] : [])]
+    if (showCalendar) return [{ label: 'Calendar' }]
+    if (showLeaderboard) return [{ label: 'Leaderboard' }]
+    if (openViewKey && labelOf(openViewKey)) return [{ label: 'Tools', onClick: () => selectTab('tools') }, { label: labelOf(openViewKey) }]
+    if (isHome) return [{ label: { home: 'Home', apps: 'Apps', tools: 'Tools' }[boardMode] || 'Home' }]
+    return null
+  })()
+
 
   return (
     <div className={`min-h-screen bg-bg flex flex-col relative${press ? ' has-shell' : ''}`}>
@@ -870,6 +939,10 @@ export default function App() {
           onSignOut={handleLogout}
           onProfile={() => { window.location.hash = '#profile'; setShowProfile(true) }}
           onSearch={() => setShowPalette(true)}
+          recents={wcs ? recents : undefined}
+          crumbs={wcs ? crumbs : undefined}
+          collapsed={wcs && navCollapsed}
+          onToggleCollapse={wcs ? () => setNavCollapsed(c => !c) : undefined}
           userName={user?.staff?.display_name || user?.staff?.email}
           location={location}
           isAdmin={isAdmin}
@@ -1061,7 +1134,7 @@ export default function App() {
         </main>
         ) : (
         <main className={`flex-1 flex items-start pt-1 pb-12${press ? ' press-single' : ''}`}>
-          <ToolGrid only={press ? (boardMode === 'apps' ? 'apps' : 'tools') : undefined} exclude={press ? NAV_OWNED_TILES : undefined} driveInTools={press} abcUrl={abcUrl} location={location} visibleTools={user.visible_tools} locationId={user.staff.locations?.find(l => l.is_primary)?.id} onCalendar={() => setShowCalendar(true)} onTrainerAvail={() => setShowTrainerAvail(true)} onLeaderboard={() => setShowLeaderboard(true)} onHR={() => setShowHR(true)} onHelpCenter={() => setShowHelpCenter(true)} onTicketsBoard={() => setShowTicketsBoard(true)} onDrive={() => setShowDriveHub(true)} onCommunicationNotes={() => setShowCommunicationNotes(true)} onReporting={() => { window.location.hash = '#reporting'; setShowReporting(true) }} onMarketingSection={openMarketing} onEventCalendar={() => setShowEventCalendar(true)} onMemos={() => setShowMemos(true)} onInventory={() => setShowInventory(true)} onReceipts={canReceipts ? () => setShowReceipts(true) : undefined} onForms={() => setShowForms(true)} onQuizzes={() => setShowQuizzes(true)} onNps={() => setShowNps(true)} onGroupX={() => setShowGroupX(true)} onFacility={() => setShowFacility(true)} onTill={() => setShowTill(true)} onCoaching={() => setShowCoaching(true)} onTraining={() => setShowTraining(true)} onGhlScripts={() => setShowGhlScripts(true)} onAdsManager={() => setShowAdsManager(true)} onWorkflowTransfer={canWorkflowTransfer ? () => setShowWorkflowTransfer(true) : undefined} onHub={canHub ? () => setShowHub(true) : undefined} onProjects={canProjects ? () => setShowProjects(true) : undefined} userRole={user.staff?.role} userName={user.staff?.display_name || user.staff?.first_name || ''} marketingAddon={!!user.staff?.marketing_addon} marketingCaps={mAccess} customReports={user.staff?.custom_reports || []} />
+          <ToolGrid live={wcs ? toolLive : undefined} only={press ? (boardMode === 'apps' ? 'apps' : 'tools') : undefined} exclude={press ? NAV_OWNED_TILES : undefined} driveInTools={press} abcUrl={abcUrl} location={location} visibleTools={user.visible_tools} locationId={user.staff.locations?.find(l => l.is_primary)?.id} onCalendar={() => setShowCalendar(true)} onTrainerAvail={() => setShowTrainerAvail(true)} onLeaderboard={() => setShowLeaderboard(true)} onHR={() => setShowHR(true)} onHelpCenter={() => setShowHelpCenter(true)} onTicketsBoard={() => setShowTicketsBoard(true)} onDrive={() => setShowDriveHub(true)} onCommunicationNotes={() => setShowCommunicationNotes(true)} onReporting={() => { window.location.hash = '#reporting'; setShowReporting(true) }} onMarketingSection={openMarketing} onEventCalendar={() => setShowEventCalendar(true)} onMemos={() => setShowMemos(true)} onInventory={() => setShowInventory(true)} onReceipts={canReceipts ? () => setShowReceipts(true) : undefined} onForms={() => setShowForms(true)} onQuizzes={() => setShowQuizzes(true)} onNps={() => setShowNps(true)} onGroupX={() => setShowGroupX(true)} onFacility={() => setShowFacility(true)} onTill={() => setShowTill(true)} onCoaching={() => setShowCoaching(true)} onTraining={() => setShowTraining(true)} onGhlScripts={() => setShowGhlScripts(true)} onAdsManager={() => setShowAdsManager(true)} onWorkflowTransfer={canWorkflowTransfer ? () => setShowWorkflowTransfer(true) : undefined} onHub={canHub ? () => setShowHub(true) : undefined} onProjects={canProjects ? () => setShowProjects(true) : undefined} userRole={user.staff?.role} userName={user.staff?.display_name || user.staff?.first_name || ''} marketingAddon={!!user.staff?.marketing_addon} marketingCaps={mAccess} customReports={user.staff?.custom_reports || []} />
         </main>
         )
       )}

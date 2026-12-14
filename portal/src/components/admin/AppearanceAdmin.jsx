@@ -2,6 +2,7 @@ import { useAppearancePrefs } from '../../lib/useAppearancePrefs'
 import AppearanceControls from '../appearance/AppearanceControls'
 import SharedBackgroundsAdmin from './SharedBackgroundsAdmin'
 import OrgAppearanceDefault from './OrgAppearanceDefault'
+import LoginStyleAdmin from './LoginStyleAdmin'
 
 export default function AppearanceAdmin() {
   const [prefs, patch] = useAppearancePrefs() // persist + apply to <html> live, stays in step with THEME_EVENT
@@ -28,6 +29,9 @@ export default function AppearanceAdmin() {
         <SharedBackgroundsAdmin />
         <div className="pt-8 border-t border-border">
           <OrgAppearanceDefault />
+        </div>
+        <div className="pt-8 border-t border-border">
+          <LoginStyleAdmin />
         </div>
       </div>
     </div>
