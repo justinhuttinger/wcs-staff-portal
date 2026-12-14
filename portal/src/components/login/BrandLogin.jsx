@@ -8,6 +8,48 @@ import { login, getMe, changePassword, resetPassword } from '../../lib/api'
 
 const LAST_EMAIL = 'wcs-last-email'
 
+// What the photo side says, one line at a time. Taken from westcoaststrength.com
+// and the gym walls; swap in the official core values here when they are set.
+// Each entry is [first line, second line in red].
+export const LOGIN_VALUES = [
+  ['Stronger than', 'a gym'],
+  ['All gas,', 'no brakes'],
+  ['West Coast', 'vs everybody'],
+  ['Built for strength,', 'designed for everyone'],
+  ['Seven locations,', 'one standard'],
+]
+const HOLD_MS = 3600
+
+function ValuesRotator() {
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    const t = setTimeout(() => setI(n => (n + 1) % LOGIN_VALUES.length), HOLD_MS)
+    return () => clearTimeout(t)
+  }, [i])
+  const [a, b] = LOGIN_VALUES[i]
+  const words = (line, red, offset) => line.split(' ').map((w, k) => (
+    <span key={k} className="blv-w"><span style={{ animationDelay: `${(offset + k) * 70}ms, ${3150 + (offset + k) * 40}ms` }} className={red ? 'is-red' : ''}>{w}</span></span>
+  ))
+  return (
+    <div className="blv">
+      <p className="blv-line" key={i} aria-live="polite">
+        <span className="blv-row">{words(a, false, 0)}</span>
+        <span className="blv-row">{words(b, true, a.split(' ').length)}</span>
+      </p>
+      <div className="blv-meta" aria-hidden="true">
+        <span className="blv-count">{String(i + 1).padStart(2, '0')}<i>/ {String(LOGIN_VALUES.length).padStart(2, '0')}</i></span>
+        <span className="blv-bars">
+          {LOGIN_VALUES.map((_, k) => (
+            <button key={k} type="button" tabIndex={-1} onClick={() => setI(k)} className={k < i ? 'is-done' : k === i ? 'is-on' : ''}>
+              <i key={k === i ? 'on' + i : 'off'} style={k === i ? { animationDuration: `${HOLD_MS}ms` } : undefined} />
+            </button>
+          ))}
+        </span>
+      </div>
+    </div>
+  )
+}
+
 function Eye({ off }) {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -184,7 +226,7 @@ export default function BrandLogin({ onLogin, mobile = false }) {
           <img src="/wcs-logo.png" alt="West Coast Strength" className="bl-logo" />
         </div>
         <div className="bl-brand__foot">
-          <p className="bl-brand__title">West Coast<br /><em>Strength</em></p>
+          <ValuesRotator />
         </div>
       </section>
       <main className="bl-main">{form}</main>
