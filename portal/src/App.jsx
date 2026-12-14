@@ -11,6 +11,7 @@ import MarketingTrackerView from './components/MarketingTrackerView'
 import { marketingAccess } from './config/marketingAccess'
 import InventoryView from './components/InventoryView'
 import ReceiptsApp from './components/receipts/ReceiptsApp'
+import { receipts as receiptsApi } from './lib/api'
 import MobileHeader from './mobile/components/MobileHeader'
 import DayOneTrackerView from './components/DayOneTrackerView'
 import TrainerAvailabilityView from './components/TrainerAvailabilityView'
@@ -154,6 +155,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', on)
   }, [])
   const [recentKeys, setRecentKeys] = useState(readRecents)
+  const [receiptDrafts, setReceiptDrafts] = useState(null)
   const [navCollapsed, setNavCollapsed] = useState(() => { try { return localStorage.getItem('wcs-nav-collapsed') === '1' } catch { return false } })
   useEffect(() => {
     document.documentElement.classList.toggle('shell-collapsed', wcs && navCollapsed)
@@ -638,6 +640,13 @@ export default function App() {
     : analyticsSlug ? 'analytics:' + analyticsSlug
     : (openViewKey && openViewKey !== 'tool:analytics') ? openViewKey
     : null
+  const onToolsBoard = wcs && !!user && boardMode === 'tools' && !showReceipts
+  useEffect(() => {
+    if (!onToolsBoard || !canReceipts) return
+    let live = true
+    receiptsApi.list({ limit: 1 }).then(d => { if (live) setReceiptDrafts(d?.summary?.drafts || 0) }).catch(() => {})
+    return () => { live = false }
+  }, [onToolsBoard, canReceipts])
   useEffect(() => {
     if (!currentKey) return
     setRecentKeys(prev => { const next = pushRecent(prev, currentKey); saveRecents(next); return next })
@@ -870,6 +879,11 @@ export default function App() {
   ]
   const paletteCatalog = PINNABLE.map(p => (p.kind === 'app' ? p : { ...p, open: () => { handleBackToPortal(); p.open() } }))
 
+  // Live lines on the WCS Tools tiles, from counts the portal already has.
+  const toolLive = {
+    tickets: openTickets ? { text: `${openTickets} open`, tone: 'alert' } : { text: 'All clear', tone: 'good' },
+    receipts: receiptDrafts ? { text: `${receiptDrafts} to finish`, tone: 'alert' } : null,
+  }
   const recentPool = [...paletteCatalog.filter(c => c.kind !== 'app'), ...paletteReports]
   const recents = recentKeys
     .filter(k => k !== currentKey)
@@ -1115,7 +1129,7 @@ export default function App() {
         </main>
         ) : (
         <main className={`flex-1 flex items-start pt-1 pb-12${press ? ' press-single' : ''}`}>
-          <ToolGrid only={press ? (boardMode === 'apps' ? 'apps' : 'tools') : undefined} exclude={press ? NAV_OWNED_TILES : undefined} driveInTools={press} abcUrl={abcUrl} location={location} visibleTools={user.visible_tools} locationId={user.staff.locations?.find(l => l.is_primary)?.id} onCalendar={() => setShowCalendar(true)} onTrainerAvail={() => setShowTrainerAvail(true)} onLeaderboard={() => setShowLeaderboard(true)} onHR={() => setShowHR(true)} onHelpCenter={() => setShowHelpCenter(true)} onTicketsBoard={() => setShowTicketsBoard(true)} onDrive={() => setShowDriveHub(true)} onCommunicationNotes={() => setShowCommunicationNotes(true)} onReporting={() => { window.location.hash = '#reporting'; setShowReporting(true) }} onMarketingSection={openMarketing} onEventCalendar={() => setShowEventCalendar(true)} onMemos={() => setShowMemos(true)} onInventory={() => setShowInventory(true)} onReceipts={canReceipts ? () => setShowReceipts(true) : undefined} onForms={() => setShowForms(true)} onQuizzes={() => setShowQuizzes(true)} onNps={() => setShowNps(true)} onGroupX={() => setShowGroupX(true)} onFacility={() => setShowFacility(true)} onTill={() => setShowTill(true)} onCoaching={() => setShowCoaching(true)} onTraining={() => setShowTraining(true)} onGhlScripts={() => setShowGhlScripts(true)} onAdsManager={() => setShowAdsManager(true)} onWorkflowTransfer={canWorkflowTransfer ? () => setShowWorkflowTransfer(true) : undefined} onHub={canHub ? () => setShowHub(true) : undefined} onProjects={canProjects ? () => setShowProjects(true) : undefined} userRole={user.staff?.role} userName={user.staff?.display_name || user.staff?.first_name || ''} marketingAddon={!!user.staff?.marketing_addon} marketingCaps={mAccess} customReports={user.staff?.custom_reports || []} />
+          <ToolGrid live={wcs ? toolLive : undefined} only={press ? (boardMode === 'apps' ? 'apps' : 'tools') : undefined} exclude={press ? NAV_OWNED_TILES : undefined} driveInTools={press} abcUrl={abcUrl} location={location} visibleTools={user.visible_tools} locationId={user.staff.locations?.find(l => l.is_primary)?.id} onCalendar={() => setShowCalendar(true)} onTrainerAvail={() => setShowTrainerAvail(true)} onLeaderboard={() => setShowLeaderboard(true)} onHR={() => setShowHR(true)} onHelpCenter={() => setShowHelpCenter(true)} onTicketsBoard={() => setShowTicketsBoard(true)} onDrive={() => setShowDriveHub(true)} onCommunicationNotes={() => setShowCommunicationNotes(true)} onReporting={() => { window.location.hash = '#reporting'; setShowReporting(true) }} onMarketingSection={openMarketing} onEventCalendar={() => setShowEventCalendar(true)} onMemos={() => setShowMemos(true)} onInventory={() => setShowInventory(true)} onReceipts={canReceipts ? () => setShowReceipts(true) : undefined} onForms={() => setShowForms(true)} onQuizzes={() => setShowQuizzes(true)} onNps={() => setShowNps(true)} onGroupX={() => setShowGroupX(true)} onFacility={() => setShowFacility(true)} onTill={() => setShowTill(true)} onCoaching={() => setShowCoaching(true)} onTraining={() => setShowTraining(true)} onGhlScripts={() => setShowGhlScripts(true)} onAdsManager={() => setShowAdsManager(true)} onWorkflowTransfer={canWorkflowTransfer ? () => setShowWorkflowTransfer(true) : undefined} onHub={canHub ? () => setShowHub(true) : undefined} onProjects={canProjects ? () => setShowProjects(true) : undefined} userRole={user.staff?.role} userName={user.staff?.display_name || user.staff?.first_name || ''} marketingAddon={!!user.staff?.marketing_addon} marketingCaps={mAccess} customReports={user.staff?.custom_reports || []} />
         </main>
         )
       )}

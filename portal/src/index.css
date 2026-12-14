@@ -1989,3 +1989,17 @@ html.shell-collapsed .shell-side .shell-link { justify-content: center; padding:
 html.shell-collapsed .shell-link .shell-badge { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; font-size: 10px; line-height: 17px; padding: 0 4px; }
 html.shell-collapsed .shell-recent .shell-heading::after { content: ''; display: block; width: 18px; height: 1px; background: rgba(255,255,255,.25); }
 @media (max-width: 1100px) { .shell-collapse { display: none; } .shell-crumbs { max-width: 30%; } }
+
+/* ── WCS Tools board: live info, Grouped / A-Z ── */
+.portal-tile__live { display: inline-block; margin-top: 8px; padding: 3px 9px; border-radius: 999px; font: 700 11.5px 'Inter', sans-serif; letter-spacing: 0; text-transform: none; }
+.portal-tile__live.is-alert { background: #fff1f1; color: #c81414; }
+.portal-tile__live.is-good { background: #effaf2; color: #15803d; }
+.portal-tile__live.is-info { background: #f1f1ee; color: #55565b; }
+[data-theme='wcs'] .press-single .portal-section { position: relative; }
+.tools-view { position: absolute; top: 6px; right: 0; display: flex; padding: 3px; background: var(--b-surface, #fff); border: 1px solid var(--b-border, #e4e4e0); border-radius: 10px; }
+.tools-view > button { padding: 7px 14px; border: 0; border-radius: 7px; background: none; font: 700 13px 'Inter', sans-serif; color: var(--b-ink-soft, #55565b); cursor: pointer; }
+.tools-view > button.is-on { background: #18181b; color: #fff; }
+.portal-group-h { grid-column: 1 / -1; margin: 14px 0 -4px; font-size: 11px; font-weight: 800; font-family: 'Inter', system-ui, sans-serif !important; font-style: normal; letter-spacing: .2em; text-transform: uppercase; color: var(--b-ink-faint, #8a8a8f); display: flex; align-items: center; gap: 12px; }
+.portal-group-h::after { content: ''; flex: 1; height: 1px; background: var(--b-border, #e4e4e0); }
+.portal-group-h[hidden] { display: none; }
+.portal-tile-grid > .portal-group-h:first-child { margin-top: 0; }
