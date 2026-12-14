@@ -1,12 +1,10 @@
-// Sample membership plans for New Agreement practice. Placeholders until the
-// club's real plan names, dues and fees are filled in: change them here only.
+// Sample membership plans for New Agreement practice: $60 a month, $40
+// enrollment fee today, $40 annual fee. Placeholders until the club's real
+// plans are filled in (or read from ABC): change them here only.
 export const PLANS = [
-  { id: 'single-m', category: 'Monthly', name: 'Single Monthly', type: 'SINGLE', dues: 39.99, term: 12, enrollment: 49, annual: 49 },
-  { id: 'couple-m', category: 'Monthly', name: 'Couple Monthly', type: 'COUPLE', dues: 69.99, term: 12, enrollment: 49, annual: 49 },
-  { id: 'premium-m', category: 'Monthly', name: 'Premium Monthly', type: 'PREMIUM', dues: 59.99, term: 12, enrollment: 49, annual: 49 },
-  { id: 'student-m', category: 'Monthly', name: 'Student Monthly', type: 'STUDENT', dues: 29.99, term: 12, enrollment: 0, annual: 49 },
-  { id: 'senior-m', category: 'Monthly', name: 'Senior Monthly', type: 'SENIOR', dues: 34.99, term: 12, enrollment: 0, annual: 49 },
-  { id: 'single-pif', category: 'Paid In Full', name: '12 Month Paid In Full', type: 'SINGLE', dues: 0, term: 12, enrollment: 0, annual: 0, pif: 399 },
+  { id: 'monthly-12', category: 'Monthly', name: 'Monthly 12 Month', type: 'SINGLE', dues: 60, term: 12, enrollment: 40, annual: 40 },
+  { id: 'monthly-m2m', category: 'Monthly', name: 'Monthly Month to Month', type: 'SINGLE', dues: 60, term: 1, enrollment: 40, annual: 40 },
+  { id: 'monthly-premium', category: 'Monthly', name: 'Premium Monthly 12 Month', type: 'PREMIUM', dues: 60, term: 12, enrollment: 40, annual: 40 },
 ]
 export const CATEGORIES = ['All', ...new Set(PLANS.map(p => p.category))]
 

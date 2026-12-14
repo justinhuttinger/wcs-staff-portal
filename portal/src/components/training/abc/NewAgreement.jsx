@@ -135,7 +135,7 @@ export default function NewAgreement({ state, now, onCheckIn, onSaved, onOpenFin
             <div><L req>Barcode</L><Txt f={f} set={set} k="barcode" aria-label="Barcode" placeholder="Scan or type the key tag" /></div>
             <div><L req>Managed Type</L><Select value={f.managed} onChange={(v) => set('managed', v)} options={['ABC Managed', 'Club Managed'].map(x => ({ value: x, label: x }))} /></div>
             <div><L req>Membership Type</L><div className="abc-input na-ro">{plan ? plan.type : 'Select a plan first'}</div></div>
-            <div><L>Agreement Term</L><div className="abc-input na-ro">{plan ? `${plan.term} months` : ''}</div></div>
+            <div><L>Agreement Term</L><div className="abc-input na-ro">{plan ? (plan.term === 1 ? 'Month to Month' : `${plan.term} months`) : ''}</div></div>
             <div><L>Billing Frequency</L><div className="abc-input na-ro">{plan ? (plan.pif ? 'None' : 'Monthly') : ''}</div></div>
           </div>
         </Box>
@@ -150,12 +150,12 @@ export default function NewAgreement({ state, now, onCheckIn, onSaved, onOpenFin
           <div style={grid('1fr 1fr 1fr')}>
             <div><L>Sign Date</L><div className="abc-input na-ro">{mdy(nowD)}</div></div>
             <div><L>Begin Date</L><div className="abc-input na-ro">{mdy(nowD)}</div></div>
-            <div><L>Expiration Date</L><div className="abc-input na-ro">{plan ? mdy(addMonths(nowD, plan.term)) : ''}</div></div>
+            <div><L>Expiration Date</L><div className="abc-input na-ro">{plan ? (plan.term === 1 ? 'Open' : mdy(addMonths(nowD, plan.term))) : ''}</div></div>
           </div>
           {plan && !plan.pif && (
             <table className="na-table" style={{ marginTop: 14 }}>
               <thead><tr><th>PROFIT CENTER</th><th>FIRST DUE DATE</th><th>NUMBER OF PAYMENTS</th><th>PAYMENT AMOUNT</th></tr></thead>
-              <tbody><tr><td>DUES</td><td>{mdy(addMonths(nowD, 1))}</td><td>{plan.term - 1}</td><td>{money(plan.dues)}</td></tr></tbody>
+              <tbody><tr><td>DUES</td><td>{mdy(addMonths(nowD, 1))}</td><td>{plan.term === 1 ? 'Open' : plan.term - 1}</td><td>{money(plan.dues)}</td></tr></tbody>
             </table>
           )}
         </Box>
@@ -285,7 +285,7 @@ export default function NewAgreement({ state, now, onCheckIn, onSaved, onOpenFin
           <div className="abc-modal-body na-doc">
             <h4>Membership Agreement</h4>
             <p><b>{f.first} {f.last}</b> · Agreement # {agreementNumber} · Barcode {f.barcode}</p>
-            <p>Plan: {plan.name} ({plan.type}). Term: {plan.term} months starting {mdy(nowD)}.{!plan.pif && ` Dues of ${money(plan.dues)} are billed monthly starting ${mdy(addMonths(nowD, 1))}.`}</p>
+            <p>Plan: {plan.name} ({plan.type}). Term: {plan.term === 1 ? 'month to month' : `${plan.term} months`} starting {mdy(nowD)}.{!plan.pif && ` Dues of ${money(plan.dues)} are billed monthly starting ${mdy(addMonths(nowD, 1))}.`}</p>
             <table className="na-table">
               <tbody>{due.lines.map(l => <tr key={l.name}><td>{l.name}</td><td style={{ textAlign: 'right' }}>{money(l.amount)}</td></tr>)}
                 <tr className="na-total"><td>Due Today</td><td style={{ textAlign: 'right' }}>{money(due.total)}</td></tr></tbody>
