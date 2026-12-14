@@ -2200,3 +2200,10 @@ label:hover > .lms-only { opacity: 1; }
   .blv-w > span { animation: blv-fade .4s both; }
   @keyframes blv-fade { from { opacity: 0; } }
 }
+/* Core values are full sentences: a size that fits two lines of them. */
+.blv-line { font-size: clamp(46px, 4.6vw, 82px); min-height: 1.9em; }
+.blv-eyebrow { margin: 0 0 14px; font: 700 12px 'Inter', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,255,255,.75); display: flex; align-items: center; gap: 10px; }
+.blv-eyebrow::before { content: ''; width: 22px; height: 2px; background: #ff0000; }
+.bl--m .blv-line { font-size: 34px; }
+.bl--m .blv-eyebrow { margin-bottom: 8px; font-size: 10.5px; }
+@media (max-width: 900px) { .blv-line { font-size: 38px; } }

@@ -8,17 +8,16 @@ import { login, getMe, changePassword, resetPassword } from '../../lib/api'
 
 const LAST_EMAIL = 'wcs-last-email'
 
-// What the photo side says, one line at a time. Taken from westcoaststrength.com
-// and the gym walls; swap in the official core values here when they are set.
-// Each entry is [first line, second line in red].
+// The photo side cycles through the WCS core values. Each entry is
+// [first line, second line in red]; together they read as the value word for word.
 export const LOGIN_VALUES = [
-  ['Stronger than', 'a gym'],
-  ['All gas,', 'no brakes'],
-  ['West Coast', 'vs everybody'],
-  ['Built for strength,', 'designed for everyone'],
-  ['Seven locations,', 'one standard'],
+  ['We’re in the business', 'of helping others.'],
+  ['Be the best gym;', 'WCS is #1.'],
+  ['Grow or die; never be', 'stagnant or complacent.'],
+  ['Fail forward & learn', 'from your mistakes.'],
+  ['Do your best while', 'maintaining integrity.'],
 ]
-const HOLD_MS = 3600
+const HOLD_MS = 4600
 
 function ValuesRotator() {
   const [i, setI] = useState(0)
@@ -28,10 +27,11 @@ function ValuesRotator() {
   }, [i])
   const [a, b] = LOGIN_VALUES[i]
   const words = (line, red, offset) => line.split(' ').map((w, k) => (
-    <span key={k} className="blv-w"><span style={{ animationDelay: `${(offset + k) * 70}ms, ${3150 + (offset + k) * 40}ms` }} className={red ? 'is-red' : ''}>{w}</span></span>
+    <span key={k} className="blv-w"><span style={{ animationDelay: `${(offset + k) * 70}ms, ${HOLD_MS - 750 + (offset + k) * 25}ms` }} className={red ? 'is-red' : ''}>{w}</span></span>
   ))
   return (
     <div className="blv">
+      <p className="blv-eyebrow">Core value {String(i + 1).padStart(2, '0')}</p>
       <p className="blv-line" key={i} aria-live="polite">
         <span className="blv-row">{words(a, false, 0)}</span>
         <span className="blv-row">{words(b, true, a.split(' ').length)}</span>
