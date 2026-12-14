@@ -204,12 +204,12 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   let dialogEl = null
   if (dm) {
     const id = dm.id
-    if (dialog.kind === 'alert') dialogEl = <CreateAlertModal member={dm} onClose={closeDialog} onSave={(a) => done(() => dispatch({ type: 'add_member_alert', member_id: id, ...a }), 'Alert saved.')} />
+    if (dialog.kind === 'alert') dialogEl = <CreateAlertModal member={dm} onClose={closeDialog} onSave={(a) => done(() => dispatch({ ...a, type: 'add_member_alert', member_id: id }), 'Alert saved.')} />
     if (dialog.kind === 'note') dialogEl = <AddNoteModal onClose={closeDialog} onSave={(text) => done(() => dispatch({ type: 'add_member_note', member_id: id, text }), 'Note added.')} />
     if (dialog.kind === 'enroll') dialogEl = <QuickEnrollModal member={dm} members={state.members} now={now} onClose={closeDialog} onSave={(e) => done(() => enroll(dm, e))} />
-    if (dialog.kind === 'freeze') dialogEl = <FreezeModal member={dm} now={now} onClose={closeDialog} onSave={(f) => done(() => dispatch({ type: 'freeze_member', member_id: id, ...f }), 'Membership frozen.')} />
-    if (dialog.kind === 'cancel') dialogEl = <CancelModal member={dm} now={now} onClose={closeDialog} onSave={(c) => done(() => dispatch({ type: 'cancel_member', member_id: id, ...c }), 'Membership cancelled.')} />
-    if (dialog.kind === 'pay') dialogEl = <PaymentModal member={dm} onClose={closeDialog} onSave={(p) => done(() => dispatch({ type: 'take_payment', member_id: id, ...p }), 'Payment applied.')} />
+    if (dialog.kind === 'freeze') dialogEl = <FreezeModal member={dm} now={now} onClose={closeDialog} onSave={(f) => done(() => dispatch({ ...f, type: 'freeze_member', member_id: id }), 'Membership frozen.')} />
+    if (dialog.kind === 'cancel') dialogEl = <CancelModal member={dm} now={now} onClose={closeDialog} onSave={(c) => done(() => dispatch({ ...c, type: 'cancel_member', member_id: id }), 'Membership cancelled.')} />
+    if (dialog.kind === 'pay') dialogEl = <PaymentModal member={dm} onClose={closeDialog} onSave={(p) => done(() => dispatch({ ...p, type: 'take_payment', member_id: id }), 'Payment applied.')} />
   }
 
   let body
@@ -233,7 +233,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
     body = (
       <PointOfSale key={posItem?.n || 'pos'} initialItemId={posItem?.id || null} state={state} cart={cart} cartDispatch={cartDispatch} busy={busy} toast={push}
         openFindMember={(mode, prefill, onPick) => openFind(mode, prefill, (m) => { setFind(null); onPick(m) })}
-        completeSale={(sale) => dispatch({ type: 'complete_sale', ...sale })} />
+        completeSale={(sale) => dispatch({ ...sale, type: 'complete_sale' })} />
     )
   } else if (tab === 'calendar') {
     body = <AbcCalendar state={state} now={now} member={byId(calMember)} setMember={(m) => setCalMember(m ? m.id : null)}

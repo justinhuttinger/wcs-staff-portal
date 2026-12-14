@@ -179,7 +179,7 @@ export function simReducer(state, action) {
     }
     case 'freeze_member': {
       const months = Math.floor(Number(action.months))
-      const s1 = { ...state, freezes: [...(state.freezes || []), { member_id: action.member_id, months, start: action.start || null, reason: action.reason || '', at: action.at || new Date().toISOString() }] }
+      const s1 = { ...state, freezes: [...(state.freezes || []), { member_id: action.member_id, months, start: action.start || null, freeze_type: action.freeze_type || null, reason: action.reason || '', at: action.at || new Date().toISOString() }] }
       return updateMember(s1, action.member_id, m => ({ ...withStatusAlert(m, 'MEMBERSHIP FROZEN'), status: 'frozen', freeze: { months, start: action.start || null } }))
     }
     case 'cancel_member': {

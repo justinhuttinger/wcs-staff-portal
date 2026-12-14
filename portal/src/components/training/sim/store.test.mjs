@@ -285,3 +285,11 @@ test('manual actions: log a call, complete, skip', () => {
   assert.equal(sim.state.call_logs.length, 1)
   assert.equal(sim.log.length, 4)
 })
+
+test('a freeze keeps the dialog\'s freeze type without clobbering the action type', () => {
+  const sim = initSim({ contacts: [], conversations: [], members: [{ id: 'm1', status: 'active', alerts: [] }] })
+  const out = dispatchSim(sim, { type: 'freeze_member', member_id: 'm1', months: 2, freeze_type: 'Time', start: '2026-12-14' })
+  assert.equal(out.state.freezes.length, 1)
+  assert.equal(out.state.freezes[0].freeze_type, 'Time')
+  assert.equal(out.state.members[0].status, 'frozen')
+})

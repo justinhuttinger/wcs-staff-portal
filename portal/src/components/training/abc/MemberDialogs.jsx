@@ -132,7 +132,7 @@ export function FreezeModal({ member, now, onSave, onClose }) {
   const valid = v.start && (v.duration === 'Indefinite' || v.type === 'Billing' || (v.end && v.end > v.start))
   const footer = stage === 'form'
     ? <><Button onClick={onClose}>Cancel</Button><Button disabled={!valid} onClick={() => setStage('review')}>Skip Signature</Button><Button kind="primary" disabled={!valid} onClick={() => setStage('sign')}>Sign Document</Button></>
-    : <><Button onClick={() => setStage('form')}>Back</Button><Button kind="primary" disabled={stage === 'sign' && !signed} onClick={() => onSave({ months, start: v.start, end: v.duration === 'Fixed' && v.type !== 'Billing' ? v.end : null, type: v.type, reason: v.reason, signed })}>Save</Button></>
+    : <><Button onClick={() => setStage('form')}>Back</Button><Button kind="primary" disabled={stage === 'sign' && !signed} onClick={() => onSave({ months, start: v.start, end: v.duration === 'Fixed' && v.type !== 'Billing' ? v.end : null, freeze_type: v.type, reason: v.reason, signed })}>Save</Button></>
   return (
     <Modal title="Freeze" onClose={onClose} width={560} footer={footer}>
       <div className="abc-modal-body" style={{ display: 'grid', gap: 12 }}>
