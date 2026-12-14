@@ -188,3 +188,23 @@ test('member vars include past due and next due', () => {
   const w = buildWorld({ members: [{ ref: 'late', status: 'past_due', past_due: 75, next_due: 49.99 }] })
   assert.equal(renderText('{{late.past_due}} / {{late.next_due}}', w), '$75.00 / $49.99')
 })
+
+test('manual actions: pinned refs, tagged leads and background calls, oldest first', () => {
+  const seed = {
+    contacts: [{ ref: 'lead', tags: ['web lead'] }, { ref: 'vip', tags: ['vip pass'] }, { ref: 'pd' }],
+    extra_contacts: 20,
+    manual_actions: [{ ref: 'pd', workflow: 'H. Past Due Call 1', minutes_ago: 5 }],
+    auto_manual_actions: 4,
+  }
+  const w = buildWorld(seed, Math.random, new Date('2026-12-14T20:00:00Z'))
+  const byRef = Object.fromEntries(w.contacts.filter(c => c.ref).map(c => [c.ref, c.id]))
+  const wf = (ref) => w.manual_actions.find(a => a.contact_id === byRef[ref])?.workflow
+  assert.equal(wf('pd'), 'H. Past Due Call 1')
+  assert.equal(wf('lead'), 'A. New Lead-Call 1')
+  assert.equal(wf('vip'), 'D. VIP-Call 1')
+  assert.equal(w.manual_actions.length, 7)
+  assert.ok(w.manual_actions.every(a => a.status === 'pending' && a.type === 'call'))
+  const t = w.manual_actions.map(a => Date.parse(a.created_at))
+  assert.deepEqual(t, [...t].sort((a, b) => a - b))
+  assert.deepEqual(w.call_logs, [])
+})

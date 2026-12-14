@@ -268,3 +268,20 @@ test('book_appointment keeps a title and a valid status', () => {
   const sim = dispatchSim(initSim({ contacts: [], conversations: [] }), { type: 'book_appointment', appointment_id: 'b1', contact_id: 'c1', calendar: 'tour', start: '2026-12-16T18:00:00.000Z', status: 'showed', title: 'Tour with Jo' })
   assert.deepEqual([sim.state.appointments[0].status, sim.state.appointments[0].title], ['showed', 'Tour with Jo'])
 })
+
+test('manual actions: log a call, complete, skip', () => {
+  const w = { contacts: [{ id: 'c1', first_name: 'Jo', last_name: 'Lee' }], conversations: [],
+    manual_actions: [{ id: 'm1', contact_id: 'c1', status: 'pending' }, { id: 'm2', contact_id: 'c1', status: 'pending' }, { id: 'm3', contact_id: 'c1', status: 'pending' }] }
+  let sim = dispatchSim(initSim(w), { type: 'log_call', contact_id: 'c1', action_id: 'm1', outcome: 'No Answer', note: 'left voicemail' })
+  sim = dispatchSim(sim, { type: 'log_call', contact_id: 'c1', outcome: 'Maybe' })
+  sim = dispatchSim(sim, { type: 'skip_manual_action', action_id: 'm2' })
+  sim = dispatchSim(sim, { type: 'complete_manual_action', action_id: 'm3' })
+  sim = dispatchSim(sim, { type: 'skip_manual_action', action_id: 'm1' })
+  const st = Object.fromEntries(sim.state.manual_actions.map(a => [a.id, a.status]))
+  assert.deepEqual(st, { m1: 'done', m2: 'skipped', m3: 'done' })
+  assert.equal(sim.state.manual_actions[0].outcome, 'No Answer')
+  assert.equal(sim.state.contacts[0].fields.last_call_outcome, 'No Answer')
+  assert.equal(sim.state.contacts[0].notes[0].body, 'Call logged: No Answer - left voicemail')
+  assert.equal(sim.state.call_logs.length, 1)
+  assert.equal(sim.log.length, 4)
+})

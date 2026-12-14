@@ -5,7 +5,9 @@
 // Actions: open_conversation, send_message, add_tag, remove_tag, open_contact,
 // update_field, add_note, set_owner, add_follower, remove_follower,
 // move_opportunity, set_opportunity_status, book_appointment,
-// reschedule_appointment, set_appointment_status (CRM);
+// reschedule_appointment, set_appointment_status, log_call, complete_manual_action,
+// skip_manual_action (CRM). log_call is the Manual Actions "Log call": it sets
+// Last Call Outcome, adds a contact note and, with action_id, completes that action;
 // check_in, complete_sale, take_payment, freeze_member, cancel_member,
 // add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event,
 // new_agreement (front desk). new_agreement saves an agreement; with Save and Pay
@@ -18,6 +20,7 @@
 
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const APPT_STATUS = ['confirmed', 'showed', 'noshow', 'cancelled']
+export const CALL_OUTCOMES = ['Answer', 'No Answer', 'Not Interested']
 const MEMBER_ACTIONS = ['take_payment', 'freeze_member', 'cancel_member', 'add_member_alert', 'dismiss_member_alert', 'add_member_note', 'enroll_event', 'unenroll_event']
 const money2 = (n) => Math.round(Number(n) * 100) / 100
 
@@ -26,6 +29,10 @@ function updateMember(state, id, fn) {
 }
 const STATUS_ALERTS = /^(PAYMENT OVERDUE|MEMBERSHIP FROZEN|MEMBERSHIP EXPIRED|MEMBERSHIP CANCELLED)/
 const withStatusAlert = (m, text) => ({ ...m, alerts: [{ text, level: 'danger' }, ...(m.alerts || []).filter(a => !STATUS_ALERTS.test(a.text))] })
+
+function setManualAction(state, id, status, at, outcome) {
+  return { ...state, manual_actions: (state.manual_actions || []).map(a => (a.id === id && a.status === 'pending' ? { ...a, status, done_at: at, ...(outcome ? { outcome } : {}) } : a)) }
+}
 
 export function initSim(world) {
   return { state: clone(world || { contacts: [], conversations: [] }), log: [] }
@@ -56,6 +63,8 @@ function isNoop(action) {
   if (action.type === 'book_appointment') return !action.contact_id || !action.calendar || Number.isNaN(Date.parse(action.start))
   if (action.type === 'reschedule_appointment') return !action.appointment_id || Number.isNaN(Date.parse(action.start))
   if (action.type === 'set_appointment_status') return !action.appointment_id || !APPT_STATUS.includes(action.status)
+  if (action.type === 'log_call') return !action.contact_id || !CALL_OUTCOMES.includes(action.outcome)
+  if (action.type === 'complete_manual_action' || action.type === 'skip_manual_action') return !action.action_id
   if (MEMBER_ACTIONS.includes(action.type) && !action.member_id) return true
   if (action.type === 'take_payment') return !(Number(action.amount) > 0)
   if (action.type === 'freeze_member') return !(Number(action.months) > 0)
@@ -139,6 +148,23 @@ export function simReducer(state, action) {
       return { ...state, appointments: (state.appointments || []).map(a => (a.id === action.appointment_id ? { ...a, at: new Date(action.start).toISOString(), status: 'confirmed' } : a)) }
     case 'set_appointment_status':
       return { ...state, appointments: (state.appointments || []).map(a => (a.id === action.appointment_id ? { ...a, status: action.status } : a)) }
+
+    // ---- manual actions ----
+    case 'log_call': {
+      const at = action.at || new Date().toISOString()
+      const note = String(action.note || '').trim()
+      let s1 = { ...state, call_logs: [...(state.call_logs || []), { contact_id: action.contact_id, outcome: action.outcome, action_id: action.action_id || null, note, at }] }
+      s1 = updateContact(s1, action.contact_id, c => ({
+        ...c,
+        fields: { ...(c.fields || {}), last_call_outcome: action.outcome },
+        notes: [...(c.notes || []), { body: `Call logged: ${action.outcome}${note ? ` - ${note}` : ''}`, at }],
+      }))
+      return action.action_id ? setManualAction(s1, action.action_id, 'done', at, action.outcome) : s1
+    }
+    case 'complete_manual_action':
+      return setManualAction(state, action.action_id, 'done', action.at || new Date().toISOString())
+    case 'skip_manual_action':
+      return setManualAction(state, action.action_id, 'skipped', action.at || new Date().toISOString())
 
     // ---- member account ----
     case 'take_payment': {

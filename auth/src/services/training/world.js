@@ -239,6 +239,43 @@ function buildAppointments(seed, contacts, rand, now) {
   return out
 }
 
+// Manual Actions: pending call tasks the club's workflows create for staff.
+// Names follow the club's lettered workflows. seed.manual_actions pins one per
+// ref; seed.auto_manual_actions adds N more for background contacts.
+const MANUAL_WORKFLOWS = [
+  'A. New Lead-Call 1', 'A. New Lead-Call 2', 'B. Trial-Ending Call', 'D. VIP-Call 1',
+  'F. Abandoned Cart Call 1', 'F. Abandoned Cart Call 2', 'H. Past Due Call 1', 'I. Check In Worry - Call 1',
+]
+const TAG_WORKFLOW = [['vip pass', 'D. VIP-Call 1'], ['web lead', 'A. New Lead-Call 1'], ['facebook', 'A. New Lead-Call 1']]
+function buildManualActions(seed, contacts, rand, now) {
+  const byRef = Object.fromEntries(contacts.filter(c => c.ref).map(c => [c.ref, c]))
+  const out = []
+  const add = (c, workflow, minutes) => out.push({
+    id: crypto.randomUUID(), contact_id: c.id, workflow: String(workflow), type: 'call',
+    created_at: ago(now, minutes), status: 'pending',
+  })
+  for (const a of seed.manual_actions || []) {
+    const c = byRef[a.ref]
+    if (c) add(c, a.workflow || MANUAL_WORKFLOWS[0], Number(a.minutes_ago) || 30 + pickIndex(600, rand))
+  }
+  const n = Number(seed.auto_manual_actions || 0)
+  if (n) {
+    const has = new Set(out.map(a => a.contact_id))
+    for (const c of contacts) {
+      if (!c.ref || has.has(c.id)) continue
+      const tags = (c.tags || []).map(t => String(t).toLowerCase())
+      const hit = TAG_WORKFLOW.find(([t]) => tags.includes(t))
+      if (hit) { add(c, hit[1], 20 + pickIndex(900, rand)); has.add(c.id) }
+    }
+    const pool = contacts.filter(c => !c.ref && !has.has(c.id))
+    for (let i = 0; i < n && pool.length; i++) {
+      const c = pool.splice(pickIndex(pool.length, rand), 1)[0]
+      add(c, pick(MANUAL_WORKFLOWS, rand), 20 + pickIndex(3000, rand))
+    }
+  }
+  return out.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+}
+
 function buildVars(world) {
   const vars = {}
   for (const p of [...world.contacts, ...world.members]) {
@@ -289,6 +326,8 @@ function buildWorld(seedTemplate, rand = Math.random, now = new Date(), opts = {
     conversations,
     opportunities: buildOpportunities(seed, contacts, rand, now),
     appointments: buildAppointments(seed, contacts, rand, now),
+    manual_actions: buildManualActions(seed, contacts, rand, now),
+    call_logs: [],
     members,
     products: buildProducts(seed, rand, opts.catalog),
     checkins,
@@ -328,4 +367,4 @@ function renderText(text, world) {
   return String(text).replace(/\{\{\s*([\w.]+)\s*\}\}/g, (m, key) => (Object.hasOwn(vars, key) ? String(vars[key]) : m))
 }
 
-module.exports = { buildWorld, renderText, FALLBACK_CATALOG }
+module.exports = { buildWorld, renderText, FALLBACK_CATALOG, MANUAL_WORKFLOWS }

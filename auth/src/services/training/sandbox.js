@@ -22,6 +22,7 @@ const CRM_SANDBOX = {
     { ref: 'member2', calendar: 'day_one', days: -2, time: '18:00', status: 'showed' },
   ],
   auto_appointments: 30,
+  auto_manual_actions: 22, // tagged leads + 22 background contacts waiting for a call
   conversations: [
     { ref: 'lead1', unread: true, messages: [{ dir: 'in', body: 'Hi! Do you guys have a pool?', minutes_ago: 6 }] },
     { ref: 'lead2', unread: true, messages: [
