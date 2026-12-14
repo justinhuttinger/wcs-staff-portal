@@ -1,0 +1,25 @@
+{
+  "appId": "com.westcoaststrength.staff",
+  "appName": "WCS Staff",
+  "webDir": "www",
+  "server": {
+    "url": "https://portal.wcstrength.com/mobile",
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "portal.wcstrength.com"
+    ]
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 0,
+      "launchAutoHide": true,
+      "backgroundColor": "#ffffff"
+    }
+  }
+}

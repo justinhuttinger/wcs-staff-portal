@@ -1,0 +1,87 @@
+# Cloud builds for the WCS Staff app (mobile-app/). Codemagic reads this file
+# from the repo root. iOS needs macOS and Xcode, which nobody here has locally,
+# so both store builds run on Codemagic. Setup: mobile-app/README.md.
+#
+# Names in angle-bracket comments are things set once in Codemagic's UI:
+#   - "WCS App Store Connect": Team settings > Integrations > Developer Portal,
+#     an App Store Connect API key (Users and Access > Integrations in ASC).
+#   - "wcs-staff-upload": Team settings > Code signing identities > Android
+#     keystores, the Play upload key.
+#   - google_play group: GCLOUD_SERVICE_ACCOUNT_CREDENTIALS, a Play Console
+#     service account JSON (Setup > API access).
+
+workflows:
+  ios-testflight:
+    name: iOS → TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: WCS App Store Connect
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.westcoaststrength.staff
+      vars:
+        # App Store Connect > the app > App Information > Apple ID (a number).
+        APP_STORE_APPLE_ID: "0000000000"
+      node: 22
+      xcode: latest
+    triggering:
+      events: [tag]
+      tag_patterns:
+        - pattern: "app-v*"
+    scripts:
+      - name: Install
+        script: cd mobile-app && npm ci
+      - name: Sync native project
+        script: cd mobile-app && npx cap sync ios
+      - name: Signing profiles
+        script: xcode-project use-profiles
+      - name: Build number
+        script: |
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
+          cd mobile-app/ios/App && agvtool new-version -all $((LATEST + 1))
+      - name: Build IPA
+        script: |
+          xcode-project build-ipa \
+            --project "mobile-app/ios/App/App.xcodeproj" \
+            --scheme "App"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  android-internal:
+    name: Android → Play internal testing
+    instance_type: linux_x2
+    max_build_duration: 45
+    environment:
+      android_signing:
+        - wcs-staff-upload
+      groups:
+        - google_play
+      node: 22
+      java: 21
+    triggering:
+      events: [tag]
+      tag_patterns:
+        - pattern: "app-v*"
+    scripts:
+      - name: Install
+        script: cd mobile-app && npm ci
+      - name: Sync native project
+        script: cd mobile-app && npx cap sync android
+      - name: Build AAB
+        script: |
+          LATEST=$(google-play get-latest-build-number --package-name com.westcoaststrength.staff || echo 0)
+          export BUILD_NUMBER=$((LATEST + 1))
+          cd mobile-app/android && ./gradlew bundleRelease
+    artifacts:
+      - mobile-app/android/app/build/outputs/bundle/release/*.aab
+    publishing:
+      google_play:
+        credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
+        track: internal
+        submit_as_draft: true

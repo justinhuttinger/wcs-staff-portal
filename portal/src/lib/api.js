@@ -1,5 +1,6 @@
 import * as apiCache from './apiCache'
 import { downscaleImage } from './downscaleImage'
+import { saveNativeSession } from './nativeSession'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'
 // Where the owner's iPhone Shortcut posts texts (Admin > Hub shows it).
@@ -60,6 +61,9 @@ export function setToken(token, refresh) {
       else localStorage.removeItem('wcs_refresh_token')
     } catch {}
   }
+  // In the native app, also keep the tokens outside the web view (see
+  // nativeSession.js) so iOS clearing web storage cannot sign anyone out.
+  saveNativeSession()
   // Sync the new access token to the Electron main process so its vault
   // calls and tour-notifier keep working past the original 1hr expiry.
   try {
@@ -91,6 +95,7 @@ export function clearToken() {
     localStorage.removeItem('wcs_token')
     localStorage.removeItem('wcs_refresh_token')
   } catch {}
+  saveNativeSession()
   try { localStorage.removeItem(IMPERSONATE_KEY) } catch {}
   // Drop any cached responses from the previous session so the next user
   // doesn't see leftover data.
@@ -102,6 +107,16 @@ const authExpiredListeners = new Set()
 export function onAuthExpired(fn) {
   authExpiredListeners.add(fn)
   return () => authExpiredListeners.delete(fn)
+}
+
+// A request that could not reach the server, or got a gateway/cold-start page
+// back. Carries no 401, so retryPolicy treats it as transient (no status at
+// all reads as "fetch itself failed") and the session is kept.
+function networkError(status) {
+  const err = new Error("Can't reach the server — check your connection and try again")
+  err.httpStatus = status
+  err.network = true
+  return err
 }
 
 // Dedupe concurrent refreshes — when many parallel requests 401, only one
@@ -121,20 +136,30 @@ async function attemptRefresh() {
   } catch {}
   if (!latestRefresh) return null
 
+  // Returns the new access token, null when the server says the session is
+  // dead (400/401: the refresh token is invalid or revoked), or throws when the
+  // refresh could not be tried at all (no signal, server waking up, 5xx). Only
+  // null signs the user out: staff stay signed in until they sign out, so a
+  // dropped connection must never cost them their session.
   refreshInFlight = (async () => {
     try {
-      const res = await fetch(API_URL + '/auth/refresh', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: latestRefresh }),
-      })
-      if (!res.ok) return null
-      const data = await res.json()
-      if (!data?.token) return null
+      let res
+      try {
+        res = await fetch(API_URL + '/auth/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh_token: latestRefresh }),
+        })
+      } catch {
+        throw networkError()
+      }
+      if (res.status === 400 || res.status === 401) return null
+      if (!res.ok) throw networkError(res.status)
+      let data
+      try { data = await res.json() } catch { throw networkError(res.status) }
+      if (!data?.token) throw networkError(res.status)
       setToken(data.token, data.refresh_token)
       return data.token
-    } catch {
-      return null
     } finally {
       refreshInFlight = null
     }
@@ -193,7 +218,13 @@ async function fetchWithAuthAndRetry(path, options) {
   const fetchOptions = { ...restOptions, headers }
   if (options.signal) fetchOptions.signal = options.signal
 
-  const res = await fetch(API_URL + path, fetchOptions)
+  let res
+  try {
+    res = await fetch(API_URL + path, fetchOptions)
+  } catch (e) {
+    if (e?.name === 'AbortError') throw e
+    throw networkError()
+  }
   let data
   try {
     data = await res.json()
@@ -205,7 +236,9 @@ async function fetchWithAuthAndRetry(path, options) {
     throw err
   }
 
-  // 401 handling: try refresh + retry once. If refresh fails, sign out.
+  // 401 handling: try refresh + retry once. Sign out only when the server
+  // rejects the refresh token; if the refresh could not be tried (offline),
+  // attemptRefresh throws and the session is kept for the next attempt.
   // Skip auth endpoints themselves so we never loop.
   const isAuthEndpoint = path === '/auth/login' || path === '/auth/refresh' || path === '/auth/kiosk'
   if (res.status === 401 && authToken && !isAuthEndpoint) {

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>WCS Staff</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #1a1a2e; color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    main { height: 100%; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 0 32px; text-align: center; box-sizing: border-box; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    p { font-size: 15px; opacity: .75; margin: 0 0 28px; line-height: 1.4; }
+    button { appearance: none; border: 0; border-radius: 12px; padding: 14px 28px;
+      font-size: 16px; font-weight: 600; background: #e31837; color: #fff; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Can't reach WCS</h1>
+    <p>You're still signed in. Check your connection and try again.</p>
+    <button onclick="location.replace('https://portal.wcstrength.com/mobile')">Try again</button>
+  </main>
+  <script>
+    // Come back by itself as soon as the connection returns.
+    window.addEventListener('online', function () {
+      location.replace('https://portal.wcstrength.com/mobile')
+    })
+  </script>
+</body>
+</html>

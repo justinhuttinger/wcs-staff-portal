@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { getMe, getToken, clearToken, onAuthExpired, logout } from '../lib/api'
+import { getMe, getToken, onAuthExpired, logout } from '../lib/api'
 import GlobalProgressBar from '../components/GlobalProgressBar'
 import LoginScreen from './components/LoginScreen'
 import MobileHeader from './components/MobileHeader'
@@ -191,23 +191,43 @@ export default function MobileApp({ onReady }) {
     })
   }, [])
 
-  useEffect(() => {
-    async function restoreSession() {
-      const token = getToken()
-      if (!token) {
-        setLoading(false)
-        return
-      }
-      try {
-        const data = await getMe()
-        setUser(data)
-      } catch {
-        clearToken()
-      }
+  // Staff stay signed in until they tap Sign out. Opening the app with no
+  // signal (or while the server wakes up) must not cost them the session, so
+  // only a real auth failure clears the token: api.js does that itself, after
+  // the server rejects the refresh token, and fires onAuthExpired. Anything
+  // else keeps the token and offers a retry.
+  const [offline, setOffline] = useState(false)
+  const restoreSession = useCallback(async () => {
+    const token = getToken()
+    if (!token) {
       setLoading(false)
+      return
     }
-    restoreSession()
+    setLoading(true)
+    setOffline(false)
+    try {
+      const data = await getMe()
+      setUser(data)
+    } catch (err) {
+      if (getToken()) setOffline(true)
+    }
+    setLoading(false)
   }, [])
+
+  useEffect(() => { restoreSession() }, [restoreSession])
+
+  // Back online, or back in the foreground after a failed open: try again.
+  useEffect(() => {
+    if (!offline) return
+    const retry = () => restoreSession()
+    const onVisible = () => { if (document.visibilityState === 'visible') retry() }
+    window.addEventListener('online', retry)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('online', retry)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [offline, restoreSession])
 
   // Tell main.jsx's welcome animation the session is settled, and keep the
   // first name for the next cold open's welcome (it plays before /auth/me).
@@ -237,6 +257,25 @@ export default function MobileApp({ onReady }) {
     return (
       <div className="min-h-screen bg-bg flex items-center justify-center">
         <WcsLoadingMark size={72} className="text-wcs-red" />
+      </div>
+    )
+  }
+
+  if (!user && offline) {
+    return (
+      <div className="min-h-screen bg-bg flex items-center justify-center px-6">
+        <div className="bg-surface border border-border rounded-2xl p-8 text-center max-w-sm">
+          <h2 className="text-lg font-semibold text-text-primary mb-2">Can't reach WCS</h2>
+          <p className="text-sm text-text-muted mb-5">
+            You're still signed in. Check your connection and try again.
+          </p>
+          <button
+            onClick={restoreSession}
+            className="w-full py-3 rounded-xl bg-wcs-red text-white font-semibold"
+          >
+            Try again
+          </button>
+        </div>
       </div>
     )
   }
