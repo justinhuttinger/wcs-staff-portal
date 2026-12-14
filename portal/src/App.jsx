@@ -605,7 +605,7 @@ export default function App() {
       return <div className="min-h-screen bg-bg flex items-center justify-center"><p className="text-text-muted text-sm">Loading Day One Tracker...</p></div>
     }
     return loginStyle === 'new'
-      ? <BrandLogin onLogin={handleLogin} bgImage={clubPhoto} />
+      ? <BrandLogin onLogin={handleLogin} />
       : <LoginScreen onLogin={handleLogin} bgImage={clubPhoto} />
   }
 

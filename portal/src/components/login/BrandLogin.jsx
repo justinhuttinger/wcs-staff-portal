@@ -55,7 +55,8 @@ function Submit({ loading, children }) {
   )
 }
 
-export default function BrandLogin({ onLogin, bgImage, mobile = false }) {
+// The photo is always Medford's red floor, whatever club the device is at.
+export default function BrandLogin({ onLogin, mobile = false }) {
   const [mode, setMode] = useState('signin') // signin | reset | change
   const [email, setEmail] = useState(() => { try { return localStorage.getItem(LAST_EMAIL) || '' } catch { return '' } })
   const [password, setPassword] = useState('')
@@ -178,14 +179,12 @@ export default function BrandLogin({ onLogin, bgImage, mobile = false }) {
   return (
     <div className={`bl${mobile ? ' bl--m' : ''}`}>
       <section className="bl-brand">
-        {bgImage && <div className="bl-brand__photo" style={{ backgroundImage: `url(${bgImage})` }} aria-hidden="true" />}
+        <div className="bl-brand__photo" aria-hidden="true" />
         <div className="bl-brand__top">
-          <img src="/wcs-logo.png" alt="" className="bl-logo" />
-          <span className="bl-word">West Coast Strength</span>
+          <img src="/wcs-logo.png" alt="West Coast Strength" className="bl-logo" />
         </div>
         <div className="bl-brand__foot">
-          <p className="bl-brand__title">Staff<br /><em>Portal</em></p>
-          {!mobile && <p className="bl-brand__sub">Your shift, your numbers and every tool, in one place.</p>}
+          <p className="bl-brand__title">West Coast<br /><em>Strength</em></p>
         </div>
       </section>
       <main className="bl-main">{form}</main>
