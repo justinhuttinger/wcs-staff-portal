@@ -69,7 +69,22 @@ const ORDERING_LINKS = [
 // With an href the tile is a link, so right-click offers "Open in New Tab"
 // (the launcher's menu, or the browser's own) and Ctrl/middle-click work too.
 // A plain left-click still opens the tool in place.
-function SvgTileButton({ onClick, href, iconPath, label, desc, badge, star, last }) {
+// Sections for the WCS Tools board's Grouped view, matched on the tile's label.
+// Anything not listed lands in "More tools", so a new tile is never lost.
+const TOOL_GROUPS = [
+  { title: 'On the floor', labels: ['Coaching', 'Group X', 'Courts & Pool', 'D1 Availability', 'Training'] },
+  { title: 'Team & tasks', labels: ['Tickets', 'Comm Notes', 'Memos', 'Hub', 'Projects', 'Help Center'] },
+  { title: 'Sales & marketing', labels: ['Marketing', 'Event Calendar'] },
+  { title: 'Money & stock', labels: ['Inventory', 'Receipts', 'Till', 'Ordering'] },
+  { title: 'Files', labels: ['Shared Drive', 'HR Docs'] },
+  { title: 'More tools', labels: [] },
+]
+function toolGroupOf(label) {
+  const i = TOOL_GROUPS.findIndex(g => g.labels.some(l => l.toLowerCase() === String(label).toLowerCase()))
+  return (i === -1 ? TOOL_GROUPS.length - 1 : i) + 1
+}
+
+function SvgTileButton({ onClick, href, iconPath, label, desc, badge, star, last, live }) {
   const Tag = href ? 'a' : 'button'
   const handleClick = href
     ? (e) => {
@@ -104,6 +119,7 @@ function SvgTileButton({ onClick, href, iconPath, label, desc, badge, star, last
             instead of wrapping it freely, to keep the tile's fixed height. */}
         <span className="portal-tile__label block text-base font-semibold text-text-primary line-clamp-2 leading-tight">{label}</span>
         <span className="portal-tile__desc block text-xs font-medium text-tile-sub uppercase tracking-[0.8px] mt-1">{desc}</span>
+        {live && <span className={`portal-tile__live is-${live.tone || 'info'}`}>{live.text}</span>}
       </div>
     </Tag>
   )
@@ -139,7 +155,7 @@ function getMotivationalMessage() {
   return MOTIVATIONAL_MESSAGES[slot % MOTIVATIONAL_MESSAGES.length]
 }
 
-export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location, visibleTools, locationId, onCalendar, onTrainerAvail, onLeaderboard, onHR, onHelpCenter, onTicketsBoard, onDrive, onCommunicationNotes, onReporting, onMarketingSection, onEventCalendar, onMemos, onInventory, onReceipts, onForms, onQuizzes, onNps, onAdsManager, onWorkflowTransfer, onHub, onProjects, onGroupX, onFacility, onTill, onCoaching, onTraining, onGhlScripts, userRole, userName, marketingAddon, marketingCaps, customReports }) {
+export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location, visibleTools, locationId, onCalendar, onTrainerAvail, onLeaderboard, onHR, onHelpCenter, onTicketsBoard, onDrive, onCommunicationNotes, onReporting, onMarketingSection, onEventCalendar, onMemos, onInventory, onReceipts, onForms, onQuizzes, onNps, onAdsManager, onWorkflowTransfer, onHub, onProjects, onGroupX, onFacility, onTill, onCoaching, onTraining, onGhlScripts, userRole, userName, marketingAddon, marketingCaps, customReports, live }) {
   // DECLARED HERE, ABOVE EVERY READER. It used to sit ~200 lines further down,
   // next to the leaderboard score card that first needed it, which was fine
   // until marketingCells started reading it from further up: a `const` is in
@@ -165,6 +181,10 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
   const [actionPopup, setActionPopup] = useState(null) // { title, url } or null
   const [theme, setThemeState] = useState(getTheme)
   const press = usesTopNav(theme) // Press and Athletic share this shell
+  // WCS Tools board: 'grouped' sections or one 'az' grid. Kept per browser.
+  const [toolsView, setToolsView] = useState(() => { try { return localStorage.getItem('wcs-tools-view') === 'az' ? 'az' : 'grouped' } catch { return 'grouped' } })
+  const chooseToolsView = (v) => { setToolsView(v); try { localStorage.setItem('wcs-tools-view', v) } catch { /* private mode */ } }
+  const groupedTools = theme === 'wcs' && only === 'tools'
   // `only` lets the Press theme give each column its own tab — 'apps' or
   // 'tools' — without duplicating any of the role, location and custom-tile
   // filtering below. Unset = both columns, the classic board.
@@ -196,6 +216,24 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
     }
     document.querySelectorAll('.portal-tile-grid').forEach(grid => {
       const all = [...grid.querySelectorAll(':scope > .portal-tile')]
+      // WCS Tools board, Grouped view: tiles fall under their section heading,
+      // A-Z within it. Headings are real grid items given an order just ahead
+      // of their section; a section with no tiles hides its heading.
+      if (grid.dataset.view === 'grouped') {
+        const label = (el) => (el.querySelector('.portal-tile__label')?.textContent || '').trim()
+        const sorted = all
+          .map((el, i) => ({ el, key: label(el), i, g: toolGroupOf(label(el)) }))
+          .sort((a, b) => a.g - b.g || a.key.localeCompare(b.key, undefined, { sensitivity: 'base' }) || a.i - b.i)
+        const used = new Set()
+        sorted.forEach(({ el, g }, idx) => { el.style.order = String(g * 1000 + idx + 1); used.add(g) })
+        grid.querySelectorAll(':scope > .portal-group-h').forEach(h => {
+          const g = Number(h.dataset.group)
+          h.style.order = String(g * 1000)
+          h.hidden = !used.has(g)
+        })
+        return
+      }
+      grid.querySelectorAll(':scope > .portal-group-h').forEach(h => { h.hidden = true })
       // "More" is a drawer for everything that did not fit, so it belongs after
       // the tiles it is a drawer for — alphabetizing it into the middle of the
       // board would read as just another tile.
@@ -812,7 +850,17 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
       {showTools && (
       <div className="portal-section w-1/2">
         <p className="inline-block bg-surface/95 backdrop-blur-sm border border-border rounded-full px-3 py-1 text-xs font-semibold text-text-primary uppercase tracking-widest mb-3 shadow-sm">Tools</p>
-        <div className="portal-tile-grid grid grid-cols-4 gap-4">
+        {groupedTools && (
+          <div className="tools-view" role="group" aria-label="Arrange tools">
+            {[['grouped', 'Grouped'], ['az', 'A–Z']].map(([v, l]) => (
+              <button key={v} type="button" aria-pressed={toolsView === v} className={toolsView === v ? 'is-on' : ''} onClick={() => chooseToolsView(v)}>{l}</button>
+            ))}
+          </div>
+        )}
+        <div className="portal-tile-grid grid grid-cols-4 gap-4" data-view={groupedTools ? toolsView : undefined}>
+          {groupedTools && TOOL_GROUPS.map((g, i) => (
+            <h3 key={g.title} className="portal-group-h" data-group={i + 1} hidden>{g.title}</h3>
+          ))}
           {/* Cancel used to lead this board; it is an App now. */}
           {/* 2. Calendar (Tours + Day Ones combined) */}
           {onCalendar && !omitted.has('calendar') && <SvgTileButton href="#open/calendar" onClick={onCalendar} iconPath={TILE_ICONS.tours} label="Calendar" desc="Tours & Day Ones" badge={calendarBadge} star />}
@@ -827,7 +875,7 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
           {/* 4.8. Ordering — role/override-driven (seeded lead+ in migration 203) */}
           {(visibleTools || []).includes('ordering') && <SvgTileButton onClick={() => setShowOrdering(true)} iconPath={TILE_ICONS.ordering} label="Ordering" desc="Vendors" />}
           {/* 4.9. Tickets (native module) — role/override-driven via 'ticketing' */}
-          {onTicketsBoard && (visibleTools || []).includes('ticketing') && <SvgTileButton href="#open/ticketing" onClick={onTicketsBoard} iconPath={TILE_ICONS.tickets} label="Tickets" desc="Submit & Track" />}
+          {onTicketsBoard && (visibleTools || []).includes('ticketing') && <SvgTileButton href="#open/ticketing" onClick={onTicketsBoard} iconPath={TILE_ICONS.tickets} label="Tickets" desc="Submit & Track" live={live?.tickets} />}
           {/* (Day One Tracking merged into Calendar) */}
           {/* 6. Trainer Availability — role/override-driven (seeded manager+ in migration 086) */}
           {onTrainerAvail && (visibleTools || []).includes('trainerAvail') && <SvgTileButton href="#open/trainerAvail" onClick={onTrainerAvail} iconPath={TILE_ICONS.availability} label="D1 Availability" desc="Trainers" />}
@@ -863,7 +911,7 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
           {onInventory && (visibleTools || []).includes('inventory') && <SvgTileButton href="#open/inventory" onClick={onInventory} iconPath={TILE_ICONS.inventory} label="Inventory" desc="Stock & Costs" />}
           {/* 6.7. Receipts — the receipt logbook. 'receipts' (seeded lead+ in
               migration 287) or the bookkeeping-only 'receipts-accounting'. */}
-          {onReceipts && <SvgTileButton href="#open/receipts" onClick={onReceipts} iconPath={TILE_ICONS.receipts} label="Receipts" desc="Receipt logbook" />}
+          {onReceipts && <SvgTileButton href="#open/receipts" onClick={onReceipts} iconPath={TILE_ICONS.receipts} label="Receipts" desc="Receipt logbook" live={live?.receipts} />}
           {/* Ads Manager and Forms moved INSIDE the Marketing folder above.
               Feedback moved into the Admin panel — it is survey setup, which is
               configuration, and it was the only admin-shaped thing left sitting

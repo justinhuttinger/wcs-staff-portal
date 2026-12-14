@@ -1,4 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import useIsWcs from '../lib/useIsWcs'
+import { watchTables } from '../lib/wcsTables'
+import DateRangePicker from './reports/DateRangePicker'
 import { LOCATION_OPTIONS as LOCATIONS, LOCATION_NAMES } from '../config/locations'
 import { getAppSettings } from '../lib/api'
 import { roleAtLeast } from '../lib/roles'
@@ -587,6 +590,9 @@ export default function AnalyticsView({ user, onBack, location, isAdmin, canAnal
   const [startDate, setStartDate] = useState(initialRange.start)
   const [endDate, setEndDate] = useState(initialRange.end)
   const [activeQuick, setActiveQuick] = useState('this_month')
+  const wcs = useIsWcs()
+  const bodyRef = useRef(null)
+  useEffect(() => (wcs ? watchTables(bodyRef.current) : undefined), [wcs])
   const [locationSlug, setLocationSlug] = useState('all')
   // Corporate+ pick from every club; managers only from the clubs they are
   // assigned. The server narrows regardless — this just keeps the picker honest.
@@ -1029,6 +1035,7 @@ export default function AnalyticsView({ user, onBack, location, isAdmin, canAnal
             )}
             <div className="ml-auto flex-shrink-0">
               <LocationMultiSelect
+                      myClub={(user?.staff?.locations || []).find(l => l.is_primary)?.name || location}
                 value={locationSlug}
                 onChange={setLocationSlug}
                 options={clubOptions}
@@ -1040,7 +1047,16 @@ export default function AnalyticsView({ user, onBack, location, isAdmin, canAnal
               controls (e.g. the Filters button) so they sit inline with the
               date range instead of in a second bar below it. */}
           <div className="flex items-center gap-3 flex-wrap">
-            {showDateControls && (
+            {showDateControls && (wcs ? (
+              <DateRangePicker
+                start={startDate}
+                end={endDate}
+                quickRanges={QUICK_RANGES}
+                activeQuick={activeQuick}
+                onQuick={applyQuickRange}
+                onRange={(a, b) => { setActiveQuick(null); setStartDate(a); setEndDate(b) }}
+              />
+            ) : (
               <>
               <div className="flex gap-1.5">
                 {QUICK_RANGES.map(qr => (
@@ -1073,7 +1089,7 @@ export default function AnalyticsView({ user, onBack, location, isAdmin, canAnal
                 />
               </div>
               </>
-            )}
+            ))}
             <MemberFilters
               filters={active?.filters}
               category={category}
@@ -1086,6 +1102,7 @@ export default function AnalyticsView({ user, onBack, location, isAdmin, canAnal
         </div>
 
         {/* Report body */}
+        <div ref={bodyRef} className="rpt-body">
         {ActiveComponent ? (
           <>
             {/* Insurance alone is 32% of the member base, so a filtered report
@@ -1118,6 +1135,7 @@ export default function AnalyticsView({ user, onBack, location, isAdmin, canAnal
             <p className="text-sm text-text-muted">Reports get registered in <code className="font-mono">ANALYTICS_REPORTS</code> as they are built.</p>
           </div>
         )}
+        </div>
       </div>
     </div>
   )

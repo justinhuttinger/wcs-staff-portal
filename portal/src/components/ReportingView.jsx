@@ -1,4 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import useIsWcs from '../lib/useIsWcs'
+import { watchTables } from '../lib/wcsTables'
+import DateRangePicker from './reports/DateRangePicker'
 import SurfaceToggle from './SurfaceToggle'
 import MembershipReport from './reports/MembershipReport'
 import PTReport from './reports/PTReport'
@@ -267,6 +270,9 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
   // starts open; the rest start collapsed.
   const [expandedGroups, setExpandedGroups] = useState(() => new Set(initialGroup ? [initialGroup] : []))
   const [startDate, setStartDate] = useState(getMonthStart())
+  const wcs = useIsWcs()
+  const bodyRef = useRef(null)
+  useEffect(() => (wcs ? watchTables(bodyRef.current) : undefined), [wcs])
   const [endDate, setEndDate] = useState(getToday())
 
   // Build the list of locations this user can view reports for
@@ -543,6 +549,7 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
                       person), so naming it here was misleading. */}
                   {!['kpis', 'compliance', 'till', 'challenge'].includes(activeReport) && showLocation && (
                     <LocationMultiSelect
+                      myClub={(user?.staff?.locations || []).find(l => l.is_primary)?.name || location}
                       value={locationSlug}
                       onChange={setLocationSlug}
                       options={(isAdmin
@@ -556,6 +563,18 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
 
               {/* Date controls row (hidden for reports with fixed/self-managed dates) */}
               {showDateControls && (
+                wcs ? (
+                <div className="rpt-dates flex items-center gap-3 mb-4 flex-wrap">
+                  <DateRangePicker
+                    start={startDate}
+                    end={endDate}
+                    quickRanges={QUICK_RANGES}
+                    activeQuick={activeQuick}
+                    onQuick={applyQuickRange}
+                    onRange={(a, b) => { setActiveQuick(null); setStartDate(a); setEndDate(b) }}
+                  />
+                </div>
+                ) : (
                 <div className="flex items-center gap-3 mb-4 flex-wrap">
                   <div className="flex gap-1.5">
                     {QUICK_RANGES.map(qr => (
@@ -589,6 +608,7 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
                     />
                   </div>
                 </div>
+                )
               )}
 
               {/* KPIs, Audits, Compliance, Till: single-select location pills for
@@ -624,7 +644,7 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
       </div>
 
       {/* Active report content (sidebar is the nav) */}
-      <>
+      <div ref={bodyRef} className="rpt-body">
         {!activeReport && (
           <div className="bg-surface rounded-xl border border-border p-8 text-center text-text-muted">
             No reports available for your role.
@@ -721,7 +741,7 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
           )}
         </>
         )}
-      </>
+      </div>
       </div>
     </div>
   )
