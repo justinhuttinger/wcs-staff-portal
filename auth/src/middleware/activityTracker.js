@@ -11,6 +11,10 @@ const { shouldTrack, normalizePath, buildEvent, createReadDeduper } = require('.
 
 function activityTracker({ record = audit.record, enabled = process.env.ACTIVITY_TRACKING !== 'off' } = {}) {
   const isDuplicateRead = createReadDeduper()
+  // Autosaving editors (workflow maps, projects, forms) PUT every few
+  // seconds; repeat successful saves of the same record by the same person
+  // within 30s are one row.
+  const isRepeatSave = createReadDeduper(30_000)
   return function trackActivity(req, res, next) {
     if (!enabled) return next()
     const started = process.hrtime.bigint()
@@ -25,6 +29,8 @@ function activityTracker({ record = audit.record, enabled = process.env.ACTIVITY
         // Impersonated reads are the admin's actions, not the target's.
         const actorId = req.impersonating && req.realStaff ? req.realStaff.id : staff.id
         if (method === 'GET' && isDuplicateRead(actorId, path)) return
+        if ((method === 'PUT' || method === 'PATCH') && res.statusCode < 400 &&
+            isRepeatSave(actorId, method + ' ' + String(url).split('?')[0])) return
         const durationMs = Number(process.hrtime.bigint() - started) / 1e6
         const event = buildEvent({
           method,
