@@ -3,13 +3,36 @@
 // action to the log the server stores with the attempt.
 //
 // Actions: open_conversation, send_message, add_tag, remove_tag, open_contact,
-// update_field, add_note, set_owner, add_follower, remove_follower (CRM);
-// check_in, complete_sale (front desk).
+// update_field, add_note, set_owner, add_follower, remove_follower,
+// move_opportunity, set_opportunity_status, book_appointment,
+// reschedule_appointment, set_appointment_status, log_call, complete_manual_action,
+// skip_manual_action (CRM). log_call is the Manual Actions "Log call": it sets
+// Last Call Outcome, adds a contact note and, with action_id, completes that action;
+// check_in, complete_sale, take_payment, freeze_member, cancel_member,
+// add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event,
+// new_agreement (front desk). new_agreement saves an agreement; with Save and Pay
+// it also creates the member and a pending POS item for what is due today.
+// Member actions write to the one member record, so Club Home, Check In,
+// Members and the Club Check In feed all show the same thing.
 // A send with a blank body, a blank tag, a blank note, a field update with no
 // field name, an open_contact with no contact, a check-in with no member or a
 // sale with an empty cart is ignored and not logged.
 
 const clone = (v) => JSON.parse(JSON.stringify(v))
+const APPT_STATUS = ['confirmed', 'showed', 'noshow', 'cancelled']
+export const CALL_OUTCOMES = ['Answer', 'No Answer', 'Not Interested']
+const MEMBER_ACTIONS = ['take_payment', 'freeze_member', 'cancel_member', 'add_member_alert', 'dismiss_member_alert', 'add_member_note', 'enroll_event', 'unenroll_event']
+const money2 = (n) => Math.round(Number(n) * 100) / 100
+
+function updateMember(state, id, fn) {
+  return { ...state, members: (state.members || []).map(m => (m.id === id ? fn(m) : m)) }
+}
+const STATUS_ALERTS = /^(PAYMENT OVERDUE|MEMBERSHIP FROZEN|MEMBERSHIP EXPIRED|MEMBERSHIP CANCELLED)/
+const withStatusAlert = (m, text) => ({ ...m, alerts: [{ text, level: 'danger' }, ...(m.alerts || []).filter(a => !STATUS_ALERTS.test(a.text))] })
+
+function setManualAction(state, id, status, at, outcome) {
+  return { ...state, manual_actions: (state.manual_actions || []).map(a => (a.id === id && a.status === 'pending' ? { ...a, status, done_at: at, ...(outcome ? { outcome } : {}) } : a)) }
+}
 
 export function initSim(world) {
   return { state: clone(world || { contacts: [], conversations: [] }), log: [] }
@@ -36,6 +59,18 @@ function isNoop(action) {
   if (action.type === 'add_tag' || action.type === 'remove_tag') return !String(action.tag || '').trim()
   if (action.type === 'check_in') return !action.member_id
   if (action.type === 'complete_sale') return !(action.lines || []).some(l => l && l.product_id && Number(l.qty) > 0)
+  if (['move_opportunity', 'set_opportunity_status'].includes(action.type)) return !action.opportunity_id
+  if (action.type === 'book_appointment') return !action.contact_id || !action.calendar || Number.isNaN(Date.parse(action.start))
+  if (action.type === 'reschedule_appointment') return !action.appointment_id || Number.isNaN(Date.parse(action.start))
+  if (action.type === 'set_appointment_status') return !action.appointment_id || !APPT_STATUS.includes(action.status)
+  if (action.type === 'log_call') return !action.contact_id || !CALL_OUTCOMES.includes(action.outcome)
+  if (action.type === 'complete_manual_action' || action.type === 'skip_manual_action') return !action.action_id
+  if (MEMBER_ACTIONS.includes(action.type) && !action.member_id) return true
+  if (action.type === 'take_payment') return !(Number(action.amount) > 0)
+  if (action.type === 'freeze_member') return !(Number(action.months) > 0)
+  if (action.type === 'add_member_alert' || action.type === 'add_member_note') return !String(action.text || '').trim()
+  if (action.type === 'enroll_event' || action.type === 'unenroll_event') return !action.event_id
+  if (action.type === 'new_agreement') return !action.agreement || !action.agreement.plan_id || !String(action.agreement.first_name || '').trim() || !String(action.agreement.last_name || '').trim()
   return false
 }
 
@@ -98,6 +133,90 @@ export function simReducer(state, action) {
           at: action.at || new Date().toISOString(),
         }],
       }
+    case 'move_opportunity':
+      return { ...state, opportunities: (state.opportunities || []).map(o => (o.id === action.opportunity_id ? { ...o, stage: String(action.stage || o.stage) } : o)) }
+    case 'set_opportunity_status':
+      return { ...state, opportunities: (state.opportunities || []).map(o => (o.id === action.opportunity_id ? { ...o, status: String(action.status || o.status) } : o)) }
+    case 'book_appointment':
+      return { ...state, appointments: [...(state.appointments || []), {
+        id: action.appointment_id || `appt-${(state.appointments || []).length + 1}`,
+        contact_id: action.contact_id, calendar: action.calendar, at: new Date(action.start).toISOString(),
+        status: APPT_STATUS.includes(action.status) ? action.status : 'confirmed',
+        ...(String(action.title || '').trim() ? { title: String(action.title).trim() } : {}),
+      }] }
+    case 'reschedule_appointment':
+      return { ...state, appointments: (state.appointments || []).map(a => (a.id === action.appointment_id ? { ...a, at: new Date(action.start).toISOString(), status: 'confirmed' } : a)) }
+    case 'set_appointment_status':
+      return { ...state, appointments: (state.appointments || []).map(a => (a.id === action.appointment_id ? { ...a, status: action.status } : a)) }
+
+    // ---- manual actions ----
+    case 'log_call': {
+      const at = action.at || new Date().toISOString()
+      const note = String(action.note || '').trim()
+      let s1 = { ...state, call_logs: [...(state.call_logs || []), { contact_id: action.contact_id, outcome: action.outcome, action_id: action.action_id || null, note, at }] }
+      s1 = updateContact(s1, action.contact_id, c => ({
+        ...c,
+        fields: { ...(c.fields || {}), last_call_outcome: action.outcome },
+        notes: [...(c.notes || []), { body: `Call logged: ${action.outcome}${note ? ` - ${note}` : ''}`, at }],
+      }))
+      return action.action_id ? setManualAction(s1, action.action_id, 'done', at, action.outcome) : s1
+    }
+    case 'complete_manual_action':
+      return setManualAction(state, action.action_id, 'done', action.at || new Date().toISOString())
+    case 'skip_manual_action':
+      return setManualAction(state, action.action_id, 'skipped', action.at || new Date().toISOString())
+
+    // ---- member account ----
+    case 'take_payment': {
+      const amount = money2(action.amount)
+      const s1 = { ...state, payments: [...(state.payments || []), { member_id: action.member_id, amount, tender: action.tender || 'card', at: action.at || new Date().toISOString() }] }
+      return updateMember(s1, action.member_id, m => {
+        const left = Math.max(0, money2((m.past_due || 0) - amount))
+        if (left > 0) return { ...m, past_due: left }
+        const alerts = (m.alerts || []).filter(a => !/^PAYMENT OVERDUE/.test(a.text))
+        return { ...m, past_due: 0, alerts, status: m.status === 'past_due' ? 'active' : m.status }
+      })
+    }
+    case 'freeze_member': {
+      const months = Math.floor(Number(action.months))
+      const s1 = { ...state, freezes: [...(state.freezes || []), { member_id: action.member_id, months, start: action.start || null, reason: action.reason || '', at: action.at || new Date().toISOString() }] }
+      return updateMember(s1, action.member_id, m => ({ ...withStatusAlert(m, 'MEMBERSHIP FROZEN'), status: 'frozen', freeze: { months, start: action.start || null } }))
+    }
+    case 'cancel_member': {
+      const rec = { member_id: action.member_id, reason: action.reason || '', fee: action.fee ?? null, final_dues: action.final_dues ?? null, at: action.at || new Date().toISOString() }
+      const s1 = { ...state, cancellations: [...(state.cancellations || []), rec] }
+      return updateMember(s1, action.member_id, m => ({ ...withStatusAlert(m, 'MEMBERSHIP CANCELLED'), status: 'cancelled' }))
+    }
+    case 'add_member_alert':
+      return updateMember(state, action.member_id, m => ({ ...m, alerts: [...(m.alerts || []), {
+        text: String(action.text).trim(), level: action.level === 'danger' ? 'danger' : 'info',
+        ...(action.color ? { color: String(action.color) } : null), ...(action.note ? { note: String(action.note) } : null),
+      }] }))
+    case 'dismiss_member_alert':
+      return updateMember(state, action.member_id, m => ({ ...m, alerts: (m.alerts || []).filter((a, i) => !(i === Number(action.index) && a.level !== 'danger')) }))
+    case 'add_member_note':
+      return updateMember(state, action.member_id, m => ({ ...m, notes: [...(m.notes || []), { body: String(action.text).trim(), at: action.at || new Date().toISOString() }] }))
+    case 'enroll_event':
+      return updateMember(state, action.member_id, m => ((m.enrollments || []).some(e => e.event_id === action.event_id) ? m
+        : { ...m, enrollments: [...(m.enrollments || []), { event_id: action.event_id, name: String(action.name || ''), start: action.start || null }] }))
+    case 'unenroll_event':
+      return updateMember(state, action.member_id, m => ({ ...m, enrollments: (m.enrollments || []).filter(e => e.event_id !== action.event_id) }))
+    case 'new_agreement': {
+      const a = action.agreement
+      const n = (state.agreements || []).length + 1
+      const rec = { id: a.id || `agr-${n}`, ...a, status: action.pay ? 'pending_payment' : 'hold', at: action.at || new Date().toISOString() }
+      let s1 = { ...state, agreements: [...(state.agreements || []), rec] }
+      if (!action.pay) return s1
+      const memberId = a.member_id || `new-member-${n}`
+      s1 = { ...s1, members: [...(s1.members || []), {
+        id: memberId, first_name: a.first_name.trim(), last_name: a.last_name.trim(), barcode: String(a.barcode || ''),
+        agreement_number: String(a.agreement_number || ''), membership_type: a.membership_type || 'SINGLE', status: 'active',
+        birth_year: Number(String(a.dob || '').slice(0, 4)) || null, past_due: 0, next_due: Number(a.dues) || 0, join_months_ago: 0, alerts: [],
+        email: a.email || null, phone: a.phone || null, plan: a.plan_name || null,
+      }] }
+      if (a.product_id) s1 = { ...s1, products: [...(s1.products || []), { id: a.product_id, name: `New Agreement: ${a.plan_name}`, category: 'Agreements', price: Number(a.due_today) || 0, agreement_id: rec.id }] }
+      return s1
+    }
     default:
       return state
   }

@@ -6,10 +6,13 @@
 // A seed names things by `ref` ("lead", "target", "drink1"); checks and prompt
 // text address them by that ref, so generated ids never need to be known.
 //
-// CRM: contacts + conversations.
+// CRM: contacts + conversations, the membership pipeline (opportunities) and
+// the Gym Tour / Day One calendars (appointments).
 // Front desk: members (+ a recent check-in feed), products drawn from a
-// catalog the server reads from inventory_items (never committed here).
+// catalog the server reads from inventory_items (never committed here), and
+// the account records the trainee adds (payments, freezes, cancellations).
 const crypto = require('node:crypto')
+const { PIPELINE, CALENDARS, clubTime } = require('./clubTime')
 
 const FIRST = ['Dana', 'Marcus', 'Priya', 'Tyler', 'Megan', 'Luis', 'Hannah', 'Jordan', 'Kayla', 'Devin',
   'Rosa', 'Caleb', 'Nina', 'Owen', 'Brianna', 'Eli', 'Sofia', 'Trevor', 'Alyssa', 'Mateo', 'Grace', 'Isaac',
@@ -113,6 +116,7 @@ function buildMember(spec, rand, used, codes, lastName) {
     birth_year: 1960 + pickIndex(45, rand),
     past_due: pastDue,
     next_due: Number(spec.next_due || 39.99),
+    join_months_ago: spec.join_months_ago != null ? Number(spec.join_months_ago) : pickIndex(48, rand),
     alerts,
   }
 }
@@ -168,6 +172,111 @@ function buildProducts(seed, rand, catalog) {
   return products
 }
 
+// Membership pipeline cards. seed.opportunities pins a stage per ref;
+// seed.auto_opportunities adds cards for tagged leads (free play) plus N more
+// for background contacts at random open stages.
+const TAG_STAGE = [['vip pass', 'Trial Started'], ['tour booked', 'Tour Booked'], ['facebook', 'Contacted'], ['web lead', 'New Lead']]
+function buildOpportunities(seed, contacts, rand, now) {
+  const byRef = Object.fromEntries(contacts.filter(c => c.ref).map(c => [c.ref, c]))
+  const out = []
+  const add = (c, stage, status, value, minutes) => out.push({
+    id: crypto.randomUUID(),
+    contact_id: c.id,
+    name: `${c.first_name} ${c.last_name}`,
+    pipeline: PIPELINE.name,
+    stage: PIPELINE.stages.includes(stage) ? stage : PIPELINE.stages[0],
+    status: ['open', 'won', 'lost', 'abandoned'].includes(status) ? status : 'open',
+    value: value == null ? 60 : Number(value) || 0, // default: the sample $60 monthly dues
+    created_at: ago(now, minutes),
+  })
+  for (const o of seed.opportunities || []) {
+    const c = byRef[o.ref]
+    if (c) add(c, o.stage, o.status, o.value, Number(o.minutes_ago) || 60 + pickIndex(2000, rand))
+  }
+  if (seed.auto_opportunities) {
+    const has = new Set(out.map(o => o.contact_id))
+    for (const c of contacts) {
+      if (has.has(c.id)) continue
+      const tags = (c.tags || []).map(t => String(t).toLowerCase())
+      const hit = TAG_STAGE.find(([t]) => tags.includes(t))
+      if (hit) { add(c, hit[1], 'open', null, 30 + pickIndex(4000, rand)); has.add(c.id) } else if (tags.includes('member')) { add(c, 'Joined', 'won', null, 5000 + pickIndex(40000, rand)); has.add(c.id) }
+    }
+    const extra = contacts.filter(c => !c.ref && !has.has(c.id))
+    const n = Math.min(extra.length, Number(seed.auto_opportunities) || 0)
+    const open = PIPELINE.stages.filter(st => st !== 'Joined')
+    for (let i = 0; i < n; i++) {
+      const c = extra.splice(pickIndex(extra.length, rand), 1)[0]
+      add(c, pick(open, rand), 'open', null, 30 + pickIndex(20000, rand))
+    }
+  }
+  return out
+}
+
+// Gym Tour / Day One bookings: `days` from today (club time) at "HH:MM".
+// seed.auto_appointments sprinkles N more over the week for the calendar.
+function buildAppointments(seed, contacts, rand, now) {
+  const byRef = Object.fromEntries(contacts.filter(c => c.ref).map(c => [c.ref, c]))
+  const out = []
+  const add = (c, calendar, days, time, status) => {
+    if (!CALENDARS[calendar]) return
+    out.push({
+      id: crypto.randomUUID(),
+      contact_id: c.id,
+      calendar,
+      at: clubTime(now, Number(days) || 0, time || '17:30'),
+      status: ['confirmed', 'showed', 'noshow', 'cancelled'].includes(status) ? status : 'confirmed',
+    })
+  }
+  for (const a of seed.appointments || []) if (byRef[a.ref]) add(byRef[a.ref], a.calendar, a.days, a.time, a.status)
+  const n = Number(seed.auto_appointments || 0)
+  const pool = contacts.filter(c => !c.ref)
+  const slots = ['06:30', '07:00', '09:30', '11:00', '12:00', '15:30', '16:00', '17:00', '18:00', '18:30']
+  for (let i = 0; i < n && pool.length; i++) {
+    const c = pool.splice(pickIndex(pool.length, rand), 1)[0]
+    const days = pickIndex(9, rand) - 3
+    add(c, rand() < 0.6 ? 'tour' : 'day_one', days, pick(slots, rand), days < 0 ? (rand() < 0.75 ? 'showed' : 'noshow') : 'confirmed')
+  }
+  return out
+}
+
+// Manual Actions: pending call tasks the club's workflows create for staff.
+// Names follow the club's lettered workflows. seed.manual_actions pins one per
+// ref; seed.auto_manual_actions adds N more for background contacts.
+const MANUAL_WORKFLOWS = [
+  'A. New Lead-Call 1', 'A. New Lead-Call 2', 'B. Trial-Ending Call', 'D. VIP-Call 1',
+  'F. Abandoned Cart Call 1', 'F. Abandoned Cart Call 2', 'H. Past Due Call 1', 'I. Check In Worry - Call 1',
+]
+const TAG_WORKFLOW = [['vip pass', 'D. VIP-Call 1'], ['web lead', 'A. New Lead-Call 1'], ['facebook', 'A. New Lead-Call 1']]
+function buildManualActions(seed, contacts, rand, now) {
+  const byRef = Object.fromEntries(contacts.filter(c => c.ref).map(c => [c.ref, c]))
+  const out = []
+  const add = (c, workflow, minutes) => out.push({
+    id: crypto.randomUUID(), contact_id: c.id, workflow: String(workflow), type: 'call',
+    created_at: ago(now, minutes), status: 'pending',
+    assigned_to: rand() < 0.35 ? 'me' : null, // 'me' = the trainee's own user
+  })
+  for (const a of seed.manual_actions || []) {
+    const c = byRef[a.ref]
+    if (c) add(c, a.workflow || MANUAL_WORKFLOWS[0], Number(a.minutes_ago) || 30 + pickIndex(600, rand))
+  }
+  const n = Number(seed.auto_manual_actions || 0)
+  if (n) {
+    const has = new Set(out.map(a => a.contact_id))
+    for (const c of contacts) {
+      if (!c.ref || has.has(c.id)) continue
+      const tags = (c.tags || []).map(t => String(t).toLowerCase())
+      const hit = TAG_WORKFLOW.find(([t]) => tags.includes(t))
+      if (hit) { add(c, hit[1], 20 + pickIndex(900, rand)); has.add(c.id) }
+    }
+    const pool = contacts.filter(c => !c.ref && !has.has(c.id))
+    for (let i = 0; i < n && pool.length; i++) {
+      const c = pool.splice(pickIndex(pool.length, rand), 1)[0]
+      add(c, pick(MANUAL_WORKFLOWS, rand), 20 + pickIndex(3000, rand))
+    }
+  }
+  return out.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+}
+
 function buildVars(world) {
   const vars = {}
   for (const p of [...world.contacts, ...world.members]) {
@@ -176,6 +285,10 @@ function buildVars(world) {
     vars[`${p.ref}.last_name`] = p.last_name
     vars[`${p.ref}.name`] = `${p.first_name} ${p.last_name}`
     if (p.barcode) vars[`${p.ref}.barcode`] = p.barcode
+    if (p.barcode) {
+      vars[`${p.ref}.past_due`] = money(p.past_due)
+      vars[`${p.ref}.next_due`] = money(p.next_due)
+    }
   }
   for (const p of world.products) {
     if (!p.ref) continue
@@ -212,13 +325,39 @@ function buildWorld(seedTemplate, rand = Math.random, now = new Date(), opts = {
     club: { number: '00000', name: 'Practice Club' },
     contacts,
     conversations,
+    opportunities: buildOpportunities(seed, contacts, rand, now),
+    appointments: buildAppointments(seed, contacts, rand, now),
+    manual_actions: buildManualActions(seed, contacts, rand, now),
+    call_logs: [],
     members,
     products: buildProducts(seed, rand, opts.catalog),
     checkins,
     sales: [],
+    payments: [],
+    freezes: [],
+    cancellations: [],
   }
+  addEarlierCheckins(world, seed, rand, now)
   world.vars = buildVars(world)
   return world
+}
+
+// Free play's "today so far": day_checkins more check-ins between opening
+// (5:00 AM club time) and the feed, from background members only. Kept in the
+// seed world, so graders (which only look past the seed) never count them.
+function addEarlierCheckins(world, seed, rand, now) {
+  const nCheckins = Number(seed.day_checkins || 0)
+  if (!nCheckins) return
+  const open = Date.parse(clubTime(now, 0, '05:00'))
+  const oldestFeed = Math.min(now.getTime(), ...world.checkins.map(c => Date.parse(c.at)))
+  const span = oldestFeed - open
+  if (span <= 0) return
+  const when = () => new Date(open + Math.floor(rand() * span)).toISOString()
+  const pool = world.members.filter(m => !m.ref && m.status === 'active')
+  if (!pool.length) return
+  const earlier = Array.from({ length: nCheckins }, () => ({ member_id: pick(pool, rand).id, at: when(), via: rand() < 0.85 ? 'barcode' : 'search' }))
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  world.checkins.push(...earlier) // feed stays newest-first
 }
 
 // Fill {{ref.field}} from world.vars. Unknown placeholders stay visible so a
@@ -229,4 +368,4 @@ function renderText(text, world) {
   return String(text).replace(/\{\{\s*([\w.]+)\s*\}\}/g, (m, key) => (Object.hasOwn(vars, key) ? String(vars[key]) : m))
 }
 
-module.exports = { buildWorld, renderText, FALLBACK_CATALOG }
+module.exports = { buildWorld, renderText, FALLBACK_CATALOG, MANUAL_WORKFLOWS }

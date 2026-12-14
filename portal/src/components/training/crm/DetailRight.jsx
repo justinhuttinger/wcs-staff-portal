@@ -1,14 +1,13 @@
 // Contact Details right side (build sheet section 9): the panel (Associations,
-// Notes, Appointments, Opportunities and the unrecorded ones), the icon rail
+// Notes, Appointments and the unrecorded ones), the icon rail
 // with tooltips, and the "Edit record" drawer with its mask.
 import { useMemo, useRef, useState } from 'react'
 import { Icon } from './icons'
 import { Segmented, Sk, useLoaded } from './ui'
-import { TIMING, appointmentsFor, associationsFor, fmtDate, fmtStamp, fmtTime, opportunitiesFor } from './crmData'
+import { APPT_LABEL, TIMING, appointmentsFor, associationsFor, fmtDate, fmtStamp, fmtTime } from './crmData'
 
 export const RAIL = [
   ['associations', 'Associations', 'I34'],
-  ['opportunities', 'Opportunities', 'I23'],
   ['tasks', 'Tasks', 'I35'],
   ['notes', 'Notes', 'I36'],
   ['appointments', 'Appointments', 'calendar'],
@@ -144,11 +143,11 @@ function Notes({ contact, created, adding, setAdding, dispatch }) {
   )
 }
 
-function Appointments({ contact, now }) {
+function Appointments({ contact, now, state }) {
   const [tab, setTab] = useState('upcoming')
   const [q, setQ] = useState('')
   const loaded = useLoaded(TIMING.appointments, `${contact.id}:${tab}`)
-  const appts = appointmentsFor(contact, now)[tab].filter(a => a.calendar.toLowerCase().includes(q.trim().toLowerCase()))
+  const appts = appointmentsFor(contact, now, state)[tab].filter(a => a.calendar.toLowerCase().includes(q.trim().toLowerCase()))
   return (
     <>
       <label className="ghl-ps"><Icon n="I64" size={16} color="#98a2b3" /><input value={q} onChange={e => setQ(e.target.value)} placeholder="Search by Calendar Name" /></label>
@@ -162,27 +161,11 @@ function Appointments({ contact, now }) {
             <b>{a.title}</b>
             <span>{a.calendar}</span>
             <span>{fmtDate(a.at)} at {fmtTime(a.at)}</span>
-            <span className="ghl-status">Confirmed</span>
+            <span className="ghl-status" style={a.status === 'confirmed' || a.status === 'showed' ? null : { background: '#fef3f2', color: '#b42318' }}>{APPT_LABEL[a.status] || 'Confirmed'}</span>
           </div>
         ))}
     </>
   )
-}
-
-function Opportunities({ contact }) {
-  const loaded = useLoaded(TIMING.opportunities, contact.id)
-  if (!loaded) return <div style={{ display: 'grid', placeItems: 'center', height: '100%', minHeight: 300 }}><div className="ghl-ring" role="status" aria-label="Loading" /></div>
-  const opps = opportunitiesFor(contact)
-  if (!opps.length) return <PanelEmpty icon="I23" title="No opportunities" text="Opportunities for this contact will appear here." />
-  return opps.map(o => (
-    <div key={o.id} className="ghl-appt">
-      <b>{o.name}</b>
-      <span>{o.pipeline}</span>
-      <span>Stage: <b style={{ font: 'inherit', color: '#101828' }}>{o.stage}</b></span>
-      <span>Value: $0.00</span>
-      <span className="ghl-status" style={o.status === 'Won' ? null : { background: '#eff4ff', color: '#004eeb' }}>{o.status}</span>
-    </div>
-  ))
 }
 
 const EMPTY = {
@@ -192,15 +175,14 @@ const EMPTY = {
   agent_logs: ['I39', 'No agent logs', 'AI agent activity for this contact will appear here.'],
 }
 
-export function RightPanel({ view, contact, now, created, dispatch, onClose, onOpenRecord, style }) {
+export function RightPanel({ view, contact, now, created, dispatch, onClose, onOpenRecord, style, state }) {
   const [adding, setAdding] = useState(false)
   const label = RAIL.find(r => r[0] === view)?.[1] || ''
   const addBtn = (onClick) => <button type="button" className="ghl-tbtn dk" id={view === 'notes' ? 'add-note-button' : undefined} onClick={onClick}><Icon n="I11" size={14} /> Add</button>
   let body
   if (view === 'associations') body = <Associations contact={contact} now={now} onOpenRecord={onOpenRecord} />
   else if (view === 'notes') body = <Notes contact={contact} created={created} adding={adding} setAdding={setAdding} dispatch={dispatch} />
-  else if (view === 'appointments') body = <Appointments contact={contact} now={now} />
-  else if (view === 'opportunities') body = <Opportunities contact={contact} />
+  else if (view === 'appointments') body = <Appointments contact={contact} now={now} state={state} />
   else { const e = EMPTY[view] || EMPTY.tasks; body = <PanelEmpty icon={e[0]} title={e[1]} text={e[2]} /> }
   return (
     <aside className="ghl-rp" style={style} aria-label={label}>

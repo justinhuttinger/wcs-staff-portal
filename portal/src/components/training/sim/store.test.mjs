@@ -187,3 +187,101 @@ test('a reply sent from Contact Details is the same send_message action', () => 
   assert.equal(sim.state.conversations[0].unread, false)
   assert.equal(sim.state.conversations[0].messages.at(-1).body, 'Hi Dana!')
 })
+
+// ---- Pipeline, calendar and member account actions ----
+const fdWorld = {
+  now: '2026-12-14T19:00:00.000Z',
+  contacts: [{ id: 'c1', first_name: 'Dana', last_name: 'Reyes', tags: [] }],
+  conversations: [],
+  opportunities: [{ id: 'o1', contact_id: 'c1', stage: 'New Lead', status: 'open' }],
+  appointments: [{ id: 'a1', contact_id: 'c1', calendar: 'tour', at: '2026-12-15T01:30:00.000Z', status: 'confirmed' }],
+  members: [
+    { id: 'm1', first_name: 'Owen', last_name: 'Kim', status: 'past_due', past_due: 75, next_due: 39.99, alerts: [{ text: 'PAYMENT OVERDUE 3 DAYS', level: 'danger' }, { text: 'WELCOME', level: 'info' }] },
+    { id: 'm2', first_name: 'Iris', last_name: 'Lam', status: 'active', past_due: 0, next_due: 39.99, alerts: [] },
+  ],
+  payments: [], freezes: [], cancellations: [],
+}
+
+test('pipeline and calendar actions update the right record and are logged', () => {
+  let sim = dispatchSim(initSim(fdWorld), { type: 'move_opportunity', opportunity_id: 'o1', stage: 'Tour Booked' })
+  sim = dispatchSim(sim, { type: 'book_appointment', appointment_id: 'a2', contact_id: 'c1', calendar: 'day_one', start: '2026-12-16T18:00:00.000Z' })
+  sim = dispatchSim(sim, { type: 'reschedule_appointment', appointment_id: 'a1', start: '2026-12-16T02:00:00.000Z' })
+  sim = dispatchSim(sim, { type: 'set_appointment_status', appointment_id: 'a2', status: 'noshow' })
+  sim = dispatchSim(sim, { type: 'set_appointment_status', appointment_id: 'a2', status: 'bogus' })
+  assert.equal(sim.state.opportunities[0].stage, 'Tour Booked')
+  assert.equal(sim.state.appointments.find(a => a.id === 'a1').at, '2026-12-16T02:00:00.000Z')
+  assert.equal(sim.state.appointments.find(a => a.id === 'a2').status, 'noshow')
+  assert.equal(sim.log.length, 4)
+})
+
+test('a partial payment lowers past due; paying the rest clears the overdue alert and status', () => {
+  let sim = dispatchSim(initSim(fdWorld), { type: 'take_payment', member_id: 'm1', amount: 25, tender: 'cash' })
+  assert.equal(sim.state.members[0].past_due, 50)
+  assert.equal(sim.state.members[0].status, 'past_due')
+  sim = dispatchSim(sim, { type: 'take_payment', member_id: 'm1', amount: 50, tender: 'card' })
+  const m = sim.state.members[0]
+  assert.deepEqual([m.past_due, m.status, m.alerts.map(a => a.text)], [0, 'active', ['WELCOME']])
+  assert.equal(sim.state.payments.length, 2)
+  assert.equal(dispatchSim(sim, { type: 'take_payment', member_id: 'm1', amount: 0 }).log.length, 2, 'zero payment ignored')
+})
+
+test('freeze and cancel set status, swap the status alert and keep a record', () => {
+  let sim = dispatchSim(initSim(fdWorld), { type: 'freeze_member', member_id: 'm2', months: 3 })
+  assert.equal(sim.state.members[1].status, 'frozen')
+  assert.deepEqual(sim.state.members[1].alerts.map(a => a.text), ['MEMBERSHIP FROZEN'])
+  sim = dispatchSim(sim, { type: 'cancel_member', member_id: 'm2', fee: 100, final_dues: 39.99 })
+  assert.deepEqual(sim.state.members[1].alerts.map(a => a.text), ['MEMBERSHIP CANCELLED'])
+  assert.deepEqual(sim.state.cancellations[0].fee, 100)
+  assert.equal(sim.state.freezes[0].months, 3)
+})
+
+test('alerts, notes and enrollments land on the member; danger alerts cannot be dismissed', () => {
+  let sim = dispatchSim(initSim(fdWorld), { type: 'add_member_alert', member_id: 'm2', text: ' Bring waiver ' })
+  sim = dispatchSim(sim, { type: 'add_member_note', member_id: 'm2', text: 'Asked about PT' })
+  sim = dispatchSim(sim, { type: 'enroll_event', member_id: 'm2', event_id: 'e1', name: 'Zumba' })
+  sim = dispatchSim(sim, { type: 'enroll_event', member_id: 'm2', event_id: 'e1', name: 'Zumba' })
+  sim = dispatchSim(sim, { type: 'dismiss_member_alert', member_id: 'm1', index: 0 })
+  const [m1, m2] = sim.state.members
+  assert.deepEqual(m2.alerts, [{ text: 'Bring waiver', level: 'info' }])
+  assert.equal(m2.notes[0].body, 'Asked about PT')
+  assert.equal(m2.enrollments.length, 1)
+  assert.equal(m1.alerts.length, 2, 'payment alert stays')
+  sim = dispatchSim(sim, { type: 'dismiss_member_alert', member_id: 'm1', index: 1 })
+  assert.deepEqual(sim.state.members[0].alerts.map(a => a.text), ['PAYMENT OVERDUE 3 DAYS'])
+})
+
+test('new_agreement: Save & Hold stores the agreement only; Save and Pay adds the member and a POS item', () => {
+  const base = { members: [], products: [] }
+  const a = { plan_id: 'monthly-12', plan_name: 'Monthly 12 Month', membership_type: 'SINGLE', dues: 39.99, first_name: 'Avery', last_name: 'Lane', barcode: '123456', due_today: 88.99 }
+  const held = simReducer(base, { type: 'new_agreement', agreement: a, pay: false })
+  assert.equal(held.agreements[0].status, 'hold')
+  assert.equal(held.members.length, 0)
+  const paid = simReducer(base, { type: 'new_agreement', agreement: { ...a, member_id: 'm-new', product_id: 'p-new' }, pay: true })
+  assert.equal(paid.agreements[0].status, 'pending_payment')
+  assert.equal(paid.members[0].id, 'm-new')
+  assert.equal(paid.members[0].next_due, 39.99)
+  assert.deepEqual(paid.products[0], { id: 'p-new', name: 'New Agreement: Monthly 12 Month', category: 'Agreements', price: 88.99, agreement_id: 'agr-1' })
+  assert.equal(simReducer(base, { type: 'new_agreement', agreement: { ...a, first_name: ' ' }, pay: true }), base)
+})
+
+test('book_appointment keeps a title and a valid status', () => {
+  const sim = dispatchSim(initSim({ contacts: [], conversations: [] }), { type: 'book_appointment', appointment_id: 'b1', contact_id: 'c1', calendar: 'tour', start: '2026-12-16T18:00:00.000Z', status: 'showed', title: 'Tour with Jo' })
+  assert.deepEqual([sim.state.appointments[0].status, sim.state.appointments[0].title], ['showed', 'Tour with Jo'])
+})
+
+test('manual actions: log a call, complete, skip', () => {
+  const w = { contacts: [{ id: 'c1', first_name: 'Jo', last_name: 'Lee' }], conversations: [],
+    manual_actions: [{ id: 'm1', contact_id: 'c1', status: 'pending' }, { id: 'm2', contact_id: 'c1', status: 'pending' }, { id: 'm3', contact_id: 'c1', status: 'pending' }] }
+  let sim = dispatchSim(initSim(w), { type: 'log_call', contact_id: 'c1', action_id: 'm1', outcome: 'No Answer', note: 'left voicemail' })
+  sim = dispatchSim(sim, { type: 'log_call', contact_id: 'c1', outcome: 'Maybe' })
+  sim = dispatchSim(sim, { type: 'skip_manual_action', action_id: 'm2' })
+  sim = dispatchSim(sim, { type: 'complete_manual_action', action_id: 'm3' })
+  sim = dispatchSim(sim, { type: 'skip_manual_action', action_id: 'm1' })
+  const st = Object.fromEntries(sim.state.manual_actions.map(a => [a.id, a.status]))
+  assert.deepEqual(st, { m1: 'done', m2: 'skipped', m3: 'done' })
+  assert.equal(sim.state.manual_actions[0].outcome, 'No Answer')
+  assert.equal(sim.state.contacts[0].fields.last_call_outcome, 'No Answer')
+  assert.equal(sim.state.contacts[0].notes[0].body, 'Call logged: No Answer - left voicemail')
+  assert.equal(sim.state.call_logs.length, 1)
+  assert.equal(sim.log.length, 4)
+})

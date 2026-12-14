@@ -16,7 +16,6 @@ export const NAV = [
   { key: 'conversations', label: 'Conversations', icon: img('icon_conversations') },
   { key: 'calendars', label: 'Calendars', icon: img('icon_calendar') },
   { key: 'contacts', label: 'Contacts', icon: img('icon_contacts') },
-  { key: 'opportunities', label: 'Opportunities', icon: img('icon_opportunities') },
   { key: 'abc_agreements', label: 'ABC Agreements', icon: cube },
   { key: 'abc_event_attendances', label: 'ABC Event Attendances', icon: cube },
   { key: 'abc_recurring_services', label: 'ABC Recurring Services', icon: cube },
@@ -141,7 +140,7 @@ export function NotInPractice({ label }) {
       <div className="ghl-empty-card">
         <div className="ghl-empty-ic"><Icon n="box" size={22} /></div>
         <b>{label}</b>
-        Not part of practice yet. Try Dashboard, Conversations or Contacts.
+        Not part of practice yet. Try Dashboard, Conversations, Contacts or Calendars.
       </div>
     </div>
   )

@@ -134,3 +134,77 @@ test('a big sandbox has hundreds of unique people and every product it was given
   assert.ok(w.contacts.every(c => /^\(\d{3}\) 555-01\d{2}$/.test(c.phone) && c.email.endsWith('@example.com')))
   assert.equal(w.products.length, 600 + require('./world').FALLBACK_CATALOG.length)
 })
+
+// ---- Pipeline, calendar, Club Home (PR 5) ----
+const { clubParts, clubDayDiff, PIPELINE } = require('./clubTime')
+const { SANDBOXES } = require('./sandbox')
+
+test('opportunities and appointments resolve refs; unknown stage/calendar is safe', () => {
+  const now = new Date('2026-12-14T19:00:00Z')
+  const w = buildWorld({
+    contacts: [{ ref: 'lead' }, { ref: 'other' }],
+    opportunities: [{ ref: 'lead', stage: 'Tour Booked' }, { ref: 'other', stage: 'Bogus' }, { ref: 'ghost', stage: 'New Lead' }],
+    appointments: [{ ref: 'lead', calendar: 'tour', days: 1, time: '17:30' }, { ref: 'lead', calendar: 'spa', days: 1 }],
+  }, Math.random, now)
+  const lead = w.contacts.find(c => c.ref === 'lead')
+  assert.equal(w.opportunities.length, 2)
+  assert.equal(w.opportunities[0].contact_id, lead.id)
+  assert.equal(w.opportunities[0].stage, 'Tour Booked')
+  assert.equal(w.opportunities[1].stage, PIPELINE.stages[0])
+  assert.equal(w.appointments.length, 1)
+  assert.equal(clubParts(w.appointments[0].at).time, '17:30')
+  assert.equal(clubDayDiff(w.now, w.appointments[0].at), 1)
+  assert.deepEqual([w.payments, w.freezes, w.cancellations], [[], [], []])
+})
+
+test('free play CRM: tagged leads land on matching stages, members are won, extras fill the board', () => {
+  const w = buildWorld(SANDBOXES.crm)
+  const stageOf = (ref) => w.opportunities.find(o => o.contact_id === w.contacts.find(c => c.ref === ref).id)
+  assert.equal(stageOf('tour').stage, 'Tour Booked')
+  assert.equal(stageOf('trial').stage, 'Trial Started')
+  assert.equal(stageOf('member1').status, 'won')
+  assert.ok(w.opportunities.length >= 45)
+  assert.equal(new Set(w.opportunities.map(o => o.contact_id)).size, w.opportunities.length, 'one card per contact')
+  assert.ok(w.appointments.length >= 30)
+})
+
+test('free play ABC: earlier check-ins today, from background members, after opening', () => {
+  const now = new Date('2026-12-14T19:30:00Z') // 11:30 AM club time
+  const w = buildWorld(SANDBOXES.abc, Math.random, now)
+  const refIds = new Set(w.members.filter(m => m.ref).map(m => m.id))
+  assert.equal(w.checkins.length, SANDBOXES.abc.feed + SANDBOXES.abc.day_checkins)
+  for (const c of w.checkins) assert.ok(clubParts(c.at).date === '2026-12-14' && clubParts(c.at).time >= '05:00')
+  for (let i = 1; i < w.checkins.length; i++) assert.ok(Date.parse(w.checkins[i - 1].at) >= Date.parse(w.checkins[i].at), 'feed stays newest-first')
+  for (const c of w.checkins) assert.ok(!refIds.has(c.member_id))
+  assert.equal(w.sales.length, 0)
+})
+
+test('before opening there is no earlier traffic, and nothing breaks', () => {
+  const w = buildWorld(SANDBOXES.abc, Math.random, new Date('2026-12-14T12:00:00Z')) // 4 AM club time
+  assert.equal(w.checkins.length, SANDBOXES.abc.feed)
+})
+
+test('member vars include past due and next due', () => {
+  const w = buildWorld({ members: [{ ref: 'late', status: 'past_due', past_due: 75, next_due: 49.99 }] })
+  assert.equal(renderText('{{late.past_due}} / {{late.next_due}}', w), '$75.00 / $49.99')
+})
+
+test('manual actions: pinned refs, tagged leads and background calls, oldest first', () => {
+  const seed = {
+    contacts: [{ ref: 'lead', tags: ['web lead'] }, { ref: 'vip', tags: ['vip pass'] }, { ref: 'pd' }],
+    extra_contacts: 20,
+    manual_actions: [{ ref: 'pd', workflow: 'H. Past Due Call 1', minutes_ago: 5 }],
+    auto_manual_actions: 4,
+  }
+  const w = buildWorld(seed, Math.random, new Date('2026-12-14T20:00:00Z'))
+  const byRef = Object.fromEntries(w.contacts.filter(c => c.ref).map(c => [c.ref, c.id]))
+  const wf = (ref) => w.manual_actions.find(a => a.contact_id === byRef[ref])?.workflow
+  assert.equal(wf('pd'), 'H. Past Due Call 1')
+  assert.equal(wf('lead'), 'A. New Lead-Call 1')
+  assert.equal(wf('vip'), 'D. VIP-Call 1')
+  assert.equal(w.manual_actions.length, 7)
+  assert.ok(w.manual_actions.every(a => a.status === 'pending' && a.type === 'call'))
+  const t = w.manual_actions.map(a => Date.parse(a.created_at))
+  assert.deepEqual(t, [...t].sort((a, b) => a - b))
+  assert.deepEqual(w.call_logs, [])
+})
