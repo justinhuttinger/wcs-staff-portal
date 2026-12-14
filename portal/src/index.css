@@ -2003,3 +2003,10 @@ html.shell-collapsed .shell-recent .shell-heading::after { content: ''; display:
 .portal-group-h::after { content: ''; flex: 1; height: 1px; background: var(--b-border, #e4e4e0); }
 .portal-group-h[hidden] { display: none; }
 .portal-tile-grid > .portal-group-h:first-child { margin-top: 0; }
+
+/* ── WCS: real app logos + "opens in a new tab" mark ── */
+[data-theme='wcs'] .portal-tile__icon.has-brand { background: #fff; border: 1px solid var(--b-border, #e4e4e0); }
+.portal-tile__brand { width: 30px; height: 30px; border-radius: 7px; object-fit: contain; }
+.portal-tile__ext { position: absolute; top: 12px; right: 12px; width: 16px; height: 16px; color: var(--b-ink-faint, #8a8a8f); transition: color .15s, transform .15s; }
+.portal-tile:hover .portal-tile__ext { color: var(--b-red, #e10600); transform: translate(1px, -1px); }
+.shell-link__letter.is-logo, .cmdk__letter.is-logo { object-fit: contain; background: #fff; padding: 3px; }

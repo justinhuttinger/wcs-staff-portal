@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import UserMenu from './UserMenu'
 import Icon, { iconFor } from './shell/icons'
+import AppMark from './shell/AppMark'
 
 // The shell for the top-nav themes (Press and Athletic): a fixed left sidebar
 // for WHERE you are going, and a slim sticky top bar for search, the shift's
@@ -140,7 +141,7 @@ export default function PortalNav({
               title={p.desc || p.label}
               className="shell-link"
             >
-              <span className="shell-link__letter">{p.label[0]}</span>
+              <AppMark item={p} className="shell-link__letter" />
               <span className="shell-link__label">{p.label}</span>
               <Icon name="external" size={13} className="shell-link__ext" />
             </a>

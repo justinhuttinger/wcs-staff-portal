@@ -752,7 +752,7 @@ export default function App() {
   const canMedia = (user?.visible_tools || []).includes('drive')
   const PINNABLE = [
     ...appsForLocation({ location, abcUrl }).map(t => ({
-      key: 'app:' + t.id, kind: 'app', label: t.label, desc: t.description, url: t.url,
+      key: 'app:' + t.id, kind: 'app', label: t.label, desc: t.description, url: t.url, icon: t.icon,
     })),
     // Board apps that are not in tools.json.
     { key: 'app:insights', kind: 'app', label: 'Insights', desc: 'ABC', url: 'https://app.fitnessbi.com/signin', show: (user?.visible_tools || []).includes('insights') },
