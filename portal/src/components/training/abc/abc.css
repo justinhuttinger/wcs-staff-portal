@@ -173,6 +173,9 @@
 .abc-modal-title { font-weight: 400; font-size: 16px; line-height: 23px; text-align: center; margin: 0; }
 .abc-modal-x { position: absolute; right: 16px; top: 16px; font-size: 24px; cursor: pointer; color: #242128; background: none; border: 0; padding: 0; display: flex; }
 .abc-modal-body { padding: 8px 28px; }
+/* tall dialogs (Cancel Membership) scroll inside, keeping the title and buttons in view */
+.abc-modal { max-height: calc(100% - 24px); }
+.abc-modal > :not(.abc-modal-head):not(.abc-modal-foot) { overflow-y: auto; min-height: 0; flex: 0 1 auto; }
 .abc-modal-body .abc-col { padding: 0; }
 .abc-modal-foot { padding: 24px 28px; display: flex; justify-content: center; flex: none; }
 .abc-modal-foot .abc-btn + .abc-btn { margin-left: 8px; }
@@ -286,3 +289,67 @@
 .ch-svc span { display: block; color: #75707D; font-size: 12px; margin-top: 4px; }
 .ch-mtabs .ch-viewall { padding: 14px 0; }
 .abc .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* ---- Lane/7000 card reader (stand-in drawing, no vendor art) ---- */
+.lane7000 { width: 190px; height: 250px; background: #2b2b2e; border-radius: 18px; padding: 14px 12px; box-shadow: 0 8px 18px rgba(0,0,0,0.25); display: flex; flex-direction: column; align-items: center; flex: none; }
+.lane-screen { width: 100%; height: 170px; background: #f4f6f8; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #1b1b1b; font-size: 13px; padding: 8px; }
+.lane-brand { color: #bbb; font-size: 11px; letter-spacing: 1px; margin-top: auto; }
+
+/* ---- Member Details (from ABC's help screenshots) ---- */
+.md-page { position: absolute; inset: 0; display: flex; }
+.md-nav { width: 220px; flex: none; background: #fff; border-right: 1px solid #E6E6E6; padding: 12px 0; display: flex; flex-direction: column; overflow-y: auto; }
+.md-nav-h { font-size: 13px; letter-spacing: 0.5px; padding: 6px 20px 12px; color: #4A4650; }
+.md-nav button { text-align: left; background: none; border: 0; border-left: 3px solid transparent; padding: 8px 20px; font-size: 14px; cursor: pointer; color: #242128; }
+.md-nav button:hover { background: #F7F8F8; }
+.md-nav button.on { border-left-color: #0073BA; color: #0073BA; font-weight: 700; }
+.md-body { flex: 1; min-width: 0; padding: 12px 32px 40px; }
+.md-crumb { font-size: 13px; margin-bottom: 12px; }
+.md-head { background: #fff; border-radius: 8px; box-shadow: 0 7px 14px rgba(0,0,0,0.05); padding: 24px 32px; display: flex; gap: 48px; margin-bottom: 20px; }
+.md-photo { width: 190px; height: 150px; border-radius: 8px; background: #F5F4F5; display: flex; align-items: center; justify-content: center; flex: none; }
+.md-name { font-size: 30px; line-height: 38px; margin-bottom: 14px; }
+.md-facts { display: flex; gap: 40px; }
+.md-lbl { font-size: 11px; letter-spacing: 0.4px; color: #75707D; margin-top: 8px; }
+.md-actions { display: flex; gap: 28px; margin-top: 22px; }
+.md-actions button { background: none; border: 0; cursor: pointer; color: #0073BA; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.md-ic { width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+.md-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.md-tile { background: #fff; border-radius: 8px; box-shadow: 0 7px 14px rgba(0,0,0,0.05); padding: 18px 24px; min-height: 180px; }
+.md-tile-h { display: flex; justify-content: space-between; align-items: center; font-size: 18px; margin-bottom: 12px; }
+.md-arrow { width: 24px; height: 22px; border-radius: 4px; border: 0; background: #8A8A8A; color: #fff; font-size: 18px; line-height: 18px; cursor: pointer; }
+.md-list { margin: 0; padding-left: 18px; line-height: 24px; }
+.md-none { color: #75707D; }
+.md-sub { font-size: 12px; color: #75707D; }
+.md-v { margin-bottom: 4px; }
+.md-link { background: none; border: 0; padding: 0; margin-top: 12px; color: #0073BA; font-weight: 700; font-size: 12px; letter-spacing: 0.4px; cursor: pointer; }
+.md-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+.md-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #F0F0F0; gap: 16px; }
+.md-table { display: grid; }
+.md-tr { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; padding: 8px 0; border-bottom: 1px solid #F0F0F0; }
+.md-th { font-size: 11px; font-weight: 700; color: #75707D; }
+.md-buy { background: none; border: 0; cursor: pointer; display: flex; flex-direction: column; gap: 6px; width: 96px; text-align: left; font-size: 12px; }
+.md-buy-img { width: 86px; height: 86px; border: 1px solid #ECECEC; border-radius: 6px; display: flex; align-items: center; justify-content: center; text-align: center; color: #9a9a9a; font-size: 11px; padding: 4px; }
+.ch-menu button:disabled { color: #C9CDDB; cursor: default; }
+
+/* ---- Calendar (from ABC's help screenshots) ---- */
+.cal { position: absolute; inset: 0; display: flex; flex-direction: column; background: #fff; }
+.cal-bar { display: flex; gap: 16px; align-items: flex-end; padding: 12px 24px; border-bottom: 1px solid #E6E6E6; flex: none; }
+.cal-opt { width: 40px; height: 40px; border: 1px solid #0073BA; border-radius: 6px; background: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.cal-opt.on { background: #E6F1F8; }
+.cal-f { display: flex; flex-direction: column; }
+.cal-f > b { line-height: 40px; }
+.cal-arrow { background: none; border: 0; font-size: 22px; cursor: pointer; padding: 0 4px; }
+.cal-options { display: flex; gap: 24px; padding: 12px 24px; border-bottom: 1px solid #E6E6E6; flex: none; background: #FAFAFA; }
+.cal-evlist { flex: 1; max-height: 220px; overflow-y: auto; background: #fff; border: 1px solid #ECECEC; }
+.cal-evrow { display: grid; grid-template-columns: 1fr 140px; width: 100%; text-align: left; padding: 10px 12px; background: none; border: 0; border-bottom: 1px solid #F3F3F3; cursor: pointer; font-size: 14px; }
+.cal-evrow.on { background: #E6F1F8; }
+.cal-evhead { font-size: 11px; color: #75707D; cursor: default; }
+.cal-grid { flex: 1; min-height: 0; }
+.cal-head { display: grid; grid-template-columns: 60px repeat(7, 1fr); position: sticky; top: 0; background: #fff; z-index: 2; border-bottom: 1px solid #E6E6E6; }
+.cal-head span { padding: 10px 6px; font-weight: 700; text-align: center; }
+.cal-head span.today { color: #0073BA; }
+.cal-body { display: grid; grid-template-columns: 60px repeat(7, 1fr); position: relative; }
+.cal-times { position: relative; }
+.cal-times span { position: absolute; right: 8px; font-size: 11px; color: #75707D; transform: translateY(-6px); }
+.cal-day { position: relative; border-left: 1px solid #EEE; background-image: repeating-linear-gradient(#fff 0, #fff 87px, #EEE 87px, #EEE 88px); }
+.cal-day.placing { cursor: copy; }
+.cal-ev { position: absolute; border: 0; border-radius: 4px; padding: 4px 6px; text-align: left; font-size: 12px; line-height: 15px; display: flex; flex-direction: column; overflow: hidden; cursor: pointer; }

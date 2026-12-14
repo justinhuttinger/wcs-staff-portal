@@ -7,7 +7,7 @@
 // move_opportunity, set_opportunity_status, book_appointment,
 // reschedule_appointment, set_appointment_status (CRM);
 // check_in, complete_sale, take_payment, freeze_member, cancel_member,
-// add_member_alert, dismiss_member_alert, add_member_note, enroll_event (front desk).
+// add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event (front desk).
 // Member actions write to the one member record, so Club Home, Check In,
 // Members and the Club Check In feed all show the same thing.
 // A send with a blank body, a blank tag, a blank note, a field update with no
@@ -16,7 +16,7 @@
 
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const APPT_STATUS = ['confirmed', 'showed', 'noshow', 'cancelled']
-const MEMBER_ACTIONS = ['take_payment', 'freeze_member', 'cancel_member', 'add_member_alert', 'dismiss_member_alert', 'add_member_note', 'enroll_event']
+const MEMBER_ACTIONS = ['take_payment', 'freeze_member', 'cancel_member', 'add_member_alert', 'dismiss_member_alert', 'add_member_note', 'enroll_event', 'unenroll_event']
 const money2 = (n) => Math.round(Number(n) * 100) / 100
 
 function updateMember(state, id, fn) {
@@ -58,7 +58,7 @@ function isNoop(action) {
   if (action.type === 'take_payment') return !(Number(action.amount) > 0)
   if (action.type === 'freeze_member') return !(Number(action.months) > 0)
   if (action.type === 'add_member_alert' || action.type === 'add_member_note') return !String(action.text || '').trim()
-  if (action.type === 'enroll_event') return !action.event_id
+  if (action.type === 'enroll_event' || action.type === 'unenroll_event') return !action.event_id
   return false
 }
 
@@ -157,7 +157,10 @@ export function simReducer(state, action) {
       return updateMember(s1, action.member_id, m => ({ ...withStatusAlert(m, 'MEMBERSHIP CANCELLED'), status: 'cancelled' }))
     }
     case 'add_member_alert':
-      return updateMember(state, action.member_id, m => ({ ...m, alerts: [...(m.alerts || []), { text: String(action.text).trim(), level: action.level === 'danger' ? 'danger' : 'info' }] }))
+      return updateMember(state, action.member_id, m => ({ ...m, alerts: [...(m.alerts || []), {
+        text: String(action.text).trim(), level: action.level === 'danger' ? 'danger' : 'info',
+        ...(action.color ? { color: String(action.color) } : null), ...(action.note ? { note: String(action.note) } : null),
+      }] }))
     case 'dismiss_member_alert':
       return updateMember(state, action.member_id, m => ({ ...m, alerts: (m.alerts || []).filter((a, i) => !(i === Number(action.index) && a.level !== 'danger')) }))
     case 'add_member_note':
@@ -165,6 +168,8 @@ export function simReducer(state, action) {
     case 'enroll_event':
       return updateMember(state, action.member_id, m => ((m.enrollments || []).some(e => e.event_id === action.event_id) ? m
         : { ...m, enrollments: [...(m.enrollments || []), { event_id: action.event_id, name: String(action.name || ''), start: action.start || null }] }))
+    case 'unenroll_event':
+      return updateMember(state, action.member_id, m => ({ ...m, enrollments: (m.enrollments || []).filter(e => e.event_id !== action.event_id) }))
     default:
       return state
   }

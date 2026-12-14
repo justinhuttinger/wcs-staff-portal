@@ -11,6 +11,9 @@ import { contactRows } from './crm/crmData'
 import AbcShell, { ComingSoon, ABC_TABS } from './abc/AbcShell'
 import CheckInPanel from './abc/CheckInPanel'
 import ClubHome from './abc/ClubHome'
+import MemberDetails from './abc/MemberDetails'
+import AbcCalendar from './abc/Calendar'
+import { AddNoteModal, CancelModal, CreateAlertModal, FreezeModal, PaymentModal, QuickEnrollModal } from './abc/MemberDialogs'
 import MemberPage from './abc/MemberPage'
 import FindMember from './abc/FindMember'
 import PointOfSale from './abc/PointOfSale'
@@ -99,16 +102,20 @@ const latestCheckin = (state) => byTime(state).at(-1) || null
 // ABC opens on Club Home, as the real front desk does.
 function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   const [tab, setTab] = useState(startTab)
-  // Attended Check In shows the last member checked in (as ABC does on load).
+  // Attended Check In / Club Home show the last member checked in (as ABC does).
   const [attended, setAttended] = useState(() => latestCheckin(state)?.member_id || null)
   const [viewing, setViewing] = useState(null) // Members tab: member picked in Find Member
+  const [detailTab, setDetailTab] = useState('Dashboard')
+  const [calMember, setCalMember] = useState(null) // Calendar opened for a member
   const [find, setFind] = useState(null) // { mode: 'checkin'|'select'|'view', prefill, onPick }
+  const [dialog, setDialog] = useState(null) // { kind, member_id }
   const [blocked, setBlocked] = useState(false)
   const [fresh, setFresh] = useState(-1) // index of the card that fades in
   const [cart, cartDispatch] = useReducer(cartReducer, undefined, () => emptyCart())
-  const [posItem, setPosItem] = useState(null) // Club Home item tile -> POS with it added
+  const [posItem, setPosItem] = useState(null) // an item tile -> POS with it added
   const { toasts, push, fade } = useToasts()
   const timer = useRef(null)
+  const now = state.now || new Date().toISOString()
 
   // The grey page blocker for a "server round trip", then the change.
   const busy = useCallback((ms, fn) => {
@@ -138,28 +145,59 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   const nav = (k) => {
     if (k === tab) return
     setTab(k)
-    if (k === 'members') { setViewing(null); openFind('view', {}, (m) => { setFind(null); busy(600, () => setViewing(m.id)) }) }
-    if (k === 'pos' || k === 'checkin' || k === 'home') busy(k === 'pos' ? 1200 : 600)
+    if (k === 'members') { setViewing(null); openFind('view', {}, (m) => { setFind(null); busy(600, () => { setDetailTab('Dashboard'); setViewing(m.id) }) }) }
+    if (k === 'calendar') setCalMember(null)
+    if (k === 'pos' || k === 'checkin' || k === 'home' || k === 'calendar') busy(k === 'pos' ? 1200 : 600)
   }
-  // From Club Home: open a member on the Members tab.
-  const openMember = (id) => { setFind(null); setTab('members'); busy(600, () => setViewing(id)) }
+  const openMember = (id, t = 'Dashboard') => { setFind(null); setTab('members'); setDetailTab(t); busy(600, () => setViewing(id)) }
+  const toPos = (m, item) => {
+    if (m) cartDispatch({ type: 'set_member', member_id: m.id })
+    if (item) setPosItem({ id: item.id, n: Date.now() })
+    setTab('pos'); busy(1200)
+  }
+  const enroll = (m, e) => {
+    dispatch({ type: 'enroll_event', member_id: m.id, event_id: e.id, name: e.name, start: e.at })
+    push(`${m.first_name} ${m.last_name} was enrolled in ${e.name}.`, 'success')
+  }
+
+  // One entry point for every member button, wherever it is on screen.
+  const act = (kind, m, extra) => {
+    if (!m) return
+    if (kind === 'pos') return toPos(m, extra)
+    if (kind === 'calendar') { setCalMember(m.id); setTab('calendar'); busy(600); return }
+    if (kind === 'details') return openMember(m.id, extra || 'Dashboard')
+    setDialog({ kind, member_id: m.id })
+  }
+  const closeDialog = () => setDialog(null)
+  const dm = dialog ? byId(dialog.member_id) : null
+  const done = (fn, msg) => { closeDialog(); busy(700, () => { fn(); if (msg) push(msg, 'success') }) }
+  let dialogEl = null
+  if (dm) {
+    const id = dm.id
+    if (dialog.kind === 'alert') dialogEl = <CreateAlertModal member={dm} onClose={closeDialog} onSave={(a) => done(() => dispatch({ type: 'add_member_alert', member_id: id, ...a }), 'Alert saved.')} />
+    if (dialog.kind === 'note') dialogEl = <AddNoteModal onClose={closeDialog} onSave={(text) => done(() => dispatch({ type: 'add_member_note', member_id: id, text }), 'Note added.')} />
+    if (dialog.kind === 'enroll') dialogEl = <QuickEnrollModal member={dm} members={state.members} now={now} onClose={closeDialog} onSave={(e) => done(() => enroll(dm, e))} />
+    if (dialog.kind === 'freeze') dialogEl = <FreezeModal member={dm} now={now} onClose={closeDialog} onSave={(f) => done(() => dispatch({ type: 'freeze_member', member_id: id, ...f }), 'Membership frozen.')} />
+    if (dialog.kind === 'cancel') dialogEl = <CancelModal member={dm} now={now} onClose={closeDialog} onSave={(c) => done(() => dispatch({ type: 'cancel_member', member_id: id, ...c }), 'Membership cancelled.')} />
+    if (dialog.kind === 'pay') dialogEl = <PaymentModal member={dm} onClose={closeDialog} onSave={(p) => done(() => dispatch({ type: 'take_payment', member_id: id, ...p }), 'Payment applied.')} />
+  }
 
   let body
   if (tab === 'home') {
     body = (
-      <ClubHome state={state} member={byId(attended)} onNav={nav} onOpenMember={openMember}
-        onPickItem={(p) => { setPosItem({ id: p.id, n: Date.now() }); setTab('pos') }}
-        onPosMember={(m) => { if (m) cartDispatch({ type: 'set_member', member_id: m.id }); nav('pos') }}
-        onAddToEvent={(done) => openFind('select', {}, (m) => { setFind(null); busy(600, () => { done(); push(`${m.first_name} ${m.last_name} was added to the event.`, 'success') }) })} />
+      <ClubHome state={state} member={byId(attended)} act={act} onNav={nav} onOpenMember={(id) => openMember(id)}
+        onPickItem={(p) => toPos(null, p)}
+        onAddToEvent={(e) => openFind('select', {}, (m) => { setFind(null); busy(600, () => enroll(m, e)) })} />
     )
   } else if (tab === 'checkin') {
     const m = byId(attended)
     const current = latestCheckin(state)
-    body = <MemberPage member={m} mode="attended" now={state.now || new Date().toISOString()} lastVisit={m ? lastVisit(m.id, current && current.member_id === m.id) : null} />
+    body = <MemberPage member={m} mode="attended" now={now} act={act} onDismissAlert={(mm, index) => dispatch({ type: 'dismiss_member_alert', member_id: mm.id, index })}
+      lastVisit={m ? lastVisit(m.id, current && current.member_id === m.id) : null} />
   } else if (tab === 'members') {
     const m = byId(viewing)
     body = m
-      ? <MemberPage member={m} mode="view" now={state.now || new Date().toISOString()} lastVisit={lastVisit(m.id)} onCheckIn={() => checkIn(m, 'search')} />
+      ? <MemberDetails member={m} state={state} act={act} now={now} tab={detailTab} setTab={setDetailTab} onBack={() => { setViewing(null); openFind('view', {}, (x) => { setFind(null); busy(600, () => { setDetailTab('Dashboard'); setViewing(x.id) }) }) }} />
       : null
   } else if (tab === 'pos') {
     body = (
@@ -167,6 +205,10 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
         openFindMember={(mode, prefill, onPick) => openFind(mode, prefill, (m) => { setFind(null); onPick(m) })}
         completeSale={(sale) => dispatch({ type: 'complete_sale', ...sale })} />
     )
+  } else if (tab === 'calendar') {
+    body = <AbcCalendar state={state} now={now} member={byId(calMember)} setMember={(m) => setCalMember(m ? m.id : null)}
+      openFind={(onPick) => openFind('select', {}, (m) => { setFind(null); onPick(m) })}
+      onEnroll={enroll} dispatch={dispatch} toast={push} busy={busy} onOpenMember={(id) => openMember(id)} />
   } else {
     body = <ComingSoon title={ABC_TABS.find(t => t.key === tab)?.label} />
   }
@@ -182,6 +224,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
       overlay={(
         <>
           {blocked && <Blocker />}
+          {dialogEl}
           {find && (
             <FindMember key={JSON.stringify(find.prefill) + find.mode} members={state.members || []} mode={find.mode === 'checkin' ? 'checkin' : 'select'}
               prefill={find.prefill} onPick={find.onPick} onClose={() => setFind(null)} />

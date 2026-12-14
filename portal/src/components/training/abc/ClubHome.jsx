@@ -8,6 +8,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { fullName, money } from './people'
 import { Silhouette } from './icons'
 import { Button, Modal } from './ui'
+import { memberServices } from './memberInfo'
+import { bookedCount, clockRange, eventsOn } from './schedule'
 
 const BLUE = '#0073BA'
 const GREEN = '#76B856'
@@ -26,7 +28,7 @@ const I = {
   note: 'M3.5 4h13v9.5H8L4.5 16.5V13.5h-1z',
   image: 'M4 4.5h12v11H4zM4 13l3.5-3.5 3 3 2-2 3.5 3.5M12.5 8a1 1 0 1 0 0-.01',
 }
-function Ic({ n, size = 18, color = 'currentColor', sw = 1.4, style }) {
+export function Ic({ n, size = 18, color = 'currentColor', sw = 1.4, style }) {
   return (
     <svg width={size} height={size} viewBox="0 0 20 20" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none', ...style }}>
       <path d={I[n]} />
@@ -115,42 +117,13 @@ function Announcements({ now }) {
 }
 
 // ---- Upcoming Events ----
-// Today's schedule (club time). Classes have a capacity; appointments are
-// one-on-one (PT) and show UNBOOKED until someone is added.
-const SCHEDULE = [
-  ['class', '05:30', 45, 'Cycle 45', 'Tatum Fox', 'STUDIO B', 24, 18],
-  ['class', '06:00', 45, 'Sets and Reps', 'Darby Knox', 'STUDIO A', 20, 14],
-  ['appt', '07:00', 30, 'PT 30 MIN', 'Adrian Cole', 'N/A', 1, 1],
-  ['class', '09:00', 45, 'Mobility Flow', 'Hazel Ortiz', 'STUDIO A', 20, 9],
-  ['appt', '10:30', 60, 'Day One', 'Bianca Torres', 'TURF', 1, 1],
-  ['class', '12:00', 30, 'Express HIIT', 'Juno Hale', 'TURF', 16, 12],
-  ['appt', '13:15', 30, 'PT 30 MIN', 'Cyrus Webb', 'N/A', 1, 0],
-  ['appt', '15:30', 30, 'PT 30 MIN', null, 'N/A', 1, 0],
-  ['appt', '16:00', 60, 'Day One', 'Elise Navarro', 'TURF', 1, 1],
-  ['class', '17:30', 45, 'Cycle 45', 'Fallon Reid', 'STUDIO B', 24, 22],
-  ['class', '18:00', 60, 'Zumba', 'Lyla Grant', 'STUDIO A', 30, 17],
-  ['appt', '18:30', 30, 'PT 30 MIN', 'Kara Stone', 'N/A', 1, 0],
-  ['class', '19:00', 45, 'Sets and Reps', 'Darby Knox', 'STUDIO A', 20, 8],
-]
-const mins = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m }
-const clockOf = (m) => { const h = Math.floor(m / 60); const mm = String(m % 60).padStart(2, '0'); return `${h % 12 || 12}:${mm}` }
-const range = (start, len) => {
-  const a = mins(start); const b = a + len
-  const ap = (m) => (m >= 720 ? 'PM' : 'AM')
-  return ap(a) === ap(b) ? `${clockOf(a)} - ${clockOf(b)} ${ap(b)}` : `${clockOf(a)} ${ap(a)} - ${clockOf(b)} ${ap(b)}`
-}
-function clubMinutesNow() {
-  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date())
-  const get = (t) => Number(p.find(x => x.type === t)?.value || 0)
-  return get('hour') * 60 + get('minute')
-}
-
-function UpcomingEvents({ onAdd, onViewAll }) {
+// Today's events from the shared schedule; members enrolled in practice
+// (Quick Enroll, + ADD, Calendar) count toward the booked number.
+function UpcomingEvents({ now, members, onAdd, onViewAll }) {
   const [filter, setFilter] = useState('all')
-  const [added, setAdded] = useState({}) // index -> extra members added in practice
-  const nowM = clubMinutesNow()
-  const events = SCHEDULE.map((e, i) => ({ i, kind: e[0], start: e[1], len: e[2], name: e[3], who: e[4], room: e[5], max: e[6], booked: e[7] + (added[i] || 0) }))
-    .filter(e => mins(e.start) + e.len > nowM)
+  const nowMs = Date.now()
+  const events = eventsOn(now, 0)
+    .filter(e => Date.parse(e.at) + e.minutes * 60000 > nowMs)
     .filter(e => filter === 'all' || (filter === 'class' ? e.kind === 'class' : e.kind === 'appt'))
   return (
     <section className="ch-col ch-events" aria-label="Upcoming Events">
@@ -163,21 +136,21 @@ function UpcomingEvents({ onAdd, onViewAll }) {
       <div className="ch-scroll ch-events-list">
         {events.length === 0 && <div className="ch-empty">No more events today.</div>}
         {events.map(e => {
-          const full = e.booked >= e.max
-          const who = e.kind === 'appt' && e.booked === 0 ? 'UNBOOKED' : (e.who || 'N/A').toUpperCase()
+          const booked = bookedCount(e, members)
+          const full = booked >= e.max
+          const who = e.kind === 'appt' && booked === 0 ? 'UNBOOKED' : (e.employee || 'N/A').toUpperCase()
           return (
-            <div key={e.i} className="ch-card ch-event">
+            <div key={e.id} className="ch-card ch-event">
               <div className="ch-event-top">
                 <div className="ch-event-name">{e.name}</div>
-                <div className="ch-event-time">{range(e.start, e.len)}</div>
+                <div className="ch-event-time">{clockRange(e)}</div>
                 <div className="ch-event-row"><Ic n="person" size={16} color="#75707D" />{who}</div>
-                <div className="ch-event-row"><Ic n="room" size={16} color="#75707D" />{e.room}</div>
+                <div className="ch-event-row"><Ic n="room" size={16} color="#75707D" />{e.location}</div>
               </div>
               <div className="ch-event-foot">
-                <span>{e.booked}/{e.max}</span>
-                <span className="ch-bar"><span style={{ width: `${Math.min(100, (e.booked / e.max) * 100)}%` }} /></span>
-                <button type="button" className="ch-add" disabled={full}
-                  onClick={() => onAdd(() => setAdded(a => ({ ...a, [e.i]: (a[e.i] || 0) + 1 })))}>+ ADD</button>
+                <span>{booked}/{e.max}</span>
+                <span className="ch-bar"><span style={{ width: `${Math.min(100, (booked / e.max) * 100)}%` }} /></span>
+                <button type="button" className="ch-add" disabled={full} onClick={() => onAdd(e)}>+ ADD</button>
               </div>
             </div>
           )
@@ -221,17 +194,7 @@ function FeaturedItems({ products, onPick }) {
 }
 
 // ---- Member Profile ----
-function memberServices(m) {
-  if (!m) return []
-  const h = [...String(m.id)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7)
-  const list = []
-  if (m.membership_type === 'PREMIUM') list.push(['Tanning Unlimited', 'Unlimited', 'No Expiration'])
-  if (h % 3 === 0) list.push(['PT 30 MIN', String(1 + (h % 8)), '12/31/2026'])
-  if (h % 4 === 1) list.push(['Day One Session', '1', 'No Expiration'])
-  return list
-}
-
-function MemberProfile({ member, onNav, onPos, onOpenMember }) {
+function MemberProfile({ member, act, onOpenMember }) {
   const [details, setDetails] = useState(true)
   const [tab, setTab] = useState('services')
   const [menu, setMenu] = useState(false)
@@ -243,7 +206,7 @@ function MemberProfile({ member, onNav, onPos, onOpenMember }) {
       </section>
     )
   }
-  const ok = member.status === 'active'
+  const ok = member.status === 'active' && !(member.alerts || []).some(a => a.level === 'danger')
   const totalNext = Number(member.next_due || 0) + Number(member.past_due || 0)
   const secondary = member.membership_type === 'COUPLE' ? 1 : 0
   const services = memberServices(member)
@@ -251,7 +214,7 @@ function MemberProfile({ member, onNav, onPos, onOpenMember }) {
     ['PAST DUE', member.past_due], ['NEXT DUE', member.next_due], ['LATE FEE', 0], ['SERVICE FEE', 0],
     ['TOTAL NEXT DUE', totalNext], ['TOTAL PAST DUE', member.past_due],
   ]
-  const icons = [['enroll', 'Quick Enroll', () => onNav('calendar')], ['bag', 'POS', onPos], ['calendar', 'Calendar', () => onNav('calendar')], ['alert', 'Create Alert', () => onOpenMember(member.id)], ['note', 'Notes', () => onOpenMember(member.id)]]
+  const icons = [['enroll', 'Quick Enroll', 'enroll'], ['bag', 'POS', 'pos'], ['calendar', 'Calendar', 'calendar'], ['alert', 'Create Alert', 'alert'], ['note', 'Notes', 'note']]
   return (
     <section className="ch-member" aria-label="Member Profile">
       <div className="ch-photo"><Silhouette width={96} height={115} /></div>
@@ -272,7 +235,7 @@ function MemberProfile({ member, onNav, onPos, onOpenMember }) {
           </span>
         </div>
         <div className="ch-micons">
-          {icons.map(([n, label, fn]) => <button key={label} type="button" title={label} aria-label={label} onClick={fn}><Ic n={n} size={18} color="#242128" sw={1.3} /></button>)}
+          {icons.map(([n, label, kind]) => <button key={label} type="button" title={label} aria-label={label} onClick={() => act(kind, member)}><Ic n={n} size={18} color="#242128" sw={1.3} /></button>)}
         </div>
         <div className="ch-mrow">
           <button type="button" className="ch-details" onClick={() => setDetails(d => !d)}>{details ? 'HIDE DETAILS –' : 'SHOW DETAILS +'}</button>
@@ -300,7 +263,11 @@ function MemberProfile({ member, onNav, onPos, onOpenMember }) {
               <div key={n} className="ch-svc"><div><b>{n}</b><span>{exp}</span></div><b>{count}</b></div>
             ))
             : <div className="ch-empty">No services.</div>)}
-          {tab === 'events' && <div className="ch-empty">No events scheduled.</div>}
+          {tab === 'events' && ((member.enrollments || []).length
+            ? member.enrollments.map(e => (
+              <div key={e.event_id} className="ch-svc"><div><b>{e.name}</b><span>{e.start ? new Date(e.start).toLocaleString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Los_Angeles' }) : ''}</span></div></div>
+            ))
+            : <div className="ch-empty">No events scheduled.</div>)}
         </div>
         <button type="button" className="ch-viewall" style={{ color: GREEN }} onClick={() => onOpenMember(member.id)}>VIEW ALL</button>
       </div>
@@ -308,7 +275,7 @@ function MemberProfile({ member, onNav, onPos, onOpenMember }) {
   )
 }
 
-export default function ClubHome({ state, member, onNav, onOpenMember, onPickItem, onPosMember, onAddToEvent }) {
+export default function ClubHome({ state, member, act, onNav, onOpenMember, onPickItem, onAddToEvent }) {
   const [now] = useState(() => new Date().toISOString())
   return (
     <div className="ch abc-scroll" style={{ position: 'absolute', inset: 0, background: '#fff' }}>
@@ -316,12 +283,12 @@ export default function ClubHome({ state, member, onNav, onOpenMember, onPickIte
         <div className="ch-left">
           <Announcements now={now} />
           <div className="ch-row">
-            <UpcomingEvents onAdd={onAddToEvent} onViewAll={() => onNav('calendar')} />
+            <UpcomingEvents now={now} members={state.members} onAdd={onAddToEvent} onViewAll={() => onNav('calendar')} />
             <FeaturedItems products={state.products} onPick={onPickItem} />
           </div>
         </div>
         <div className="ch-divider" />
-        <MemberProfile key={member?.id || 'none'} member={member} onNav={onNav} onPos={() => onPosMember(member)} onOpenMember={onOpenMember} />
+        <MemberProfile key={member?.id || 'none'} member={member} act={act} onOpenMember={onOpenMember} />
       </div>
     </div>
   )
