@@ -10,6 +10,7 @@ import GlobalSearch from './crm/GlobalSearch'
 import { contactRows } from './crm/crmData'
 import AbcShell, { ComingSoon, ABC_TABS } from './abc/AbcShell'
 import CheckInPanel from './abc/CheckInPanel'
+import ClubHome from './abc/ClubHome'
 import MemberPage from './abc/MemberPage'
 import FindMember from './abc/FindMember'
 import PointOfSale from './abc/PointOfSale'
@@ -95,7 +96,8 @@ const byTime = (state) => (state.checkins || []).map((c, i) => ({ ...c, i }))
   .sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.i - b.i)
 const latestCheckin = (state) => byTime(state).at(-1) || null
 
-function AbcWorkspace({ state, dispatch, startTab = 'checkin' }) {
+// ABC opens on Club Home, as the real front desk does.
+function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   const [tab, setTab] = useState(startTab)
   // Attended Check In shows the last member checked in (as ABC does on load).
   const [attended, setAttended] = useState(() => latestCheckin(state)?.member_id || null)
@@ -136,11 +138,16 @@ function AbcWorkspace({ state, dispatch, startTab = 'checkin' }) {
     if (k === tab) return
     setTab(k)
     if (k === 'members') { setViewing(null); openFind('view', {}, (m) => { setFind(null); busy(600, () => setViewing(m.id)) }) }
-    if (k === 'pos' || k === 'checkin') busy(k === 'pos' ? 1200 : 600)
+    if (k === 'pos' || k === 'checkin' || k === 'home') busy(k === 'pos' ? 1200 : 600)
   }
+  // From Club Home: open a member on the Members tab.
+  const openMember = (id) => { setFind(null); setTab('members'); busy(600, () => setViewing(id)) }
 
   let body
-  if (tab === 'checkin') {
+  if (tab === 'home') {
+    body = <ClubHome state={state} onNav={nav} onOpenMember={openMember}
+      onFind={() => openFind('view', {}, (m) => openMember(m.id))} />
+  } else if (tab === 'checkin') {
     const m = byId(attended)
     const current = latestCheckin(state)
     body = <MemberPage member={m} mode="attended" now={state.now || new Date().toISOString()} lastVisit={m ? lastVisit(m.id, current && current.member_id === m.id) : null} />

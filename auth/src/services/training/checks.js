@@ -5,6 +5,8 @@
 // Contacts are always resolved by ref from the SEED world the server stored,
 // never from the posted state, so a client can't invent a contact to satisfy
 // a check. The posted state is only read for what the trainee changed.
+const { clubParts, clubDayDiff } = require('./clubTime')
+
 const PASS_MARK = 80
 
 const arr = (v) => (Array.isArray(v) ? v : [])
@@ -47,6 +49,49 @@ const EVALUATORS = {
     const has = arr(contactIn(state, contact.id)?.tags).some(t => lower(t) === tag)
     return !had && has
   },
+
+  // ---- Pipeline ----
+  // The contact's card is the one the SEED world gave them (by id), so a card
+  // the client made up never counts.
+  opportunity_stage: ({ state, seedWorld, contact }, check) => {
+    const o = opportunityFor(seedWorld, state, contact.id)
+    return !!o && o.stage === check.stage
+  },
+  opportunity_status: ({ state, seedWorld, contact }, check) => {
+    const o = opportunityFor(seedWorld, state, contact.id)
+    return !!o && lower(o.status) === lower(check.status)
+  },
+
+  // ---- Calendar ----
+  // days = club days after the seed world's "now" (tomorrow = 1); time "HH:MM".
+  appointment_booked: ({ state, seedWorld, contact }, check) => {
+    const seeded = new Set(arr(seedWorld.appointments).map(a => a && a.id))
+    return activeAppointments(state, contact.id, check.calendar)
+      .some(a => !seeded.has(a.id) && appointmentAt(a, seedWorld, check))
+  },
+  appointment_at: ({ state, seedWorld, contact }, check) =>
+    activeAppointments(state, contact.id, check.calendar).some(a => appointmentAt(a, seedWorld, check)),
+  one_appointment: ({ state, contact }, check) =>
+    activeAppointments(state, contact.id, check.calendar).length === 1,
+  appointment_status: ({ state, seedWorld, contact }, check) => {
+    const ids = new Set(arr(seedWorld.appointments).filter(a => a && a.contact_id === contact.id && a.calendar === check.calendar).map(a => a.id))
+    const list = arr(state.appointments).filter(a => a && ids.has(a.id))
+    return list.length > 0 && list.every(a => a.status === check.status)
+  },
+}
+
+function opportunityFor(seedWorld, state, contactId) {
+  const seeded = arr(seedWorld && seedWorld.opportunities).find(o => o && o.contact_id === contactId)
+  return seeded ? arr(state.opportunities).find(o => o && o.id === seeded.id) || null : null
+}
+
+const activeAppointments = (state, contactId, calendar) => arr(state.appointments)
+  .filter(a => a && a.contact_id === contactId && a.calendar === calendar && a.status !== 'cancelled' && !Number.isNaN(Date.parse(a.at)))
+
+function appointmentAt(a, seedWorld, check) {
+  if (check.days != null && clubDayDiff(seedWorld.now, a.at) !== Number(check.days)) return false
+  if (check.time != null && clubParts(a.at).time !== check.time) return false
+  return true
 }
 
 // ---- Front desk ----
@@ -126,6 +171,43 @@ const FRONT_DESK = {
     return given === cents(check.amount) && given >= saleTotalCents(seedWorld, sale)
   },
   one_sale: ({ seedWorld, state }) => newSales(seedWorld, state).length === 1,
+
+  // ---- Member account (payments, freezes, cancellations) ----
+  // Amounts owed always come from the SEED member, never the posted one.
+  payment_taken: ({ seedWorld, state }, check) => {
+    const m = memberByRef(seedWorld, check.ref)
+    if (!m) return false
+    const paid = added(seedWorld, state, 'payments').filter(p => p && p.member_id === m.id)
+    const sum = paid.reduce((s, p) => s + (isAmount(p.amount) ? cents(p.amount) : 0), 0)
+    const tenders = arr(check.tender)
+    return paid.length > 0 && sum === cents(m.past_due) && (!tenders.length || paid.every(p => tenders.includes(p.tender)))
+  },
+  member_frozen: ({ seedWorld, state }, check) => {
+    const f = lastFor(seedWorld, state, 'freezes', check.ref)
+    return !!f && (check.months == null || Number(f.months) === Number(check.months))
+  },
+  member_not_frozen: ({ seedWorld, state }, check) => !lastFor(seedWorld, state, 'freezes', check.ref),
+  member_cancelled: ({ seedWorld, state }, check) => !!lastFor(seedWorld, state, 'cancellations', check.ref),
+  member_not_cancelled: ({ seedWorld, state }, check) => !lastFor(seedWorld, state, 'cancellations', check.ref),
+  // fee: the club's cancellation fee; final dues: the member's next payment.
+  cancel_fees: ({ seedWorld, state }, check) => {
+    const m = memberByRef(seedWorld, check.ref)
+    const c = lastFor(seedWorld, state, 'cancellations', check.ref)
+    return !!m && !!c && isAmount(c.fee) && isAmount(c.final_dues) &&
+      cents(c.fee) === cents(check.fee ?? 100) && cents(c.final_dues) === cents(m.next_due)
+  },
+  // Nobody but `ref` had a payment, freeze or cancellation added.
+  no_other_accounts: ({ seedWorld, state }, check) => {
+    const m = memberByRef(seedWorld, check.ref)
+    return !!m && ['payments', 'freezes', 'cancellations']
+      .every(k => added(seedWorld, state, k).every(r => r && r.member_id === m.id))
+  },
+}
+
+const added = (seedWorld, state, key) => arr(state[key]).slice(arr(seedWorld && seedWorld[key]).length)
+function lastFor(seedWorld, state, key, ref) {
+  const m = memberByRef(seedWorld, ref)
+  return m ? added(seedWorld, state, key).filter(r => r && r.member_id === m.id).at(-1) || null : null
 }
 
 function gradeAttempt(mission, seedWorld, finalState, actionLog) { // eslint-disable-line no-unused-vars

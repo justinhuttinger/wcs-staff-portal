@@ -66,7 +66,7 @@ export function ComingSoon({ title }) {
     <div style={{ padding: '8px 39px' }}>
       <div className="abc-crumb" style={{ marginBottom: 8 }}>{title}</div>
       <div className="abc-card" style={{ padding: 24, color: '#75707D' }}>
-        Not part of practice yet. Use Check In or Point Of Sale.
+        Not part of practice yet. Use Club Home, Check In, Members or Point Of Sale.
       </div>
     </div>
   )

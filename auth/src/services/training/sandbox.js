@@ -15,6 +15,13 @@ const CRM_SANDBOX = {
     { ref: 'winback', tags: ['cancelled'] },
   ],
   extra_contacts: 250,
+  auto_opportunities: 40, // tagged leads + 40 background contacts on the pipeline
+  appointments: [
+    { ref: 'tour', calendar: 'tour', days: 1, time: '17:30' },
+    { ref: 'trial', calendar: 'day_one', days: 1, time: '12:00' },
+    { ref: 'member2', calendar: 'day_one', days: -2, time: '18:00', status: 'showed' },
+  ],
+  auto_appointments: 30,
   conversations: [
     { ref: 'lead1', unread: true, messages: [{ dir: 'in', body: 'Hi! Do you guys have a pool?', minutes_ago: 6 }] },
     { ref: 'lead2', unread: true, messages: [
@@ -54,6 +61,8 @@ const ABC_SANDBOX = {
     { ref: 'bar1', category: 'PROTEIN BARS' },
   ],
   shelf: 'all', // the whole live drinks / snacks / bars catalog
+  day_checkins: 140, // Club Home: today's traffic so far (plus the feed)
+  day_sales: 18,
 }
 
 const SANDBOXES = { crm: CRM_SANDBOX, abc: ABC_SANDBOX }

@@ -215,3 +215,15 @@
 .abc-pay-btn.light { background: #fff; color: #202124; border: 2px solid #202124; }
 .abc-pay-input { height: 48px; width: 100%; border: 1px solid #DADCE0; border-radius: 2px; font: 700 20px/28px 'Nunito Sans', sans-serif; padding: 8px 12px; outline: none; color: #202124; }
 .abc-pay-input:focus { border-color: #202124; }
+
+/* ---- Club Home (layout approximate until there is a recording) ---- */
+.abc-home { padding: 8px 39px 32px; min-width: 1100px; }
+.abc-home-top { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }
+.abc-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-bottom: 24px; }
+.abc-kpi { padding: 16px 24px; }
+.abc-kpi-label { font-weight: 700; font-size: 14px; color: #75707D; }
+.abc-kpi-value { font-weight: 700; font-size: 32px; line-height: 40px; margin-top: 4px; color: #242128; }
+.abc-kpi-sub { font-size: 12px; color: #75707D; }
+.abc-home-grid { display: grid; grid-template-columns: 2fr 1fr; grid-template-areas: "chart alerts" "sales classes"; gap: 24px; }
+.abc-tip { position: absolute; top: 0; transform: translate(-50%, -4px); background: #231F20; color: #fff; border-radius: 4px; padding: 4px 8px; font-size: 12px; line-height: 16px; pointer-events: none; white-space: nowrap; display: flex; flex-direction: column; align-items: center; }
+.abc .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
