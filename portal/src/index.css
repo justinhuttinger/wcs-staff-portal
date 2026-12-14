@@ -1966,3 +1966,64 @@ button.home-stat:hover { background: var(--sh-hover); }
 [data-theme='wcs'] .rpt--m .rhub__h::before { content: ''; width: 4px; height: 22px; background: var(--b-red); border-radius: 2px; }
 .b-lb .b-card { padding-top: 6px; padding-bottom: 6px; }
 html.wcs-boot, html.wcs-boot body { background: #f6f6f4; }
+
+/* ── WCS sign-in page (components/login/BrandLogin.jsx) ── */
+.bl { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(420px, 1fr); background: #f6f6f4; color: #111213; font-family: 'Inter', sans-serif; }
+.bl-brand { position: relative; overflow: hidden; background: #18181b; color: #fff; display: flex; flex-direction: column; justify-content: space-between; padding: 40px 48px; }
+.bl-brand__photo { position: absolute; inset: 0; background-size: cover; background-position: center; filter: grayscale(1) contrast(1.05); opacity: .32; }
+.bl-brand::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(24,24,27,.2) 0%, rgba(24,24,27,.55) 55%, #18181b 100%); }
+.bl-brand > div:not(.bl-brand__photo) { position: relative; z-index: 1; }
+.bl-brand__top { display: flex; align-items: center; gap: 12px; }
+.bl-logo { width: 44px; height: 44px; border-radius: 10px; background: #fff; padding: 3px; object-fit: contain; }
+.bl-word { font: 800 13px 'Inter', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,255,255,.9); }
+.bl-brand__title { margin: 0; font-family: var(--wcs-display-face); font-size: clamp(88px, 11vw, 168px); line-height: .84; text-transform: uppercase; }
+.bl-brand__title em { font-style: normal; color: #ff0000; }
+.bl-brand__sub { margin: 18px 0 0; max-width: 360px; font-size: 16px; line-height: 1.5; color: rgba(255,255,255,.72); }
+.bl-main { display: flex; align-items: center; justify-content: center; padding: 48px 32px; }
+.bl-form { width: 100%; max-width: 380px; }
+.bl-eyebrow { margin: 0 0 8px; font: 800 11px 'Inter', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: #8a8a8f; }
+.bl-title { margin: 0 0 26px; font-family: var(--wcs-display-face); font-weight: 400; font-size: 56px; line-height: .92; text-transform: uppercase; color: #111213; }
+.bl-title em { font-style: normal; color: #ff0000; }
+.bl-lede { margin: -12px 0 22px; font-size: 14.5px; line-height: 1.5; color: #55565b; }
+.bl-stack { display: flex; flex-direction: column; gap: 16px; }
+.bl-field { display: flex; flex-direction: column; gap: 7px; }
+.bl-field__top { display: flex; align-items: baseline; justify-content: space-between; }
+.bl-field__label { font: 700 13px 'Inter', sans-serif; color: #2a2b2f; }
+.bl-input { display: flex; align-items: center; height: 50px; background: #fff; border: 1px solid #dcdcd8; border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
+.bl-input:focus-within { border-color: #111213; box-shadow: 0 0 0 3px rgba(17,18,19,.08); }
+.bl-input input { flex: 1; min-width: 0; height: 100%; padding: 0 14px; border: 0; background: transparent; font: 500 15.5px 'Inter', sans-serif; color: #111213; outline: none; }
+.bl-input input::placeholder { color: #a8a8ac; }
+.bl-eye { display: grid; place-items: center; width: 44px; height: 44px; margin-right: 3px; border: 0; background: none; color: #8a8a8f; border-radius: 9px; cursor: pointer; }
+.bl-eye:hover { color: #111213; background: #f1f1ee; }
+.bl-caps { font-size: 12px; font-weight: 600; color: #b45309; }
+.bl-link { border: 0; background: none; padding: 0; font: 600 13px 'Inter', sans-serif; color: #55565b; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #c9c9c5; }
+.bl-link:hover { color: #111213; text-decoration-color: #111213; }
+.bl-submit { margin-top: 6px; height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 12px; background: #ff0000; color: #fff; font: 800 15px 'Inter', sans-serif; letter-spacing: .02em; cursor: pointer; transition: background .15s, transform .1s; }
+.bl-submit:hover { background: #e00000; }
+.bl-submit:active { transform: translateY(1px); }
+.bl-submit:disabled { opacity: .75; cursor: default; }
+.bl-arrow { transition: transform .15s; }
+.bl-submit:hover .bl-arrow { transform: translateX(3px); }
+.bl-spin { width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff; animation: bl-spin .7s linear infinite; }
+@keyframes bl-spin { to { transform: rotate(360deg); } }
+.bl-back { align-self: center; border: 0; background: none; font: 600 14px 'Inter', sans-serif; color: #55565b; cursor: pointer; padding: 6px; }
+.bl-back:hover { color: #111213; }
+.bl-msg { margin: 0 0 18px; padding: 11px 14px; border-radius: 10px; font-size: 14px; line-height: 1.45; }
+.bl-msg--err { background: #fff1f1; color: #b91c1c; box-shadow: inset 3px 0 0 #ff0000; }
+.bl-msg--ok { background: #effaf2; color: #15803d; box-shadow: inset 3px 0 0 #16a34a; }
+.bl-help { margin: 28px 0 0; padding-top: 20px; border-top: 1px solid #e4e4e0; font-size: 13px; color: #8a8a8f; text-align: center; }
+
+/* Narrow screens and the phone app: stacked, black band on top. */
+@media (max-width: 860px) { .bl { grid-template-columns: 1fr; } }
+.bl--m { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+@media (max-width: 860px) { .bl { grid-template-rows: auto 1fr; } }
+@media (max-width: 860px) {
+  .bl-brand { padding: calc(22px + env(safe-area-inset-top)) 22px 30px; min-height: 0; gap: 36px; }
+  .bl-brand__title { font-size: 68px; }
+  .bl-main { align-items: flex-start; margin-top: -16px; padding: 30px 22px calc(30px + env(safe-area-inset-bottom)); background: #f6f6f4; border-radius: 20px 20px 0 0; position: relative; z-index: 2; }
+  .bl-title { font-size: 46px; }
+}
+.bl--m .bl-brand { padding: calc(22px + env(safe-area-inset-top)) 22px 30px; gap: 36px; }
+.bl--m .bl-brand__title { font-size: 68px; }
+.bl--m .bl-main { align-items: flex-start; margin-top: -16px; padding: 30px 22px calc(30px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; position: relative; z-index: 2; }
+.bl--m .bl-title { font-size: 46px; }

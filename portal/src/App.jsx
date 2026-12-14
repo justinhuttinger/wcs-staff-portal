@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import ToolGrid from './components/ToolGrid'
 import LoginScreen from './components/LoginScreen'
+import BrandLogin from './components/login/BrandLogin'
+import { useLoginStyle } from './components/login/loginStyle'
 import ResetPasswordScreen from './components/ResetPasswordScreen'
 import AdminPanel from './components/AdminPanel'
 import SaveCredentialToast from './components/SaveCredentialToast'
@@ -88,6 +90,7 @@ const initialRecovery = (() => {
 })()
 
 export default function App() {
+  const loginStyle = useLoginStyle()
   const [user, setUser] = useState(null)
   const [recovery, setRecovery] = useState(initialRecovery)
   const [loading, setLoading] = useState(false)
@@ -601,7 +604,9 @@ export default function App() {
     if (kioskMode === 'dayone') {
       return <div className="min-h-screen bg-bg flex items-center justify-center"><p className="text-text-muted text-sm">Loading Day One Tracker...</p></div>
     }
-    return <LoginScreen onLogin={handleLogin} bgImage={clubPhoto} />
+    return loginStyle === 'new'
+      ? <BrandLogin onLogin={handleLogin} bgImage={clubPhoto} />
+      : <LoginScreen onLogin={handleLogin} bgImage={clubPhoto} />
   }
 
   // Kiosk mode: show only Day One Tracker, no header/navigation
