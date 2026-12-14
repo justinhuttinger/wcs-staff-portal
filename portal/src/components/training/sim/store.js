@@ -9,7 +9,7 @@
 // skip_manual_action (CRM). log_call is the Manual Actions "Log call": it sets
 // Last Call Outcome, adds a contact note and, with action_id, completes that action;
 // check_in, complete_sale, take_payment, freeze_member, cancel_member,
-// add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event,
+// add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event, set_member_udf,
 // block_time, remove_blocked_time, save_snippet, delete_snippet, save_trigger_link,
 // delete_trigger_link (CRM tools; snippets and links start from sim/defaults.js);
 // new_agreement (front desk). new_agreement saves an agreement; with Save and Pay
@@ -24,7 +24,7 @@ import { DEFAULT_SNIPPETS, DEFAULT_TRIGGER_LINKS } from './defaults.js'
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const APPT_STATUS = ['confirmed', 'showed', 'noshow', 'cancelled']
 export const CALL_OUTCOMES = ['Answer', 'No Answer', 'Not Interested']
-const MEMBER_ACTIONS = ['take_payment', 'freeze_member', 'cancel_member', 'add_member_alert', 'dismiss_member_alert', 'add_member_note', 'enroll_event', 'unenroll_event']
+const MEMBER_ACTIONS = ['take_payment', 'freeze_member', 'cancel_member', 'add_member_alert', 'dismiss_member_alert', 'add_member_note', 'enroll_event', 'unenroll_event', 'set_member_udf']
 const money2 = (n) => Math.round(Number(n) * 100) / 100
 
 function updateMember(state, id, fn) {
@@ -229,6 +229,8 @@ export function simReducer(state, action) {
       }] }))
     case 'dismiss_member_alert':
       return updateMember(state, action.member_id, m => ({ ...m, alerts: (m.alerts || []).filter((a, i) => !(i === Number(action.index) && a.level !== 'danger')) }))
+    case 'set_member_udf':
+      return updateMember(state, action.member_id, m => ({ ...m, udf: { ...(m.udf || {}), ...Object.fromEntries(Object.entries(action.fields || {}).map(([k, v]) => [k, String(v ?? '').trim()])) } }))
     case 'add_member_note':
       return updateMember(state, action.member_id, m => ({ ...m, notes: [...(m.notes || []), { body: String(action.text).trim(), at: action.at || new Date().toISOString() }] }))
     case 'enroll_event':

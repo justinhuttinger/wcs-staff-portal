@@ -10,6 +10,7 @@ import ContactDetail from './crm/ContactDetail'
 import GlobalSearch from './crm/GlobalSearch'
 import { contactRows } from './crm/crmData'
 import AbcShell, { ComingSoon, ABC_TABS } from './abc/AbcShell'
+import { MorePage } from './abc/MorePages'
 import CheckInPanel from './abc/CheckInPanel'
 import ClubHome from './abc/ClubHome'
 import MemberDetails from './abc/MemberDetails'
@@ -137,6 +138,7 @@ const latestCheckin = (state) => byTime(state).at(-1) || null
 // ABC opens on Club Home, as the real front desk does.
 function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   const [tab, setTab] = useState(startTab)
+  const [morePage, setMorePage] = useState(null)
   // Attended Check In / Club Home show the last member checked in (as ABC does).
   const [attended, setAttended] = useState(() => latestCheckin(state)?.member_id || null)
   const [viewing, setViewing] = useState(null) // Members tab: member picked in Find Member
@@ -179,6 +181,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   const openFind = (mode, prefill, onPick) => setFind({ mode, prefill: prefill || {}, onPick })
 
   const nav = (k) => {
+    if (k === 'more') setMorePage(null)
     if (k === tab) return
     setTab(k)
     if (k === 'members') { setViewing(null); openFind('view', {}, (m) => { setFind(null); busy(600, () => { setDetailTab('Dashboard'); setViewing(m.id) }) }) }
@@ -202,6 +205,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
     if (kind === 'pos') return toPos(m, extra)
     if (kind === 'calendar') { setCalMember(m.id); setTab('calendar'); busy(600); return }
     if (kind === 'details') return openMember(m.id, extra || 'Dashboard')
+    if (kind === 'udf') { busy(500, () => { dispatch({ type: 'set_member_udf', member_id: m.id, fields: extra }); push('User defined fields saved.', 'success') }); return }
     setDialog({ kind, member_id: m.id })
   }
   const closeDialog = () => setDialog(null)
@@ -263,7 +267,13 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
         push(`Agreement saved. ${a.first_name} ${a.last_name} is ready to pay in Point Of Sale.`, 'success')
       }} />
   } else if (tab === 'more') {
-    body = <MoreMenu onNewAgreement={() => { setTab('agreement'); busy(800) }} />
+    body = morePage
+      ? <MorePage page={morePage} state={state} onOpenMember={(id) => { setMorePage(null); openMember(id) }} />
+      : <MoreMenu onPick={(i) => {
+        if (i === 'New Agreement') { setTab('agreement'); busy(800); return }
+        if (i === 'Manage Members') { nav('members'); return }
+        busy(500, () => setMorePage(i))
+      }} />
   } else {
     body = <ComingSoon title={ABC_TABS.find(t => t.key === tab)?.label} />
   }
@@ -292,15 +302,13 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   )
 }
 
-// More: the menu ABC opens from the More tab; only Members > New Agreement works.
-function MoreMenu({ onNewAgreement }) {
+// More: the menu ABC opens from the More tab.
+function MoreMenu({ onPick }) {
   const groups = [['Members', ['New Agreement', 'Agreements', 'Manage Members']], ['Sales', ['Leads', 'Prospects']], ['Employees', ['Manage Employees']]]
   return (
     <div className="abc-more">
       {groups.map(([g, items]) => (
-        <div key={g}><h4>{g}</h4>{items.map(i => i === 'New Agreement'
-          ? <a key={i} className="abc-link" onClick={onNewAgreement}>{i}</a>
-          : <span key={i} className="abc-more-off" title="Not part of practice yet">{i}</span>)}</div>
+        <div key={g}><h4>{g}</h4>{items.map(i => <a key={i} className="abc-link" onClick={() => onPick(i)}>{i}</a>)}</div>
       ))}
     </div>
   )

@@ -327,3 +327,11 @@ test('snippets and trigger links start with defaults and can be added, edited an
   sim = dispatchSim(sim, { type: 'delete_trigger_link', link_id: 'l' })
   assert.ok(!sim.state.trigger_links.some(x => x.id === 'l'))
 })
+
+test('set_member_udf merges trimmed values onto the member', () => {
+  let sim = initSim({ contacts: [], conversations: [], members: [{ id: 'm1', alerts: [] }] })
+  sim = dispatchSim(sim, { type: 'set_member_udf', member_id: 'm1', fields: { shirt_size: ' L ' } })
+  sim = dispatchSim(sim, { type: 'set_member_udf', member_id: 'm1', fields: { fitness_goal: 'Get Stronger' } })
+  assert.deepEqual(sim.state.members[0].udf, { shirt_size: 'L', fitness_goal: 'Get Stronger' })
+  assert.equal(dispatchSim(sim, { type: 'set_member_udf', fields: { a: 1 } }), sim, 'no member is a no-op')
+})

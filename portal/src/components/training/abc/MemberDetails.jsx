@@ -7,8 +7,8 @@
 import { useState } from 'react'
 import { fullName, mdy, money } from './people'
 import { Silhouette } from './icons'
-import { Button } from './ui'
-import { memberServices } from './memberInfo'
+import { Button, Modal, Select } from './ui'
+import { UDF_FIELDS, memberActivity, memberDocuments, memberServices, memberUdf } from './memberInfo'
 import { upcomingInvoices } from './MemberDialogs'
 import { Ic } from './ClubHome'
 
@@ -205,7 +205,87 @@ function SimpleTab({ tab, member, act, state, now }) {
     const list = (state.checkins || []).filter(c => c.member_id === member.id).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     return <Tile title="Check In History">{list.length ? list.map((c, i) => <div key={i} className="md-row"><span>{new Date(c.at).toLocaleString('en-US', { timeZone: 'America/Los_Angeles' })}</span><b>{c.via === 'barcode' ? 'Barcode' : 'Search'}</b></div>) : <div className="md-none">No check-ins on record in practice.</div>}</Tile>
   }
+  if (tab === 'Activities') return <ActivitiesTab member={member} state={state} />
+  if (tab === 'User Defined Fields') return <UdfTab key={member.id} member={member} act={act} />
+  if (tab === 'Documents') return <DocumentsTab member={member} state={state} now={now} />
   return <Tile title={tab}><div className="md-none">Not part of practice yet.</div></Tile>
+}
+
+const dt = (iso) => new Date(iso).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' })
+
+function ActivitiesTab({ member, state }) {
+  const [kind, setKind] = useState('All')
+  const all = memberActivity(member, state)
+  const kinds = ['All', ...new Set(all.map(a => a.kind))]
+  const list = kind === 'All' ? all : all.filter(a => a.kind === kind)
+  return (
+    <Tile title="Activities">
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+        <Select value={kind} onChange={setKind} width={180} ariaLabel="Activity type" options={kinds.map(k => ({ value: k, label: k }))} />
+      </div>
+      <div className="md-table">
+        <div className="md-tr md-th" style={{ gridTemplateColumns: '180px 140px 1fr 140px' }}><span>DATE</span><span>ACTIVITY</span><span>DETAILS</span><span>EMPLOYEE</span></div>
+        {list.length === 0 && <div className="md-none">No activity yet. Check-ins, payments, sales, freezes and notes show here.</div>}
+        {list.map((a, i) => (
+          <div key={i} className="md-tr" style={{ gridTemplateColumns: '180px 140px 1fr 140px' }}>
+            <span>{dt(a.at)}</span><span>{a.kind}</span><span>{a.detail}</span><span>{a.kind === 'Check In' ? 'System' : 'Taylor Brooks'}</span>
+          </div>
+        ))}
+      </div>
+    </Tile>
+  )
+}
+
+function UdfTab({ member, act }) {
+  const saved = memberUdf(member)
+  const [v, setV] = useState(saved)
+  const dirty = UDF_FIELDS.some(([k]) => (v[k] || '') !== (saved[k] || ''))
+  return (
+    <Tile title="User Defined Fields">
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, maxWidth: 720 }}>
+        {UDF_FIELDS.map(([k, label, opts]) => (
+          <div key={k} style={{ gridColumn: opts ? undefined : '1 / -1' }}>
+            <span className="abc-label">{label}</span>
+            {opts
+              ? <Select value={v[k] || ''} onChange={(x) => setV(o => ({ ...o, [k]: x }))} ariaLabel={label} options={opts.map(o => ({ value: o, label: o || 'Select One' }))} />
+              : <input className="abc-input" aria-label={label} value={v[k] || ''} placeholder="Type here..." onChange={(e) => setV(o => ({ ...o, [k]: e.target.value }))} />}
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+        <Button size="sm" disabled={!dirty} onClick={() => setV(saved)}>Reset</Button>
+        <Button kind="primary" size="sm" disabled={!dirty} onClick={() => act('udf', member, v)}>Save</Button>
+      </div>
+    </Tile>
+  )
+}
+
+function DocumentsTab({ member, state, now }) {
+  const [view, setView] = useState(null)
+  const docs = memberDocuments(member, state, now)
+  return (
+    <Tile title="Documents">
+      <div className="md-table">
+        <div className="md-tr md-th" style={{ gridTemplateColumns: '1fr 160px 120px 80px' }}><span>DOCUMENT</span><span>DATE</span><span>STATUS</span><span /></div>
+        {docs.map(d => (
+          <div key={d.id} className="md-tr" style={{ gridTemplateColumns: '1fr 160px 120px 80px' }}>
+            <span>{d.name}</span><span>{mdy(d.at)}</span><span>{d.signed ? 'Signed' : 'Not signed'}</span>
+            <span><a className="abc-link" onClick={() => setView(d)}>View</a></span>
+          </div>
+        ))}
+      </div>
+      {view && (
+        <Modal title={view.name} onClose={() => setView(null)} width={560} footer={<Button kind="primary" onClick={() => setView(null)}>Close</Button>}>
+          <div className="abc-modal-body" style={{ display: 'grid', gap: 10, paddingBottom: 20 }}>
+            <div><b>{fullName(member)}</b> · Agreement # {member.agreement_number}</div>
+            <div>Date: {mdy(view.at)}</div>
+            <div style={{ color: '#75707D' }}>Practice copy. The real document has the club&apos;s terms and the member&apos;s signature.</div>
+            <div style={{ fontFamily: 'cursive', fontSize: 24, borderTop: '1px solid #E6E6E6', paddingTop: 10 }}>{view.signed ? fullName(member) : ''}</div>
+          </div>
+        </Modal>
+      )}
+    </Tile>
+  )
 }
 
 export default function MemberDetails({ member, state, act, now, tab, setTab, onBack }) {
