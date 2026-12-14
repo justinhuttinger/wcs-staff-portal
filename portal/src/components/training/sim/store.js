@@ -4,7 +4,7 @@
 //
 // Actions: open_conversation, send_message, add_tag, remove_tag, open_contact,
 // update_field, add_note, set_owner, add_follower, remove_follower,
-// move_opportunity, set_opportunity_status, book_appointment,
+// add_opportunity, update_opportunity, move_opportunity, set_opportunity_status, book_appointment,
 // reschedule_appointment, set_appointment_status (CRM);
 // check_in, complete_sale, take_payment, freeze_member, cancel_member,
 // add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event,
@@ -52,7 +52,8 @@ function isNoop(action) {
   if (action.type === 'add_tag' || action.type === 'remove_tag') return !String(action.tag || '').trim()
   if (action.type === 'check_in') return !action.member_id
   if (action.type === 'complete_sale') return !(action.lines || []).some(l => l && l.product_id && Number(l.qty) > 0)
-  if (['move_opportunity', 'set_opportunity_status'].includes(action.type)) return !action.opportunity_id
+  if (['move_opportunity', 'set_opportunity_status', 'update_opportunity'].includes(action.type)) return !action.opportunity_id
+  if (action.type === 'add_opportunity') return !action.opportunity || !action.opportunity.contact_id || !String(action.opportunity.name || '').trim()
   if (action.type === 'book_appointment') return !action.contact_id || !action.calendar || Number.isNaN(Date.parse(action.start))
   if (action.type === 'reschedule_appointment') return !action.appointment_id || Number.isNaN(Date.parse(action.start))
   if (action.type === 'set_appointment_status') return !action.appointment_id || !APPT_STATUS.includes(action.status)
@@ -124,6 +125,23 @@ export function simReducer(state, action) {
           at: action.at || new Date().toISOString(),
         }],
       }
+    case 'add_opportunity': {
+      const o = action.opportunity
+      const list = state.opportunities || []
+      return { ...state, opportunities: [...list, {
+        id: o.id || `opp-${list.length + 1}`, contact_id: o.contact_id, name: String(o.name).trim(),
+        pipeline: o.pipeline || 'Membership Pipeline', stage: o.stage || 'New Lead', status: o.status || 'open',
+        value: Number(o.value) || 0, created_at: o.created_at || new Date().toISOString(),
+      }] }
+    }
+    case 'update_opportunity':
+      return { ...state, opportunities: (state.opportunities || []).map(o => (o.id !== action.opportunity_id ? o : {
+        ...o,
+        ...(String(action.name || '').trim() ? { name: String(action.name).trim() } : {}),
+        ...(action.value != null && action.value !== '' ? { value: Number(action.value) || 0 } : {}),
+        ...(action.stage ? { stage: String(action.stage) } : {}),
+        ...(action.status ? { status: String(action.status) } : {}),
+      })) }
     case 'move_opportunity':
       return { ...state, opportunities: (state.opportunities || []).map(o => (o.id === action.opportunity_id ? { ...o, stage: String(action.stage || o.stage) } : o)) }
     case 'set_opportunity_status':
@@ -131,7 +149,9 @@ export function simReducer(state, action) {
     case 'book_appointment':
       return { ...state, appointments: [...(state.appointments || []), {
         id: action.appointment_id || `appt-${(state.appointments || []).length + 1}`,
-        contact_id: action.contact_id, calendar: action.calendar, at: new Date(action.start).toISOString(), status: 'confirmed',
+        contact_id: action.contact_id, calendar: action.calendar, at: new Date(action.start).toISOString(),
+        status: APPT_STATUS.includes(action.status) ? action.status : 'confirmed',
+        ...(String(action.title || '').trim() ? { title: String(action.title).trim() } : {}),
       }] }
     case 'reschedule_appointment':
       return { ...state, appointments: (state.appointments || []).map(a => (a.id === action.appointment_id ? { ...a, at: new Date(action.start).toISOString(), status: 'confirmed' } : a)) }

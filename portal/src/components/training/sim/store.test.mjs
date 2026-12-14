@@ -263,3 +263,17 @@ test('new_agreement: Save & Hold stores the agreement only; Save and Pay adds th
   assert.deepEqual(paid.products[0], { id: 'p-new', name: 'New Agreement: Monthly 12 Month', category: 'Agreements', price: 88.99, agreement_id: 'agr-1' })
   assert.equal(simReducer(base, { type: 'new_agreement', agreement: { ...a, first_name: ' ' }, pay: true }), base)
 })
+
+test('add_opportunity and update_opportunity', () => {
+  let sim = dispatchSim(initSim({ contacts: [], conversations: [], opportunities: [] }), { type: 'add_opportunity', opportunity: { id: 'n1', contact_id: 'c1', name: '  Jo Lee ', value: '60' } })
+  sim = dispatchSim(sim, { type: 'add_opportunity', opportunity: { contact_id: 'c1', name: ' ' } })
+  assert.equal(sim.state.opportunities.length, 1)
+  assert.equal(sim.state.opportunities[0].name, 'Jo Lee')
+  assert.equal(sim.state.opportunities[0].stage, 'New Lead')
+  assert.equal(sim.state.opportunities[0].value, 60)
+  sim = dispatchSim(sim, { type: 'update_opportunity', opportunity_id: 'n1', name: 'Jo Lee Couple', value: 120, status: 'won' })
+  assert.deepEqual([sim.state.opportunities[0].name, sim.state.opportunities[0].value, sim.state.opportunities[0].status], ['Jo Lee Couple', 120, 'won'])
+  assert.equal(sim.log.length, 2)
+  sim = dispatchSim(sim, { type: 'book_appointment', appointment_id: 'b1', contact_id: 'c1', calendar: 'tour', start: '2026-12-16T18:00:00.000Z', status: 'showed', title: 'Tour with Jo' })
+  assert.deepEqual([sim.state.appointments[0].status, sim.state.appointments[0].title], ['showed', 'Tour with Jo'])
+})

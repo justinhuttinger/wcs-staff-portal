@@ -186,7 +186,7 @@ function buildOpportunities(seed, contacts, rand, now) {
     pipeline: PIPELINE.name,
     stage: PIPELINE.stages.includes(stage) ? stage : PIPELINE.stages[0],
     status: ['open', 'won', 'lost', 'abandoned'].includes(status) ? status : 'open',
-    value: Number(value) || 0,
+    value: value == null ? 60 : Number(value) || 0, // default: the sample $60 monthly dues
     created_at: ago(now, minutes),
   })
   for (const o of seed.opportunities || []) {
@@ -199,14 +199,14 @@ function buildOpportunities(seed, contacts, rand, now) {
       if (has.has(c.id)) continue
       const tags = (c.tags || []).map(t => String(t).toLowerCase())
       const hit = TAG_STAGE.find(([t]) => tags.includes(t))
-      if (hit) { add(c, hit[1], 'open', 0, 30 + pickIndex(4000, rand)); has.add(c.id) } else if (tags.includes('member')) { add(c, 'Joined', 'won', 0, 5000 + pickIndex(40000, rand)); has.add(c.id) }
+      if (hit) { add(c, hit[1], 'open', null, 30 + pickIndex(4000, rand)); has.add(c.id) } else if (tags.includes('member')) { add(c, 'Joined', 'won', null, 5000 + pickIndex(40000, rand)); has.add(c.id) }
     }
     const extra = contacts.filter(c => !c.ref && !has.has(c.id))
     const n = Math.min(extra.length, Number(seed.auto_opportunities) || 0)
     const open = PIPELINE.stages.filter(st => st !== 'Joined')
     for (let i = 0; i < n; i++) {
       const c = extra.splice(pickIndex(extra.length, rand), 1)[0]
-      add(c, pick(open, rand), 'open', 0, 30 + pickIndex(20000, rand))
+      add(c, pick(open, rand), 'open', null, 30 + pickIndex(20000, rand))
     }
   }
   return out

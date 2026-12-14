@@ -141,7 +141,7 @@ export function NotInPractice({ label }) {
       <div className="ghl-empty-card">
         <div className="ghl-empty-ic"><Icon n="box" size={22} /></div>
         <b>{label}</b>
-        Not part of practice yet. Try Dashboard, Conversations or Contacts.
+        Not part of practice yet. Try Dashboard, Conversations, Contacts, Calendars or Opportunities.
       </div>
     </div>
   )
