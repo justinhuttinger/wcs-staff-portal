@@ -50,17 +50,18 @@ const EVALUATORS = {
     return !had && has
   },
 
-  // ---- Pipeline ----
-  // The contact's card is the one the SEED world gave them (by id), so a card
-  // the client made up never counts.
-  opportunity_stage: ({ state, seedWorld, contact }, check) => {
-    const o = opportunityFor(seedWorld, state, contact.id)
-    return !!o && o.stage === check.stage
+  // ---- Manual Actions ----
+  // A call logged for the contact with this outcome, and, when the seed gave
+  // them a pending call task, that task is done.
+  call_logged: ({ state, seedWorld, contact }, check) => {
+    const logs = added(seedWorld, state, 'call_logs').filter(l => l && l.contact_id === contact.id)
+    if (!logs.length || (check.outcome && lower(logs.at(-1).outcome) !== lower(check.outcome))) return false
+    const tasks = new Set(arr(seedWorld.manual_actions).filter(a => a && a.contact_id === contact.id && a.status === 'pending').map(a => a.id))
+    return [...tasks].every(id => arr(state.manual_actions).some(a => a && a.id === id && a.status === 'done'))
   },
-  opportunity_status: ({ state, seedWorld, contact }, check) => {
-    const o = opportunityFor(seedWorld, state, contact.id)
-    return !!o && lower(o.status) === lower(check.status)
-  },
+  // Exactly one call logged for the contact (no double logging).
+  one_call_logged: ({ state, seedWorld, contact }) =>
+    added(seedWorld, state, 'call_logs').filter(l => l && l.contact_id === contact.id).length === 1,
 
   // ---- Calendar ----
   // days = club days after the seed world's "now" (tomorrow = 1); time "HH:MM".
@@ -78,11 +79,6 @@ const EVALUATORS = {
     const list = arr(state.appointments).filter(a => a && ids.has(a.id))
     return list.length > 0 && list.every(a => a.status === check.status)
   },
-}
-
-function opportunityFor(seedWorld, state, contactId) {
-  const seeded = arr(seedWorld && seedWorld.opportunities).find(o => o && o.contact_id === contactId)
-  return seeded ? arr(state.opportunities).find(o => o && o.id === seeded.id) || null : null
 }
 
 const activeAppointments = (state, contactId, calendar) => arr(state.appointments)
@@ -196,12 +192,34 @@ const FRONT_DESK = {
     return !!m && !!c && isAmount(c.fee) && isAmount(c.final_dues) &&
       cents(c.fee) === cents(check.fee ?? 100) && cents(c.final_dues) === cents(m.next_due)
   },
+  // ---- New Agreement ----
+  // `ref` is a walk-in CONTACT in the seed world (not yet a member). The
+  // agreement must be saved to pay (not held) for that name, on check.plan.
+  agreement_saved: ({ seedWorld, state }, check) => !!agreementFor(seedWorld, state, check),
+  // ...and Point Of Sale rang up that agreement's item once, on the new member.
+  agreement_paid: ({ seedWorld, state }, check) => {
+    const a = agreementFor(seedWorld, state, check)
+    if (!a || !a.product_id) return false
+    const sales = newSales(seedWorld, state).filter(s => arr(s.lines).some(l => l && l.product_id === a.product_id))
+    const tenders = arr(check.tender)
+    return sales.length === 1 && (!a.member_id || sales[0].member_id === a.member_id) &&
+      (!tenders.length || tenders.includes(sales[0].tender))
+  },
   // Nobody but `ref` had a payment, freeze or cancellation added.
   no_other_accounts: ({ seedWorld, state }, check) => {
     const m = memberByRef(seedWorld, check.ref)
     return !!m && ['payments', 'freezes', 'cancellations']
       .every(k => added(seedWorld, state, k).every(r => r && r.member_id === m.id))
   },
+}
+
+function agreementFor(seedWorld, state, check) {
+  const c = arr(seedWorld && seedWorld.contacts).find(x => x.ref === check.ref)
+  if (!c) return null
+  const same = (x, y) => lower(String(x || '').trim()) === lower(y)
+  return added(seedWorld, state, 'agreements').filter(a => a && a.status === 'pending_payment' &&
+    same(a.first_name, c.first_name) && same(a.last_name, c.last_name) &&
+    (!check.plan || a.plan_id === check.plan)).at(-1) || null
 }
 
 const added = (seedWorld, state, key) => arr(state[key]).slice(arr(seedWorld && seedWorld[key]).length)

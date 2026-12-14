@@ -285,3 +285,53 @@ test('manual actions: log a call, complete, skip', () => {
   assert.equal(sim.state.call_logs.length, 1)
   assert.equal(sim.log.length, 4)
 })
+
+test('a freeze keeps the dialog\'s freeze type without clobbering the action type', () => {
+  const sim = initSim({ contacts: [], conversations: [], members: [{ id: 'm1', status: 'active', alerts: [] }] })
+  const out = dispatchSim(sim, { type: 'freeze_member', member_id: 'm1', months: 2, freeze_type: 'Time', start: '2026-12-14' })
+  assert.equal(out.state.freezes.length, 1)
+  assert.equal(out.state.freezes[0].freeze_type, 'Time')
+  assert.equal(out.state.members[0].status, 'frozen')
+})
+
+test('blocked time: saves, edits by id, rejects end before start, removes', () => {
+  let sim = initSim({ contacts: [], conversations: [] })
+  sim = dispatchSim(sim, { type: 'block_time', block_id: 'b1', calendar: 'tour', start: '2026-12-15T20:00:00Z', end: '2026-12-15T21:00:00Z', title: 'Staff meeting' })
+  assert.equal(sim.state.blocked_slots.length, 1)
+  assert.equal(sim.state.blocked_slots[0].title, 'Staff meeting')
+  sim = dispatchSim(sim, { type: 'block_time', block_id: 'b1', calendar: 'bogus', start: '2026-12-15T20:00:00Z', end: '2026-12-15T22:00:00Z' })
+  assert.equal(sim.state.blocked_slots.length, 1)
+  assert.equal(sim.state.blocked_slots[0].calendar, 'all')
+  const before = sim
+  sim = dispatchSim(sim, { type: 'block_time', block_id: 'b2', start: '2026-12-15T20:00:00Z', end: '2026-12-15T19:00:00Z' })
+  assert.equal(sim, before, 'end before start is a no-op')
+  sim = dispatchSim(sim, { type: 'remove_blocked_time', block_id: 'b1' })
+  assert.deepEqual(sim.state.blocked_slots, [])
+})
+
+test('snippets and trigger links start with defaults and can be added, edited and deleted', () => {
+  let sim = initSim({ contacts: [], conversations: [] })
+  const n = sim.state.snippets.length
+  assert.ok(n > 0 && sim.state.trigger_links.length > 0)
+  sim = dispatchSim(sim, { type: 'save_snippet', snippet_id: 's-new', name: ' Promo ', body: 'Half off this week!' })
+  assert.equal(sim.state.snippets.length, n + 1)
+  assert.equal(sim.state.snippets.at(-1).name, 'Promo')
+  sim = dispatchSim(sim, { type: 'save_snippet', snippet_id: 's-new', name: 'Promo', body: 'Changed' })
+  assert.equal(sim.state.snippets.at(-1).body, 'Changed')
+  assert.equal(dispatchSim(sim, { type: 'save_snippet', snippet_id: 'x', name: 'No body', body: ' ' }), sim)
+  sim = dispatchSim(sim, { type: 'delete_snippet', snippet_id: 's-new' })
+  assert.equal(sim.state.snippets.length, n)
+  assert.equal(dispatchSim(sim, { type: 'save_trigger_link', link_id: 'l', name: 'Bad', url: 'not a url' }), sim)
+  sim = dispatchSim(sim, { type: 'save_trigger_link', link_id: 'l', name: 'Promo', url: 'https://example.com/promo' })
+  assert.equal(sim.state.trigger_links.at(-1).clicks, 0)
+  sim = dispatchSim(sim, { type: 'delete_trigger_link', link_id: 'l' })
+  assert.ok(!sim.state.trigger_links.some(x => x.id === 'l'))
+})
+
+test('set_member_udf merges trimmed values onto the member', () => {
+  let sim = initSim({ contacts: [], conversations: [], members: [{ id: 'm1', alerts: [] }] })
+  sim = dispatchSim(sim, { type: 'set_member_udf', member_id: 'm1', fields: { shirt_size: ' L ' } })
+  sim = dispatchSim(sim, { type: 'set_member_udf', member_id: 'm1', fields: { fitness_goal: 'Get Stronger' } })
+  assert.deepEqual(sim.state.members[0].udf, { shirt_size: 'L', fitness_goal: 'Get Stronger' })
+  assert.equal(dispatchSim(sim, { type: 'set_member_udf', fields: { a: 1 } }), sim, 'no member is a no-op')
+})

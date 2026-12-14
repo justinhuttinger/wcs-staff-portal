@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from './icons'
 import { Avatar, Menu } from './ui'
 import { ME, dayKey, fmtShort, fmtTime } from './crmData'
+import { InsertPicker } from './ConvTools'
 
 function EmptyChat() {
   return (
@@ -53,7 +54,8 @@ export function Messages({ conv, contact, now }) {
 
 const CHANNELS = [{ value: 'sms', label: 'SMS' }, { value: 'email', label: 'Email' }]
 
-export function Composer({ contactId, dispatch }) {
+export function Composer({ contactId, dispatch, state, contact }) {
+  const [picker, setPicker] = useState(null) // 'snippet' | 'link'
   const [draft, setDraft] = useState('')
   const [enterSends, setEnterSends] = useState(true)
   const [channel, setChannel] = useState('sms')
@@ -83,11 +85,17 @@ export function Composer({ contactId, dispatch }) {
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && enterSends) { e.preventDefault(); send() } }} />
         <div className="ghl-comp-r">
           <button type="button" className={`ent${enterSends ? ' on' : ''}`} title={enterSends ? 'Enter sends' : 'Enter adds a new line'} aria-pressed={enterSends} onClick={() => setEnterSends(v => !v)}><Icon n="I61" size={18} /></button>
+          {state && <>
+            <button type="button" className="ghl-comp-tool" aria-label="Insert snippet" title="Snippets" onClick={() => setPicker(p => (p === 'snippet' ? null : 'snippet'))}><Icon n="snippet" size={18} /></button>
+            <button type="button" className="ghl-comp-tool" aria-label="Insert trigger link" title="Trigger Links" onClick={() => setPicker(p => (p === 'link' ? null : 'link'))}><Icon n="link" size={18} /></button>
+          </>}
           <button type="button" className="ghl-copi" aria-label="Write with AI"><Icon n="I30" size={16} /></button>
           <button type="button" className="ghl-send" disabled={!draft.trim()} onClick={send} aria-label="Send">
             <span><Icon n="I31" size={16} /></span><span><Icon n="I10" size={12} /></span>
           </button>
         </div>
+        {picker && <InsertPicker kind={picker} state={state} contact={contact} onClose={() => setPicker(null)}
+          onPick={(text) => { setDraft(d => (d.trim() ? `${d.replace(/\s+$/, '')} ${text}` : text)); setPicker(null); ta.current?.focus() }} />}
       </div>
     </div>
   )

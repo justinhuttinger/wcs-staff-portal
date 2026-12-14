@@ -255,7 +255,7 @@ function Activity({ contact, conv, created, now }) {
   )
 }
 
-function Center({ contact, conv, created, now, dispatch }) {
+function Center({ state, contact, conv, created, now, dispatch }) {
   const [tab, setTab] = useState('conversations')
   const hasMsgs = (conv?.messages || []).length > 0
   return (
@@ -279,7 +279,7 @@ function Center({ contact, conv, created, now, dispatch }) {
               </div>
             </div>
             <Messages conv={conv} contact={contact} now={now} />
-            <Composer contactId={contact.id} dispatch={dispatch} />
+            <Composer contactId={contact.id} dispatch={dispatch} state={state} contact={contact} />
           </>
         )
         : <Activity contact={contact} conv={conv} created={created} now={now} />}
@@ -345,7 +345,7 @@ export default function ContactDetail({ state, contact, created, pager, from, vi
         <>
           <LeftPanel contact={contact} now={now} created={created} dispatch={dispatch} allTags={allTags} pager={pager} onBack={onBack} width={leftW} />
           <div className={`ghl-rh${dl ? ' drag' : ''}`} onMouseDown={dragL} role="separator" aria-orientation="vertical" aria-label="Resize details panel" />
-          <Center contact={contact} conv={conv} created={created} now={now} dispatch={dispatch} />
+          <Center state={state} contact={contact} conv={conv} created={created} now={now} dispatch={dispatch} />
           {view && <div className={`ghl-rh${dr ? ' drag' : ''}`} onMouseDown={dragR} role="separator" aria-orientation="vertical" aria-label="Resize side panel" />}
           {view && <RightPanel state={state} view={view} contact={contact} now={now} created={created} dispatch={dispatch} onClose={() => setView(null)} onOpenRecord={setRecord} style={{ width: rightW }} />}
         </>

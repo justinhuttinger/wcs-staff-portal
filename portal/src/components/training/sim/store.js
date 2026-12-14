@@ -9,7 +9,9 @@
 // skip_manual_action (CRM). log_call is the Manual Actions "Log call": it sets
 // Last Call Outcome, adds a contact note and, with action_id, completes that action;
 // check_in, complete_sale, take_payment, freeze_member, cancel_member,
-// add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event,
+// add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event, set_member_udf,
+// block_time, remove_blocked_time, save_snippet, delete_snippet, save_trigger_link,
+// delete_trigger_link (CRM tools; snippets and links start from sim/defaults.js);
 // new_agreement (front desk). new_agreement saves an agreement; with Save and Pay
 // it also creates the member and a pending POS item for what is due today.
 // Member actions write to the one member record, so Club Home, Check In,
@@ -17,11 +19,12 @@
 // A send with a blank body, a blank tag, a blank note, a field update with no
 // field name, an open_contact with no contact, a check-in with no member or a
 // sale with an empty cart is ignored and not logged.
+import { DEFAULT_SNIPPETS, DEFAULT_TRIGGER_LINKS } from './defaults.js'
 
 const clone = (v) => JSON.parse(JSON.stringify(v))
 const APPT_STATUS = ['confirmed', 'showed', 'noshow', 'cancelled']
 export const CALL_OUTCOMES = ['Answer', 'No Answer', 'Not Interested']
-const MEMBER_ACTIONS = ['take_payment', 'freeze_member', 'cancel_member', 'add_member_alert', 'dismiss_member_alert', 'add_member_note', 'enroll_event', 'unenroll_event']
+const MEMBER_ACTIONS = ['take_payment', 'freeze_member', 'cancel_member', 'add_member_alert', 'dismiss_member_alert', 'add_member_note', 'enroll_event', 'unenroll_event', 'set_member_udf']
 const money2 = (n) => Math.round(Number(n) * 100) / 100
 
 function updateMember(state, id, fn) {
@@ -34,8 +37,14 @@ function setManualAction(state, id, status, at, outcome) {
   return { ...state, manual_actions: (state.manual_actions || []).map(a => (a.id === id && a.status === 'pending' ? { ...a, status, done_at: at, ...(outcome ? { outcome } : {}) } : a)) }
 }
 
+const CALENDAR_KEYS = ['tour', 'day_one']
+const upsert = (list, rec) => ((list || []).some(x => x.id === rec.id) ? list.map(x => (x.id === rec.id ? { ...x, ...rec } : x)) : [...(list || []), rec])
+
 export function initSim(world) {
-  return { state: clone(world || { contacts: [], conversations: [] }), log: [] }
+  const state = clone(world || { contacts: [], conversations: [] })
+  if (!Array.isArray(state.snippets)) state.snippets = clone(DEFAULT_SNIPPETS)
+  if (!Array.isArray(state.trigger_links)) state.trigger_links = clone(DEFAULT_TRIGGER_LINKS)
+  return { state, log: [] }
 }
 
 function updateConversation(state, contactId, fn) {
@@ -65,6 +74,12 @@ function isNoop(action) {
   if (action.type === 'set_appointment_status') return !action.appointment_id || !APPT_STATUS.includes(action.status)
   if (action.type === 'log_call') return !action.contact_id || !CALL_OUTCOMES.includes(action.outcome)
   if (action.type === 'complete_manual_action' || action.type === 'skip_manual_action') return !action.action_id
+  if (action.type === 'block_time') return !action.block_id || Number.isNaN(Date.parse(action.start)) || !(Date.parse(action.end) > Date.parse(action.start))
+  if (action.type === 'remove_blocked_time') return !action.block_id
+  if (action.type === 'save_snippet') return !action.snippet_id || !String(action.name || '').trim() || !String(action.body || '').trim()
+  if (action.type === 'delete_snippet') return !action.snippet_id
+  if (action.type === 'save_trigger_link') return !action.link_id || !String(action.name || '').trim() || !/^https?:\/\/\S+$/i.test(String(action.url || '').trim())
+  if (action.type === 'delete_trigger_link') return !action.link_id
   if (MEMBER_ACTIONS.includes(action.type) && !action.member_id) return true
   if (action.type === 'take_payment') return !(Number(action.amount) > 0)
   if (action.type === 'freeze_member') return !(Number(action.months) > 0)
@@ -166,6 +181,26 @@ export function simReducer(state, action) {
     case 'skip_manual_action':
       return setManualAction(state, action.action_id, 'skipped', action.at || new Date().toISOString())
 
+    // ---- calendar blocked time ----
+    case 'block_time': {
+      const rec = { id: action.block_id, calendar: CALENDAR_KEYS.includes(action.calendar) ? action.calendar : 'all',
+        start: new Date(action.start).toISOString(), end: new Date(action.end).toISOString(), title: String(action.title || '').trim() }
+      const list = state.blocked_slots || []
+      return { ...state, blocked_slots: list.some(x => x.id === rec.id) ? list.map(x => (x.id === rec.id ? rec : x)) : [...list, rec] }
+    }
+    case 'remove_blocked_time':
+      return { ...state, blocked_slots: (state.blocked_slots || []).filter(x => x.id !== action.block_id) }
+
+    // ---- conversations: snippets and trigger links (add or edit by id) ----
+    case 'save_snippet':
+      return { ...state, snippets: upsert(state.snippets, { id: action.snippet_id, name: String(action.name).trim(), body: String(action.body).trim(), kind: action.kind === 'email' ? 'email' : 'text', updated_at: action.at || new Date().toISOString() }) }
+    case 'delete_snippet':
+      return { ...state, snippets: (state.snippets || []).filter(x => x.id !== action.snippet_id) }
+    case 'save_trigger_link':
+      return { ...state, trigger_links: upsert(state.trigger_links, { id: action.link_id, name: String(action.name).trim(), url: String(action.url).trim(), clicks: (state.trigger_links || []).find(x => x.id === action.link_id)?.clicks || 0 }) }
+    case 'delete_trigger_link':
+      return { ...state, trigger_links: (state.trigger_links || []).filter(x => x.id !== action.link_id) }
+
     // ---- member account ----
     case 'take_payment': {
       const amount = money2(action.amount)
@@ -179,7 +214,7 @@ export function simReducer(state, action) {
     }
     case 'freeze_member': {
       const months = Math.floor(Number(action.months))
-      const s1 = { ...state, freezes: [...(state.freezes || []), { member_id: action.member_id, months, start: action.start || null, reason: action.reason || '', at: action.at || new Date().toISOString() }] }
+      const s1 = { ...state, freezes: [...(state.freezes || []), { member_id: action.member_id, months, start: action.start || null, freeze_type: action.freeze_type || null, reason: action.reason || '', at: action.at || new Date().toISOString() }] }
       return updateMember(s1, action.member_id, m => ({ ...withStatusAlert(m, 'MEMBERSHIP FROZEN'), status: 'frozen', freeze: { months, start: action.start || null } }))
     }
     case 'cancel_member': {
@@ -194,6 +229,8 @@ export function simReducer(state, action) {
       }] }))
     case 'dismiss_member_alert':
       return updateMember(state, action.member_id, m => ({ ...m, alerts: (m.alerts || []).filter((a, i) => !(i === Number(action.index) && a.level !== 'danger')) }))
+    case 'set_member_udf':
+      return updateMember(state, action.member_id, m => ({ ...m, udf: { ...(m.udf || {}), ...Object.fromEntries(Object.entries(action.fields || {}).map(([k, v]) => [k, String(v ?? '').trim()])) } }))
     case 'add_member_note':
       return updateMember(state, action.member_id, m => ({ ...m, notes: [...(m.notes || []), { body: String(action.text).trim(), at: action.at || new Date().toISOString() }] }))
     case 'enroll_event':

@@ -96,7 +96,7 @@ export default function Conversations({ state, dispatch, initialId = null, onOpe
               </div>
             </div>
             <Messages conv={open} contact={contact} now={now} />
-            <Composer contactId={contact.id} dispatch={dispatch} />
+            <Composer contactId={contact.id} dispatch={dispatch} state={state} contact={contact} />
           </>
         )}
       </section>

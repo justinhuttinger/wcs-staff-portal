@@ -2,6 +2,7 @@
 // look-alike, with its own tab/nav state. Used for free play and missions.
 import { useCallback, useMemo, useReducer, useRef, useState } from 'react'
 import CrmShell, { NotInPractice, navLabel } from './crm/CrmShell'
+import { Snippets, TriggerLinks } from './crm/ConvTools'
 import Conversations from './crm/Conversations'
 import Dashboard from './crm/Dashboard'
 import ContactsList, { listFor } from './crm/ContactsList'
@@ -9,6 +10,7 @@ import ContactDetail from './crm/ContactDetail'
 import GlobalSearch from './crm/GlobalSearch'
 import { contactRows } from './crm/crmData'
 import AbcShell, { ComingSoon, ABC_TABS } from './abc/AbcShell'
+import { MorePage } from './abc/MorePages'
 import CheckInPanel from './abc/CheckInPanel'
 import ClubHome from './abc/ClubHome'
 import MemberDetails from './abc/MemberDetails'
@@ -50,7 +52,7 @@ function CrmWorkspace({ state, dispatch, startTab = 'dashboard' }) {
   const onNav = (key) => { if (key === 'contacts') toList('back'); else go({ page: key }) }
   const openContact = (id, index, from = 'list', view = 'associations') => go({ page: 'contact', id, index, from, view })
   const openSearch = useCallback(() => setSearching(true), [])
-  const convTab = (t) => { if (t === 'Conversations') go({ page: 'conversations' }); else if (t === 'Manual Actions') go({ page: 'manual' }) }
+  const convTab = (t) => { const page = { Conversations: 'conversations', 'Manual Actions': 'manual', Snippets: 'snippets', 'Trigger Links': 'trigger_links' }[t]; if (page) go({ page }) }
 
   const filtered = useMemo(() => listFor(rows, list.view, list.q), [rows, list.view, list.q])
   let body
@@ -103,6 +105,11 @@ function CrmWorkspace({ state, dispatch, startTab = 'dashboard' }) {
     header = { title: 'Conversations', tabs: CONV_TABS, activeTab: 'Conversations', onTab: convTab }
     body = <Conversations key={route.id || 'inbox'} state={state} dispatch={dispatch} initialId={route.id || null}
       onOpenContact={(id) => openContact(id, -1, 'conversations', 'associations')} />
+  } else if (route.page === 'snippets' || route.page === 'trigger_links') {
+    const snip = route.page === 'snippets'
+    header = { title: 'Conversations', tabs: CONV_TABS, activeTab: snip ? 'Snippets' : 'Trigger Links', onTab: convTab }
+    active = 'conversations'
+    body = snip ? <Snippets state={state} dispatch={dispatch} /> : <TriggerLinks state={state} dispatch={dispatch} />
   } else if (route.page === 'calendars') {
     const calTab = route.tab || 'Calendar View'
     header = { title: 'Calendars', tabs: CAL_TABS, activeTab: calTab, onTab: (t) => go({ page: 'calendars', tab: t }) }
@@ -131,6 +138,7 @@ const latestCheckin = (state) => byTime(state).at(-1) || null
 // ABC opens on Club Home, as the real front desk does.
 function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   const [tab, setTab] = useState(startTab)
+  const [morePage, setMorePage] = useState(null)
   // Attended Check In / Club Home show the last member checked in (as ABC does).
   const [attended, setAttended] = useState(() => latestCheckin(state)?.member_id || null)
   const [viewing, setViewing] = useState(null) // Members tab: member picked in Find Member
@@ -173,6 +181,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   const openFind = (mode, prefill, onPick) => setFind({ mode, prefill: prefill || {}, onPick })
 
   const nav = (k) => {
+    if (k === 'more') setMorePage(null)
     if (k === tab) return
     setTab(k)
     if (k === 'members') { setViewing(null); openFind('view', {}, (m) => { setFind(null); busy(600, () => { setDetailTab('Dashboard'); setViewing(m.id) }) }) }
@@ -196,6 +205,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
     if (kind === 'pos') return toPos(m, extra)
     if (kind === 'calendar') { setCalMember(m.id); setTab('calendar'); busy(600); return }
     if (kind === 'details') return openMember(m.id, extra || 'Dashboard')
+    if (kind === 'udf') { busy(500, () => { dispatch({ type: 'set_member_udf', member_id: m.id, fields: extra }); push('User defined fields saved.', 'success') }); return }
     setDialog({ kind, member_id: m.id })
   }
   const closeDialog = () => setDialog(null)
@@ -204,12 +214,12 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   let dialogEl = null
   if (dm) {
     const id = dm.id
-    if (dialog.kind === 'alert') dialogEl = <CreateAlertModal member={dm} onClose={closeDialog} onSave={(a) => done(() => dispatch({ type: 'add_member_alert', member_id: id, ...a }), 'Alert saved.')} />
+    if (dialog.kind === 'alert') dialogEl = <CreateAlertModal member={dm} onClose={closeDialog} onSave={(a) => done(() => dispatch({ ...a, type: 'add_member_alert', member_id: id }), 'Alert saved.')} />
     if (dialog.kind === 'note') dialogEl = <AddNoteModal onClose={closeDialog} onSave={(text) => done(() => dispatch({ type: 'add_member_note', member_id: id, text }), 'Note added.')} />
     if (dialog.kind === 'enroll') dialogEl = <QuickEnrollModal member={dm} members={state.members} now={now} onClose={closeDialog} onSave={(e) => done(() => enroll(dm, e))} />
-    if (dialog.kind === 'freeze') dialogEl = <FreezeModal member={dm} now={now} onClose={closeDialog} onSave={(f) => done(() => dispatch({ type: 'freeze_member', member_id: id, ...f }), 'Membership frozen.')} />
-    if (dialog.kind === 'cancel') dialogEl = <CancelModal member={dm} now={now} onClose={closeDialog} onSave={(c) => done(() => dispatch({ type: 'cancel_member', member_id: id, ...c }), 'Membership cancelled.')} />
-    if (dialog.kind === 'pay') dialogEl = <PaymentModal member={dm} onClose={closeDialog} onSave={(p) => done(() => dispatch({ type: 'take_payment', member_id: id, ...p }), 'Payment applied.')} />
+    if (dialog.kind === 'freeze') dialogEl = <FreezeModal member={dm} now={now} onClose={closeDialog} onSave={(f) => done(() => dispatch({ ...f, type: 'freeze_member', member_id: id }), 'Membership frozen.')} />
+    if (dialog.kind === 'cancel') dialogEl = <CancelModal member={dm} now={now} onClose={closeDialog} onSave={(c) => done(() => dispatch({ ...c, type: 'cancel_member', member_id: id }), 'Membership cancelled.')} />
+    if (dialog.kind === 'pay') dialogEl = <PaymentModal member={dm} onClose={closeDialog} onSave={(p) => done(() => dispatch({ ...p, type: 'take_payment', member_id: id }), 'Payment applied.')} />
   }
 
   let body
@@ -233,7 +243,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
     body = (
       <PointOfSale key={posItem?.n || 'pos'} initialItemId={posItem?.id || null} state={state} cart={cart} cartDispatch={cartDispatch} busy={busy} toast={push}
         openFindMember={(mode, prefill, onPick) => openFind(mode, prefill, (m) => { setFind(null); onPick(m) })}
-        completeSale={(sale) => dispatch({ type: 'complete_sale', ...sale })} />
+        completeSale={(sale) => dispatch({ ...sale, type: 'complete_sale' })} />
     )
   } else if (tab === 'calendar') {
     body = <AbcCalendar state={state} now={now} member={byId(calMember)} setMember={(m) => setCalMember(m ? m.id : null)}
@@ -257,7 +267,13 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
         push(`Agreement saved. ${a.first_name} ${a.last_name} is ready to pay in Point Of Sale.`, 'success')
       }} />
   } else if (tab === 'more') {
-    body = <MoreMenu onNewAgreement={() => { setTab('agreement'); busy(800) }} />
+    body = morePage
+      ? <MorePage page={morePage} state={state} onOpenMember={(id) => { setMorePage(null); openMember(id) }} />
+      : <MoreMenu onPick={(i) => {
+        if (i === 'New Agreement') { setTab('agreement'); busy(800); return }
+        if (i === 'Manage Members') { nav('members'); return }
+        busy(500, () => setMorePage(i))
+      }} />
   } else {
     body = <ComingSoon title={ABC_TABS.find(t => t.key === tab)?.label} />
   }
@@ -286,15 +302,13 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   )
 }
 
-// More: the menu ABC opens from the More tab; only Members > New Agreement works.
-function MoreMenu({ onNewAgreement }) {
+// More: the menu ABC opens from the More tab.
+function MoreMenu({ onPick }) {
   const groups = [['Members', ['New Agreement', 'Agreements', 'Manage Members']], ['Sales', ['Leads', 'Prospects']], ['Employees', ['Manage Employees']]]
   return (
     <div className="abc-more">
       {groups.map(([g, items]) => (
-        <div key={g}><h4>{g}</h4>{items.map(i => i === 'New Agreement'
-          ? <a key={i} className="abc-link" onClick={onNewAgreement}>{i}</a>
-          : <span key={i} className="abc-more-off" title="Not part of practice yet">{i}</span>)}</div>
+        <div key={g}><h4>{g}</h4>{items.map(i => <a key={i} className="abc-link" onClick={() => onPick(i)}>{i}</a>)}</div>
       ))}
     </div>
   )

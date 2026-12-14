@@ -196,3 +196,43 @@ test('cash_tendered: fixed discounts cap at the line, unit overrides multiply by
   assert.equal(pass([{ product_id: 'gm', qty: 2, unit_price: 2.51 }]), 0)
   assert.equal(pass([{ product_id: 'gm', qty: 2, unit_price: 'free', extended: -4, discount: { pct: 'x' } }]), 0)
 })
+
+test('call_logged needs the right outcome and closes the seeded call task', () => {
+  const seed = {
+    now: '2026-12-10T18:00:00.000Z',
+    contacts: [{ id: 'c1', ref: 'lead', first_name: 'Dana', last_name: 'Reyes' }],
+    manual_actions: [{ id: 'ma1', contact_id: 'c1', status: 'pending' }],
+    call_logs: [],
+  }
+  const m = { checks: [
+    { id: 'log', type: 'call_logged', ref: 'lead', outcome: 'No Answer', weight: 50, label: 'Logged' },
+    { id: 'once', type: 'one_call_logged', ref: 'lead', weight: 50, label: 'Once' },
+  ] }
+  const done = { ...seed, call_logs: [{ contact_id: 'c1', outcome: 'No Answer' }], manual_actions: [{ id: 'ma1', contact_id: 'c1', status: 'done' }] }
+  assert.equal(gradeAttempt(m, seed, done, []).score, 100)
+  const wrong = { ...done, call_logs: [{ contact_id: 'c1', outcome: 'Answer' }] }
+  assert.equal(gradeAttempt(m, seed, wrong, []).results[0].ok, false)
+  const open = { ...done, manual_actions: seed.manual_actions }
+  assert.equal(gradeAttempt(m, seed, open, []).results[0].ok, false)
+  const twice = { ...done, call_logs: [{ contact_id: 'c1', outcome: 'Answer' }, { contact_id: 'c1', outcome: 'No Answer' }] }
+  const r = gradeAttempt(m, seed, twice, [])
+  assert.deepEqual(r.results.map(x => x.ok), [true, false])
+})
+
+test('agreement graders: saved to pay for the walk-in on the right plan, paid once on the new member', () => {
+  const seed = { contacts: [{ id: 'c1', ref: 'walkin', first_name: 'Owen', last_name: 'Tran' }], members: [], products: [], sales: [] }
+  const m = { checks: [
+    { id: 'saved', type: 'agreement_saved', ref: 'walkin', plan: 'monthly-12', weight: 50, label: 'Saved' },
+    { id: 'paid', type: 'agreement_paid', ref: 'walkin', plan: 'monthly-12', tender: ['card'], weight: 50, label: 'Paid' },
+  ] }
+  const agr = { status: 'pending_payment', first_name: ' owen', last_name: 'TRAN', plan_id: 'monthly-12', member_id: 'nm1', product_id: 'p-agr' }
+  const sale = { member_id: 'nm1', lines: [{ product_id: 'p-agr', qty: 1 }], tender: 'card' }
+  const ok = { ...seed, agreements: [agr], sales: [sale] }
+  assert.equal(gradeAttempt(m, seed, ok, []).score, 100)
+  assert.deepEqual(gradeAttempt(m, seed, { ...ok, sales: [] }, []).results.map(x => x.ok), [true, false])
+  assert.deepEqual(gradeAttempt(m, seed, { ...ok, sales: [sale, sale] }, []).results.map(x => x.ok), [true, false])
+  assert.deepEqual(gradeAttempt(m, seed, { ...ok, sales: [{ ...sale, tender: 'cash' }] }, []).results.map(x => x.ok), [true, false])
+  assert.equal(gradeAttempt(m, seed, { ...ok, agreements: [{ ...agr, status: 'hold' }] }, []).score, 0)
+  assert.equal(gradeAttempt(m, seed, { ...ok, agreements: [{ ...agr, plan_id: 'monthly-m2m' }] }, []).score, 0)
+  assert.equal(gradeAttempt(m, seed, { ...ok, agreements: [{ ...agr, last_name: 'Nash' }] }, []).score, 0)
+})
