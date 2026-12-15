@@ -1,10 +1,11 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
 import ToolGrid from './components/ToolGrid'
 import LoginScreen from './components/LoginScreen'
 import BrandLogin from './components/login/BrandLogin'
 import { useLoginStyle } from './components/login/loginStyle'
 import ResetPasswordScreen from './components/ResetPasswordScreen'
-import AdminPanel from './components/AdminPanel'
+// Admin is big and only admins open it, so it loads on first use.
+const AdminPanel = lazy(() => import('./components/AdminPanel'))
 import SaveCredentialToast from './components/SaveCredentialToast'
 import CalendarView from './components/CalendarView'
 import ReportingView, { reportingSearchList } from './components/ReportingView'
@@ -13,7 +14,7 @@ import MarketingTrackerView from './components/MarketingTrackerView'
 import { marketingAccess } from './config/marketingAccess'
 import InventoryView from './components/InventoryView'
 import ReceiptsApp from './components/receipts/ReceiptsApp'
-import { receipts as receiptsApi } from './lib/api'
+import { receipts as receiptsApi, ticketing as ticketingApi } from './lib/api'
 import MobileHeader from './mobile/components/MobileHeader'
 import DayOneTrackerView from './components/DayOneTrackerView'
 import TrainerAvailabilityView from './components/TrainerAvailabilityView'
@@ -125,6 +126,17 @@ export default function App() {
   const [showHR, setShowHR] = useState(false)
   const [showHelpCenter, setShowHelpCenter] = useState(false)
   const [showTicketsBoard, setShowTicketsBoard] = useState(false)
+  // A ticket type picked from search opens its form straight away.
+  const [ticketStartType, setTicketStartType] = useState(null)
+  const [ticketTypes, setTicketTypes] = useState([])
+  const signedIn = !!user
+  useEffect(() => {
+    if (!signedIn) return
+    let alive = true
+    // Ticket types for search. Anyone without Tickets just gets none back.
+    ticketingApi.listTypes(true).then(r => { if (alive) setTicketTypes(r?.types || []) }).catch(() => {})
+    return () => { alive = false }
+  }, [signedIn])
   const [showDrive, setShowDrive] = useState(false)
   const [showDriveHub, setShowDriveHub] = useState(false)
   const [showMediaLibrary, setShowMediaLibrary] = useState(false)
@@ -698,6 +710,12 @@ export default function App() {
   }
 
   function handleBackToPortal() {
+    // Leaving a report: drop its address too, or the left menu keeps
+    // Reporting lit while another page is open.
+    if (/^#(reporting|analytics)/.test(window.location.hash)) {
+      history.replaceState(null, '', window.location.pathname + window.location.search)
+      setHash('')
+    }
     setShowAdmin(false)
     setShowCalendar(false)
     setShowTrainerAvail(false)
@@ -717,7 +735,7 @@ export default function App() {
     setShowCommunicationNotes(false)
     setShowHR(false)
     setShowHelpCenter(false)
-    setShowTicketsBoard(false)
+    setShowTicketsBoard(false); setTicketStartType(null)
     setShowDrive(false)
     // These three are in the isHome check but were never reset here, so going
     // back from Drive Hub / Media Library / Ads Manager left the app in a state
@@ -882,6 +900,12 @@ export default function App() {
       open: () => { handleBackToPortal(); window.location.hash = '#analytics/' + r.key; setShowAnalytics(true) },
     })) : []),
   ]
+  // Every ticket type too, so "new hire ticket" opens that form directly.
+  const canTickets = PINNABLE.some(p => p.key === 'tool:ticketing')
+  const paletteTickets = (canTickets ? ticketTypes : []).map(t => ({
+    key: 'ticket:' + t.id, label: `${t.name} ticket`, desc: 'New ticket' + (t.description ? ' · ' + t.description : ''), icon: 'ticketing', kind: 'ticket',
+    open: () => { handleBackToPortal(); setTicketStartType(t.id); setShowTicketsBoard(true) },
+  }))
   const paletteCatalog = PINNABLE.map(p => (p.kind === 'app' ? p : { ...p, open: () => { handleBackToPortal(); p.open() } }))
 
   // Live lines on the WCS Tools tiles, from counts the portal already has.
@@ -1009,7 +1033,7 @@ export default function App() {
 
       <div className="relative z-10 flex-1 flex flex-col">
       {showAdmin ? (
-        <AdminPanel onBack={() => setShowAdmin(false)} isElectron={isElectron} onLocationChange={(loc) => { setLocationOverride(loc); localStorage.setItem('wcs_location_override', loc) }} userRole={user?.staff?.role} canHub={canHub} />
+        <Suspense fallback={<p className="loading-card mx-auto block my-6">Loading…</p>}><AdminPanel onBack={() => setShowAdmin(false)} isElectron={isElectron} onLocationChange={(loc) => { setLocationOverride(loc); localStorage.setItem('wcs_location_override', loc) }} userRole={user?.staff?.role} canHub={canHub} /></Suspense>
       ) : showProfile ? (
         <ProfileView user={user} onBackgroundUrlChange={setBackgroundUrl} />
       ) : showCalendar ? (
@@ -1049,7 +1073,7 @@ export default function App() {
           <DripCampaigns />
         </div>
       ) : showTicketsBoard ? (
-        <TicketsBoardView onBack={() => setShowTicketsBoard(false)} user={user} />
+        <TicketsBoardView key={ticketStartType || 'board'} startType={ticketStartType} onBack={() => { setShowTicketsBoard(false); setTicketStartType(null) }} user={user} />
       ) : showDriveHub ? (
         <DriveHub
           onBack={() => setShowDriveHub(false)}
@@ -1150,7 +1174,7 @@ export default function App() {
           onClose={() => setShowPalette(false)}
           destinations={paletteDestinations}
           catalog={paletteCatalog}
-          reports={paletteReports}
+          reports={[...paletteReports, ...paletteTickets]}
         />
       )}
 

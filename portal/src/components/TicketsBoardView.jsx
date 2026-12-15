@@ -14,10 +14,10 @@ const MEET_URL = 'https://book.westcoaststrength.com/meetjustin/'
 // it sees the status board (New by default, plus In Progress and Recently
 // Completed) and can submit new tickets. Handlers additionally get a "My Queue"
 // tab to work the tickets whose types they handle.
-export default function TicketsBoardView({ onBack }) {
+export default function TicketsBoardView({ onBack, startType = null }) {
   const [canHandle, setCanHandle] = useState(false)
   const [tab, setTab] = useState('board') // board | queue
-  const [view, setView] = useState(null)  // null | 'submit' | { detail: id }
+  const [view, setView] = useState(startType ? 'submit' : null)  // null | 'submit' | { detail: id }
   const [refreshKey, setRefreshKey] = useState(0)
   // Held here, not in TicketInbox: the detail view below unmounts the inbox, so
   // filters kept inside it were lost on every Back. See TicketInbox.jsx.
@@ -28,21 +28,21 @@ export default function TicketsBoardView({ onBack }) {
 
   if (view && view.detail) {
     return (
-      <div className="w-full max-w-3xl mx-auto px-8 pb-12">
+      <div className="w-full max-w-[1100px] mx-auto px-8 pb-12">
         <TicketDetail ticketId={view.detail} onBack={() => setView(null)} onChanged={bump} />
       </div>
     )
   }
   if (view === 'submit') {
     return (
-      <div className="w-full max-w-3xl mx-auto px-8 pb-12">
-        <TicketSubmit onCancel={() => setView(null)} onDone={(id) => { bump(); setView({ detail: id }) }} />
+      <div className="w-full max-w-[1100px] mx-auto px-8 pb-12">
+        <TicketSubmit initialTypeId={startType} onCancel={() => setView(null)} onDone={(id) => { bump(); setView({ detail: id }) }} />
       </div>
     )
   }
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-8 pb-12">
+    <div className="tix-page w-full max-w-[1440px] mx-auto px-8 pb-12">
       <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-6 flex items-center gap-3">
         <button onClick={onBack} className="redundant-back flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border bg-bg text-text-muted hover:text-text-primary hover:border-text-muted transition-colors">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3 h-3"><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
@@ -136,9 +136,12 @@ function Board({ onOpen, refreshKey }) {
     <div className="space-y-4">
       {/* Backed by a surface card — bare text is unreadable on the photo backdrop. */}
       <p className="bg-surface border border-border rounded-xl px-4 py-2 text-xs text-text-muted">Tickets you've submitted.</p>
+      {/* Side by side on a wide screen, like a board; stacked on a narrow one. */}
+      <div className="grid gap-4 lg:grid-cols-3 items-start">
       <Section title="New" tint={STATUS_BY_KEY.open.dot} tickets={data.open || []} onOpen={onOpen} emptyMsg="You haven't submitted any tickets yet." />
       <Section title="In Progress" tint={STATUS_BY_KEY.in_progress.dot} tickets={data.in_progress || []} onOpen={onOpen} emptyMsg="Nothing in progress." />
       <Section title={`Recently Completed`} tint={STATUS_BY_KEY.complete.dot} tickets={data.recently_completed || []} onOpen={onOpen} emptyMsg={`Nothing completed in the last ${data.window_days || 7} days.`} />
+      </div>
     </div>
   )
 }

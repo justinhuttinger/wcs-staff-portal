@@ -1,5 +1,10 @@
+import { useState } from 'react'
 import Icon, { iconFor } from '../shell/icons'
+import AppMark from '../shell/AppMark'
 import { useTodayBoard, greeting, timeLabel, ordinal } from '../../lib/useTodayBoard'
+import useHomeToday from '../../lib/useHomeToday'
+import BrandSheet from '../../mobile/brand/BrandSheet'
+import CalendarCard from './CalendarCard'
 
 // Home for the top-nav themes: the shift at a glance. Today's tours and Day
 // Ones, where you stand on the leaderboard, your shortcuts and your apps, with
@@ -33,6 +38,9 @@ export default function PortalHome({
   showLeaderboard = true,
 }) {
   const { loading, rows, leaderboard } = useTodayBoard({ locationId, location })
+  const wcs = theme === 'wcs'
+  const today = useHomeToday(wcs ? (location || '').toLowerCase() : null)
+  const [sheet, setSheet] = useState(null)
   const first = (user?.staff?.first_name || user?.staff?.display_name || '').split(' ')[0]
   const now = new Date()
   const weekday = now.toLocaleDateString([], { weekday: 'long' })
@@ -54,6 +62,19 @@ export default function PortalHome({
   const apps = (catalog || []).filter(c => c.kind === 'app')
   const shortcuts = (pins && pins.length ? pins : tools.slice(0, 6))
 
+  // WCS: the same six numbers as the phone Home, each opening its list.
+  const asItems = (list) => list.map(r => ({ id: r.id, name: r.name, detail: [timeLabel(r.time), r.who].filter(Boolean).join(' · ') }))
+  const serverList = (key) => (today && Array.isArray(today[key]) ? today[key] : null)
+  const kpis = [
+    { key: 'memberships', label: 'Memberships sold', items: serverList('memberships'), empty: 'No memberships sold yet today.' },
+    { key: 'day_ones_booked', label: 'Day Ones booked', items: serverList('day_ones_booked'), empty: 'No Day Ones booked yet today.' },
+    { key: 'vips', label: 'VIPs collected', items: serverList('vips'), empty: 'No VIPs collected yet today.' },
+    { key: 'tours', label: 'Tours today', items: loading ? null : asItems(rows.filter(r => r.type === 'tour')), empty: 'No tours on the calendar today.', link: 'calendar' },
+    { key: 'dayones', label: 'Day Ones today', items: loading ? null : asItems(rows.filter(r => r.type === 'dayone')), empty: 'No Day Ones on the calendar today.', link: 'calendar' },
+    { key: 'pt_sold', label: 'PT sold', items: serverList('pt_sold'), empty: 'No PT sold from Day Ones yet today.', note: 'From Day One outcomes logged as a sale.' },
+  ]
+  const kpiPending = (k) => (['tours', 'dayones'].includes(k.key) ? loading : today === undefined)
+
   const sub = loading
     ? `${greeting()}, ${first}.`
     : rows.length === 0
@@ -65,7 +86,9 @@ export default function PortalHome({
     ? (myRank === 1
       ? <>You’re <em>1st</em>.<br />Hold the top.</>
       : <>You’re <em>{ordinal(myRank)}</em>.<br />{gap.toLocaleString()} to the top.</>)
-    : <>{weekday}<br />at <em>{location || 'your club'}</em></>
+    : wcs
+      ? <>Welcome, <em>{first || 'back'}</em></>
+      : <>{weekday}<br />at <em>{location || 'your club'}</em></>
 
   return (
     <div className="home">
@@ -84,6 +107,17 @@ export default function PortalHome({
         </div>
       </section>
 
+      {wcs ? (
+      <section className="home-stats home-stats--six" aria-label="Today in numbers">
+        {kpis.map(k => (
+          <button key={k.key} type="button" className="home-stat home-stat--btn" onClick={() => setSheet(k)}>
+            <span className="home-stat__label">{k.label}</span>
+            <span className="home-stat__value">{kpiPending(k) ? '–' : k.items ? k.items.length : '–'}</span>
+            <span className="home-stat__note">See list <Icon name="arrow" size={12} stroke={2} /></span>
+          </button>
+        ))}
+      </section>
+      ) : (
       <section className="home-stats" aria-label="Today in numbers">
         <div className="home-stat">
           <span className="home-stat__label">Appointments today</span>
@@ -110,6 +144,7 @@ export default function PortalHome({
           </button>
         )}
       </section>
+      )}
 
       <div className="home-grid">
         <section className="home-card home-today">
@@ -174,6 +209,7 @@ export default function PortalHome({
             </section>
           )}
 
+          {wcs ? <CalendarCard /> : (
           <section className="home-card">
             <header className="home-card__head">
               <h2>{pins && pins.length ? 'Your shortcuts' : 'Popular tools'}</h2>
@@ -200,6 +236,7 @@ export default function PortalHome({
               ))}
             </div>
           </section>
+          )}
         </div>
       </div>
 
@@ -214,12 +251,23 @@ export default function PortalHome({
           <div className="home-apps__row">
             {apps.slice(0, 10).map(a => (
               <a key={a.key} href={a.url} target="_blank" rel="noopener noreferrer" className="home-app" title={a.desc || a.label}>
-                <span className="home-letter">{a.label[0]}</span>
+                {wcs ? <AppMark item={a} className="home-letter" /> : <span className="home-letter">{a.label[0]}</span>}
                 <span className="home-app__label">{a.label}</span>
               </a>
             ))}
           </div>
         </section>
+      )}
+      {sheet && (
+        <BrandSheet
+          title={sheet.label}
+          eyebrow={location ? `Today · ${location}` : 'Today'}
+          items={sheet.items}
+          empty={sheet.items === null ? "Couldn't load this right now." : sheet.empty}
+          note={sheet.note}
+          action={sheet.link ? { label: 'Open calendar', onClick: () => { setSheet(null); onSelect(sheet.link) } } : null}
+          onClose={() => setSheet(null)}
+        />
       )}
     </div>
   )

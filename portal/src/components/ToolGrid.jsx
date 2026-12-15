@@ -155,6 +155,9 @@ function getMotivationalMessage() {
   return MOTIVATIONAL_MESSAGES[slot % MOTIVATIONAL_MESSAGES.length]
 }
 
+// Writes only when the order really changes, so a re-render costs no restyle.
+function setOrder(el, n) { const v = String(n); if (el.style.order !== v) el.style.order = v }
+
 export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location, visibleTools, locationId, onCalendar, onTrainerAvail, onLeaderboard, onHR, onHelpCenter, onTicketsBoard, onDrive, onCommunicationNotes, onReporting, onMarketingSection, onEventCalendar, onMemos, onInventory, onReceipts, onForms, onQuizzes, onNps, onAdsManager, onWorkflowTransfer, onHub, onProjects, onGroupX, onFacility, onTill, onCoaching, onTraining, onGhlScripts, userRole, userName, marketingAddon, marketingCaps, customReports, live }) {
   // DECLARED HERE, ABOVE EVERY READER. It used to sit ~200 lines further down,
   // next to the leaderboard score card that first needed it, which was fine
@@ -225,10 +228,10 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
           .map((el, i) => ({ el, key: label(el), i, g: toolGroupOf(label(el)) }))
           .sort((a, b) => a.g - b.g || a.key.localeCompare(b.key, undefined, { sensitivity: 'base' }) || a.i - b.i)
         const used = new Set()
-        sorted.forEach(({ el, g }, idx) => { el.style.order = String(g * 1000 + idx + 1); used.add(g) })
+        sorted.forEach(({ el, g }, idx) => { setOrder(el, g * 1000 + idx + 1); used.add(g) })
         grid.querySelectorAll(':scope > .portal-group-h').forEach(h => {
           const g = Number(h.dataset.group)
-          h.style.order = String(g * 1000)
+          setOrder(h, g * 1000)
           h.hidden = !used.has(g)
         })
         return
@@ -245,8 +248,8 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
         // localeCompare so casing and punctuation sort the way a person reads
         // them; the original index breaks ties so the order stays stable.
         .sort((a, b) => a.key.localeCompare(b.key, undefined, { sensitivity: 'base' }) || a.i - b.i)
-        .forEach(({ el }, idx) => { el.style.order = String(idx) })
-      last.forEach((el, i) => { el.style.order = String(tiles.length + i) })
+        .forEach(({ el }, idx) => { setOrder(el, idx) })
+      last.forEach((el, i) => { setOrder(el, tiles.length + i) })
     })
   })
 
