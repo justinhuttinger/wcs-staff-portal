@@ -805,6 +805,12 @@ app.on('ready', async () => {
       log('[get-credentials] cache HIT for ' + service)
       return { username: cred.username, password: cred.password }
     }
+    // No saved login for this service (checked at sign-in or on a recent
+    // lookup): don't ask the vault again on every page reload.
+    if (auth.isKnownMissing(service)) {
+      log('[get-credentials] no saved login for ' + service + ' (known), skipping fetch')
+      return null
+    }
     log('[get-credentials] cache MISS for ' + service + ' -> fetching')
     try {
       await auth.fetchCredentials(service)

@@ -11,7 +11,7 @@ function kindOf(e) {
   if (t.startsWith('session.')) return 'session'
   if (t.startsWith('view.')) return 'view'
   const k = e.metadata && e.metadata.kind
-  if (k === 'change' || k === 'read') return k
+  if (k === 'change' || k === 'read' || k === 'autofill') return k
   return 'other'
 }
 
@@ -97,7 +97,7 @@ function sessionsOf(times) {
 }
 
 function computeStats(rows, { tz = TZ } = {}) {
-  const totals = { events: 0, changes: 0, reads: 0, views: 0, sessions: 0, logins: 0, failed: 0, failed_logins: 0, other: 0 }
+  const totals = { events: 0, changes: 0, reads: 0, views: 0, autofill: 0, sessions: 0, logins: 0, failed: 0, failed_logins: 0, other: 0 }
   const byKind = {}
   const byDay = {}
   const byHour = Array(24).fill(0)
@@ -114,6 +114,7 @@ function computeStats(rows, { tz = TZ } = {}) {
     else if (kind === 'read') totals.reads++
     else if (kind === 'view') totals.views++
     else if (kind === 'failed') totals.failed++
+    else if (kind === 'autofill') totals.autofill++
     else if (kind === 'other') totals.other++
     if (e.event_type === 'session.login') totals.logins++
     if (e.event_type === 'session.login_failed') totals.failed_logins++

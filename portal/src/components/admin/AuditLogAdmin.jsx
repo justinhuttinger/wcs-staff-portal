@@ -20,6 +20,7 @@ const KINDS = [
   { key: 'read', label: 'Data views' },
   { key: 'view', label: 'Screens' },
   { key: 'session', label: 'Sign-ins' },
+  { key: 'autofill', label: 'Kiosk auto-fill' },
   { key: 'failed', label: 'Failed' },
 ]
 
@@ -29,6 +30,7 @@ const KIND_STYLE = {
   view: { chip: 'bg-blue-50 text-blue-700 border-blue-200', dot: 'bg-blue-500', label: 'Screen' },
   session: { chip: 'bg-green-50 text-green-700 border-green-200', dot: 'bg-green-500', label: 'Sign-in' },
   failed: { chip: 'bg-red-50 text-red-700 border-red-200', dot: 'bg-red-500', label: 'Failed' },
+  autofill: { chip: 'bg-slate-50 text-slate-600 border-slate-200', dot: 'bg-slate-400', label: 'Auto-fill' },
   other: { chip: 'bg-gray-100 text-gray-700 border-gray-200', dot: 'bg-gray-400', label: 'Event' },
 }
 
@@ -148,7 +150,7 @@ function EventDetails({ e }) {
   const m = e.metadata || {}
   const summary = m.summary ? Object.entries(m.summary).map(([k, v]) => `${k}: ${v}`).join(' · ') : null
   const query = m.query ? Object.entries(m.query).map(([k, v]) => `${k}=${v}`).join('  ') : null
-  const known = new Set(['kind', 'label', 'area', 'area_key', 'verb', 'method', 'route', 'status', 'ok', 'duration_ms', 'resource_id', 'resource_ids', 'fields', 'summary', 'query', 'client', 'impersonating', 'viewing_as_staff_id'])
+  const known = new Set(['kind', 'label', 'area', 'area_key', 'verb', 'method', 'route', 'status', 'ok', 'duration_ms', 'resource_id', 'resource_ids', 'fields', 'summary', 'query', 'client', 'impersonating', 'viewing_as_staff_id', 'autofill', 'service', 'returned', 'services'])
   const extra = Object.entries(m).filter(([k]) => !known.has(k))
   return (
     <div className="mt-2 ml-11 rounded-lg bg-bg border border-border p-3 text-xs">
@@ -158,6 +160,15 @@ function EventDetails({ e }) {
       <DetailRow k="Area">{e.area || m.area}</DetailRow>
       <DetailRow k="Request">{m.method ? <span className="font-mono">{m.method} {m.route}</span> : null}</DetailRow>
       <DetailRow k="Result">{m.status ? `${m.status}${m.ok === false ? ' (failed)' : ''}${m.duration_ms !== undefined ? ` in ${m.duration_ms} ms` : ''}` : null}</DetailRow>
+      {m.autofill && (
+        <DetailRow k="Auto-fill">
+          {m.returned === undefined
+            ? 'The kiosk launcher looked up saved logins to fill a sign-in page.'
+            : m.returned === 0
+              ? `Nothing returned: no saved login${m.service ? ' for ' + m.service : ''}. Repeats are logged once per 12 hours.`
+              : `Handed the launcher ${m.returned} saved login${m.returned === 1 ? '' : 's'}${m.services?.length ? ' (' + m.services.join(', ') + ')' : ''} to fill a sign-in page.`}
+        </DetailRow>
+      )}
       <DetailRow k="Record">{m.resource_id ? <span className="font-mono">{m.resource_id}</span> : null}</DetailRow>
       <DetailRow k="Values">{summary}</DetailRow>
       <DetailRow k="Fields sent">{m.fields?.length ? m.fields.join(', ') : null}</DetailRow>
@@ -197,6 +208,7 @@ function FeedRow({ e, open, onToggle, onPickStaff }) {
           <div className="text-[11px] text-text-muted flex gap-2 flex-wrap mt-0.5">
             {e.area && e.kind !== 'session' && <span>{e.area}</span>}
             {m.status && m.ok === false && <span className="text-red-600 font-medium">HTTP {m.status}</span>}
+            {m.autofill && m.returned !== undefined && <span>{m.returned === 0 ? 'no login returned' : `${m.returned} login${m.returned === 1 ? '' : 's'} returned`}</span>}
             {m.client && <span>{CLIENT_LABELS[m.client] || m.client}</span>}
             {e.ip && <span className="font-mono">{e.ip}</span>}
           </div>
@@ -620,7 +632,7 @@ export default function AuditLogAdmin() {
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         <Stat label="Active people" value={t.active_staff} sub={t.sessions ? `${t.sessions} sessions` : null} active={tab === 'people'} onClick={() => setTab('people')} />
         <Stat label="Changes" value={t.changes} sub="creates, edits, deletes" active={kind === 'change'} onClick={() => { setKind(kind === 'change' ? '' : 'change'); setTab('feed') }} />
-        <Stat label="Data views" value={t.reads} sub="reports, exports, HR, vault" active={kind === 'read'} onClick={() => { setKind(kind === 'read' ? '' : 'read'); setTab('feed') }} />
+        <Stat label="Data views" value={t.reads} sub={t.autofill ? `+ ${t.autofill} kiosk auto-fill` : 'reports, exports, HR, vault'} active={kind === 'read'} onClick={() => { setKind(kind === 'read' ? '' : 'read'); setTab('feed') }} />
         <Stat label="Screens opened" value={t.views} active={kind === 'view'} onClick={() => { setKind(kind === 'view' ? '' : 'view'); setTab('feed') }} />
         <Stat label="Sign-ins" value={t.logins} active={kind === 'session'} onClick={() => { setKind(kind === 'session' ? '' : 'session'); setTab('feed') }} />
         <Stat label="Failed" value={t.failed} sub={t.failed_logins ? `${t.failed_logins} failed sign-ins` : 'errors & denied'} active={kind === 'failed'} onClick={() => { setKind(kind === 'failed' ? '' : 'failed'); setTab('feed') }} />

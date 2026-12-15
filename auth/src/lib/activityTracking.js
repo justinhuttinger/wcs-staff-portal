@@ -239,13 +239,26 @@ function summarizeQuery(query) {
 }
 
 // Build the audit_log row (minus staff_id, which the caller supplies).
-function buildEvent({ method, url, status, durationMs, body, query, viewingAsStaffId, ip, userAgent }) {
+// The kiosk launcher reads the vault on its own to auto-fill sign-in pages.
+// Newer launchers say so in a header; older ones are recognised by the
+// Electron user agent (the portal itself never reads /vault/credentials).
+function isAutofill({ method, path, purpose, userAgent }) {
+  if (String(method || '').toUpperCase() !== 'GET') return false
+  if (path !== '/vault/credentials') return false
+  if (String(purpose || '').toLowerCase() === 'autofill') return true
+  return clientOf(userAgent) === 'launcher'
+}
+
+function buildEvent({ method, url, status, durationMs, body, query, viewingAsStaffId, ip, userAgent, purpose, extra }) {
   const m = String(method || 'GET').toUpperCase()
   const { path, ids } = normalizePath(url)
-  const { verb, area, label } = describe(m, path)
+  const { verb, area, label: baseLabel } = describe(m, path)
   const ok = status < 400
+  const autofill = isAutofill({ method: m, path, purpose, userAgent })
+  const service = query && typeof query.service === 'string' ? truncate(query.service, 60) : null
+  const label = autofill ? `Kiosk auto-fill lookup · ${service || 'all logins'}` : baseLabel
   const metadata = {
-    kind: m === 'GET' ? 'read' : 'change',
+    kind: autofill ? 'autofill' : m === 'GET' ? 'read' : 'change',
     label,
     area: area.label,
     area_key: area.key,
@@ -272,6 +285,20 @@ function buildEvent({ method, url, status, durationMs, body, query, viewingAsSta
     metadata.viewing_as_staff_id = viewingAsStaffId
   }
   if (userAgent) metadata.client = clientOf(userAgent)
+  if (autofill) {
+    metadata.autofill = true
+    if (service) metadata.service = service
+  }
+  // Route-supplied facts (res.locals.activity), e.g. how many logins the
+  // vault returned. Scalars and short string arrays only.
+  if (extra && typeof extra === 'object') {
+    for (const [k, v] of Object.entries(extra)) {
+      if (k in metadata) continue
+      if (typeof v === 'number' || typeof v === 'boolean') metadata[k] = v
+      else if (typeof v === 'string') metadata[k] = truncate(v)
+      else if (Array.isArray(v)) metadata[k] = v.filter(x => typeof x === 'string').slice(0, 20).map(x => truncate(x, 60))
+    }
+  }
   return {
     event_type: `api.${verb}${ok ? '' : '.failed'}`,
     target: truncate(String(url || '').split('?')[0], 300),
@@ -318,6 +345,7 @@ module.exports = {
   summarizeQuery,
   buildEvent,
   clientOf,
+  isAutofill,
   createReadDeduper,
   AREA_LABELS,
 }

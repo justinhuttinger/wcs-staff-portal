@@ -63,3 +63,13 @@ test('computeStats: totals, people, days in Pacific time', () => {
   assert.strictEqual(a.last_client, 'browser')
   assert.deepStrictEqual(s.top_actions, [{ key: 'Created Tickets', count: 1 }, { key: 'Failed sign-in', count: 1 }])
 })
+
+test('auto-fill lookups get their own kind and total, not data views', () => {
+  const s = computeStats([
+    { staff_id: 'a', event_type: 'api.view', metadata: { kind: 'autofill', area: 'Vault', label: 'Kiosk auto-fill lookup · mail' }, created_at: '2026-07-14T16:00:00Z' },
+    { staff_id: 'a', event_type: 'api.view', metadata: { kind: 'read', area: 'Reports', label: 'Viewed Reports' }, created_at: '2026-07-14T16:01:00Z' },
+  ])
+  assert.strictEqual(kindOf({ event_type: 'api.view', metadata: { kind: 'autofill' } }), 'autofill')
+  assert.strictEqual(s.totals.autofill, 1)
+  assert.strictEqual(s.totals.reads, 1)
+})

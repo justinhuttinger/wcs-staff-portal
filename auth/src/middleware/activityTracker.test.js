@@ -72,3 +72,27 @@ test('disabled tracker records nothing', () => {
   run(mw, { method: 'POST', url: '/memos' })
   assert.strictEqual(rows.length, 0)
 })
+
+function runVault(mw, { service, returned, ua = 'Mozilla Electron/33', purpose }) {
+  const url = '/vault/credentials' + (service ? '?service=' + service : '')
+  const req = { method: 'GET', originalUrl: url, query: service ? { service } : {}, headers: { 'user-agent': ua, ...(purpose ? { 'x-wcs-purpose': purpose } : {}) } }
+  const res = new EventEmitter(); res.statusCode = 200; res.locals = { activity: { returned, services: [] } }
+  mw(req, res, () => {})
+  req.staff = { id: 's1' }
+  res.emit('finish')
+}
+
+test('empty kiosk auto-fill lookups log once per service, real hand-outs still log', () => {
+  const rows = []
+  const mw = activityTracker({ enabled: true, record: async (id, type, o) => { rows.push(o.metadata.label + ' ' + o.metadata.returned) } })
+  runVault(mw, { returned: 3 })                       // sign-in: all logins
+  runVault(mw, { service: 'mail', returned: 0 })      // first empty mail lookup
+  runVault(mw, { service: 'mail', returned: 0 })      // page reload: skipped
+  runVault(mw, { service: 'mail', returned: 0, purpose: 'autofill' })
+  runVault(mw, { service: 'ghl', returned: 0 })       // other service: logged
+  assert.deepStrictEqual(rows, [
+    'Kiosk auto-fill lookup · all logins 3',
+    'Kiosk auto-fill lookup · mail 0',
+    'Kiosk auto-fill lookup · ghl 0',
+  ])
+})

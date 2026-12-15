@@ -100,3 +100,23 @@ test('createReadDeduper: one row per person per route per window', () => {
   assert.strictEqual(dup('b', '/reports/x', 30_000), false)
   assert.strictEqual(dup('a', '/reports/x', 61_000), false)
 })
+
+test('buildEvent: kiosk auto-fill lookups are labelled, not "Viewed Vault"', () => {
+  const byHeader = buildEvent({ method: 'GET', url: '/vault/credentials?service=mail', status: 200, query: { service: 'mail' }, purpose: 'autofill', extra: { returned: 0, services: [] } })
+  assert.strictEqual(byHeader.metadata.kind, 'autofill')
+  assert.strictEqual(byHeader.metadata.label, 'Kiosk auto-fill lookup · mail')
+  assert.strictEqual(byHeader.metadata.autofill, true)
+  assert.strictEqual(byHeader.metadata.returned, 0)
+  // Older launchers send no header; the Electron user agent gives them away.
+  const byUa = buildEvent({ method: 'GET', url: '/vault/credentials', status: 200, query: {}, userAgent: 'Mozilla Electron/33', extra: { returned: 4, services: ['abc', 'my-coke'] } })
+  assert.strictEqual(byUa.metadata.label, 'Kiosk auto-fill lookup · all logins')
+  assert.deepStrictEqual(byUa.metadata.services, ['abc', 'my-coke'])
+  // A browser reading the vault is still a real view.
+  const browser = buildEvent({ method: 'GET', url: '/vault/credentials', status: 200, query: {}, userAgent: 'Mozilla Chrome' })
+  assert.strictEqual(browser.metadata.kind, 'read')
+  assert.strictEqual(browser.metadata.label, 'Viewed Vault › Credentials')
+  // extra never overwrites tracker fields or smuggles objects in
+  const odd = buildEvent({ method: 'GET', url: '/vault/credentials', status: 200, purpose: 'autofill', extra: { kind: 'x', nested: { a: 1 } } })
+  assert.strictEqual(odd.metadata.kind, 'autofill')
+  assert.strictEqual(odd.metadata.nested, undefined)
+})
