@@ -24,7 +24,7 @@ export default function ShellHome({ theme, user, tiles, navigate, onLogout, show
   const dateLine = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })
   const weekday = now.toLocaleDateString([], { weekday: 'long' })
 
-  const next = rows.find(r => r.state === 'next')
+  const next = rows.find(r => r.state === 'live') || rows.find(r => r.state === 'next')
   const rest = rows.filter(r => r !== next && r.state !== 'past')
   const left = rows.filter(r => r.state !== 'past').length
   const rankings = leaderboard?.rankings || []

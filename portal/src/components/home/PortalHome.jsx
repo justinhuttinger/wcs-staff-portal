@@ -192,7 +192,7 @@ export default function PortalHome({
                     </span>
                   </span>
                   <span className={`home-tag home-tag--${r.type}`}>
-                    {r.state === 'next' ? 'Up next' : r.state === 'past' ? 'Done' : r.type === 'tour' ? 'Tour' : 'Day One'}
+                    {r.state === 'live' ? 'Live' : r.state === 'next' ? 'Up next' : r.state === 'past' ? 'Done' : r.type === 'tour' ? 'Tour' : 'Day One'}
                   </span>
                 </li>
               ))}
