@@ -1756,6 +1756,8 @@ button.home-stat:hover { background: var(--sh-hover); }
 .b-tile:active { transform: scale(0.98); border-color: var(--b-red); }
 .b-tile__icon { color: var(--b-red); margin-bottom: 8px; }
 .b-tile__icon svg { width: 26px; height: 26px; color: var(--b-red); }
+.b-tile__icon.has-glyph { display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 50%; background: #fff; border: 1px solid var(--b-border, #e4e4e0); }
+.b-tile__icon.has-glyph svg { width: 26px; height: 26px; color: inherit; }
 .b-tile__label { font-family: var(--wcs-display-face); font-size: 22px; line-height: 1; text-transform: uppercase; letter-spacing: 0.02em; color: var(--b-ink); }
 .b-tile__desc { font-size: 12.5px; color: var(--b-ink-soft); }
 
