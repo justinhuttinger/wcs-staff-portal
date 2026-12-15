@@ -5,21 +5,18 @@
 // disagreed, a pinned app could point somewhere the board never would.
 
 import allTools from '../config/tools.json'
+import { abcTileUrl } from './abcLocationResolve'
 
 // Which built-in tool IDs are Apps rather than in-portal Tools.
 export const APP_IDS = ['grow', 'abc', 'paychex', 'gmail']
 
 /**
- * ABC is not a plain link — it opens the in-portal kiosk shim, which needs the
- * club and the deep-link target passed through. Everything else is its URL.
+ * ABC is not a plain link: see abcTileUrl in ./abcLocationResolve. Everything
+ * else is its URL.
  */
-export function resolveAppUrl(tool, { abcUrl, location } = {}) {
+export function resolveAppUrl(tool, opts = {}) {
   if (tool.id !== 'abc') return tool.url
-  const params = new URLSearchParams()
-  if (abcUrl) params.set('abc_url', abcUrl)
-  if (location) params.set('location', location)
-  const qs = params.toString()
-  return '/kiosk.html' + (qs ? '?' + qs : '')
+  return abcTileUrl(opts)
 }
 
 /**

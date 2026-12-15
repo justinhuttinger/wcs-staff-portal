@@ -38,3 +38,27 @@ export function resolveAbc({ paramUrl, assigned, staffLocations, clubs } = {}) {
 
   return { abcUrl: null, location: null }
 }
+
+// True inside the Portal app (Electron launcher), which exposes window.wcsElectron.
+const inPortalApp = () => typeof window !== 'undefined' && !!window.wcsElectron
+
+/**
+ * Where the ABC tile goes.
+ *
+ * In the Portal app: the in-portal kiosk shim, which shows ABC in a frame and
+ * needs the club and the link passed through.
+ *
+ * In a plain browser the kiosk cannot work: ABC sends X-Frame-Options:
+ * SAMEORIGIN, so Chrome refuses to show it inside portal.wcstrength.com. (The
+ * Portal app strips that header in launcher/src/main.js, which is why the
+ * kiosk works there.) So a browser opens the club's ABC link directly. With no
+ * link to open, it still falls back to the kiosk's setup screen.
+ */
+export function abcTileUrl({ abcUrl, location, portalApp = inPortalApp() } = {}) {
+  if (!portalApp && abcUrl) return abcUrl
+  const params = new URLSearchParams()
+  if (abcUrl) params.set('abc_url', abcUrl)
+  if (location) params.set('location', location)
+  const qs = params.toString()
+  return '/kiosk.html' + (qs ? '?' + qs : '')
+}
