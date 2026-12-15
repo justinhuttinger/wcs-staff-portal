@@ -46,6 +46,12 @@ router.get('/credentials', async (req, res) => {
       })),
     ]
 
+    // For Admin › Activity: how many logins this lookup handed out, and for
+    // which services. Names only, never usernames or passwords.
+    res.locals.activity = {
+      returned: credentials.length,
+      services: [...new Set(credentials.map(c => c.service))].slice(0, 20),
+    }
     res.json({ credentials })
   } catch (err) {
     console.error('[vault] credentials fetch failed:', err.message)

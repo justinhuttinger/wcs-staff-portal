@@ -53,6 +53,7 @@ function applyFilters(query, f) {
     case 'view': query = query.like('event_type', 'view.%'); break
     case 'change': query = query.eq('metadata->>kind', 'change').not('event_type', 'like', '%.failed'); break
     case 'read': query = query.eq('metadata->>kind', 'read').not('event_type', 'like', '%.failed'); break
+    case 'autofill': query = query.eq('metadata->>kind', 'autofill').not('event_type', 'like', '%.failed'); break
     case 'failed': query = query.like('event_type', '%failed'); break
     default: break
   }
