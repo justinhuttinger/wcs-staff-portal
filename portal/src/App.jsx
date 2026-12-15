@@ -60,7 +60,6 @@ import { getPinned, setPinned, togglePin, PINNED_EVENT } from './lib/pinnedTabs'
 import { swapTicketsForHub, HUB_PIN_SWAP_KEY } from './lib/hubPin'
 import { useOpenTicketCount } from './lib/useOpenTicketCount'
 import { hydrateUiPrefs, startUiPrefsSync } from './lib/uiPrefs'
-import { getAbcLocation, ABC_LOCATION_EVENT } from './lib/abcLocation'
 import { resolveAbc } from './lib/abcLocationResolve'
 import { appsForLocation } from './lib/apps'
 import { roleAtLeast } from './lib/roles'
@@ -248,15 +247,6 @@ export default function App() {
     const onChange = () => setBgPrefs(getBackgroundPrefs())
     window.addEventListener(THEME_EVENT, onChange)
     return () => window.removeEventListener(THEME_EVENT, onChange)
-  }, [])
-
-  // The Profile page's ABC location, live so the ABC tile follows a change
-  // without a reload.
-  const [abcChoice, setAbcChoice] = useState(getAbcLocation)
-  useEffect(() => {
-    const onChange = () => setAbcChoice(getAbcLocation())
-    window.addEventListener(ABC_LOCATION_EVENT, onChange)
-    return () => window.removeEventListener(ABC_LOCATION_EVENT, onChange)
   }, [])
 
   // Pins can also change in another tab of the same browser; the event keeps
@@ -535,9 +525,10 @@ export default function App() {
     : (locationOverride || locationParam || user?.staff?.locations?.find(l => l.is_primary)?.name || 'Salem')
 
   // Which ABC link the ABC tile opens. The Portal app passes the machine's own
-  // link as ?abc_url= and that always wins; in a plain browser it is the
-  // person's chosen ABC location, else their primary club.
-  const abc = resolveAbc({ paramUrl: abcUrl, choice: abcChoice, staffLocations: user?.staff?.locations, clubs: CLUBS })
+  // link as ?abc_url= and that always wins; in a plain browser it is the ABC
+  // location an admin set for this person (Admin > Staff), else their primary
+  // club.
+  const abc = resolveAbc({ paramUrl: abcUrl, assigned: user?.staff?.abc_location, staffLocations: user?.staff?.locations, clubs: CLUBS })
 
   // Preload background image for instant display
   useEffect(() => {

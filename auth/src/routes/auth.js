@@ -413,9 +413,11 @@ router.get('/me', authenticate, async (req, res) => {
     can_view_reports: sl.can_view_reports,
   }))
 
-  const [visible_tools, projects_member] = await Promise.all([
+  const [visible_tools, projects_member, abc_location] = await Promise.all([
     getVisibleTools(req.staff),
     isProjectsMember(req.staff.id),
+    // Admin-set club for the ABC tile in a browser; null = primary location.
+    require('../lib/staffAbcLocation').abcLocationFor(req.staff.id),
   ])
 
   res.json({
@@ -433,6 +435,7 @@ router.get('/me', authenticate, async (req, res) => {
       custom_tiles: req.staff.custom_tiles || [],
       custom_reports: req.staff.custom_reports || [],
       projects_member,
+      abc_location,
     },
     visible_tools,
     ...(req.impersonating ? {

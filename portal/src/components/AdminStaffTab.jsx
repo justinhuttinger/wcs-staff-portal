@@ -25,6 +25,7 @@ const emptyForm = {
   marketing_types: [],       // [] = all types
   custom_tiles: [],
   custom_reports: [],
+  abc_location_id: '',       // '' = their primary location
 }
 
 function StaffModal({ member, locations, onClose, onSaved }) {
@@ -47,6 +48,7 @@ function StaffModal({ member, locations, onClose, onSaved }) {
     marketing_types: member.marketing_types || [],         // null → [] = all types
     custom_tiles: member.custom_tiles || [],
     custom_reports: member.custom_reports || [],
+    abc_location_id: member.abc_location_id || '',
   })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -118,6 +120,9 @@ function StaffModal({ member, locations, onClose, onSaved }) {
       } else {
         const updateData = { ...form }
         if (!updateData.temp_password) delete updateData.temp_password
+        // Only sent when changed, so other edits keep saving on a database
+        // that does not have the column yet (migration 291).
+        if ((updateData.abc_location_id || '') === (member.abc_location_id || '')) delete updateData.abc_location_id
         await updateStaff(member.id, updateData)
       }
       onSaved()
@@ -271,6 +276,29 @@ function StaffModal({ member, locations, onClose, onSaved }) {
                 })}
               </div>
             )}
+          </div>
+
+          <div>
+            <label className="block text-xs text-text-muted mb-1" htmlFor="abc-location">ABC location</label>
+            <select
+              id="abc-location"
+              value={form.abc_location_id}
+              onChange={e => setForm(prev => ({ ...prev, abc_location_id: e.target.value }))}
+              className="w-full px-3 py-2 bg-bg border border-border rounded-lg text-sm text-text-primary focus:outline-none focus:border-wcs-red"
+            >
+              <option value="">
+                {(() => {
+                  const primary = locations.find(l => l.id === form.location_ids[0])
+                  return primary ? `Primary location (${primary.name})` : 'Primary location'
+                })()}
+              </option>
+              {locations.map(loc => (
+                <option key={loc.id} value={loc.id}>{loc.name}</option>
+              ))}
+            </select>
+            <p className="text-xs text-text-muted mt-1">
+              Which club's ABC login the ABC Financial tile opens when they use the portal in a web browser. The Portal app always uses that computer's own ABC link.
+            </p>
           </div>
 
           {/* Marketing is no longer a per-staff add-on — it's a role capability

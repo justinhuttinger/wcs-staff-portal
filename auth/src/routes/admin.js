@@ -33,6 +33,7 @@ async function resolveAssignableRole(role) {
 // Keep these allow-lists in sync with portal/src/config/portalTiles.js,
 // portal/src/config/locations.js and portal/src/config/marketingTypes.js.
 const MARKETING_LOCATION_SLUGS = new Set(require('../config/clubs').CLUBS.map(c => c.slug))
+const { parseAbcLocationId, abcLocationIdsFor } = require('../lib/staffAbcLocation')
 const MARKETING_TYPE_SLUGS = new Set([
   'meta_ad', 'social_post', 'flyer', 'facebook_event', 'event',
   'email', 'sms', 'app_blast', 'ad_tvs', 'website',
@@ -128,6 +129,10 @@ router.get('/staff', requireRole('manager'), async (req, res) => {
         })),
     }))
 
+    // Read separately so the list still loads before migration 291 adds the column.
+    const abcIds = await abcLocationIdsFor(staffIds)
+    for (const s of staffWithLocs) s.abc_location_id = abcIds.get(s.id) || null
+
     res.json({ staff: staffWithLocs })
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch staff' })
@@ -210,6 +215,8 @@ router.post('/staff', requireRole('admin'), async (req, res) => {
   if (!email || !role || !location_ids?.length || !temp_password) {
     return res.status(400).json({ error: 'email, role, location_ids, and temp_password are required' })
   }
+  const abcLoc = parseAbcLocationId(req.body.abc_location_id)
+  if (abcLoc.error) return res.status(400).json({ error: abcLoc.error })
 
   // Validate role exists (built-in, alias, or custom) and prevent privilege
   // escalation using the role's canonical base tier.
@@ -263,6 +270,15 @@ router.post('/staff', requireRole('admin'), async (req, res) => {
       return res.status(500).json({ error: 'Staff created but location assignment failed' })
     }
 
+    if (abcLoc.value) {
+      const { error: abcError } = await supabaseAdmin.from('staff')
+        .update({ abc_location_id: abcLoc.value }).eq('id', authUser.user.id)
+      if (abcError) {
+        console.error('[admin/staff POST] abc location failed', { error: abcError })
+        return res.status(500).json({ error: 'Staff created but the ABC location could not be saved: ' + abcError.message })
+      }
+    }
+
     res.status(201).json({
       staff: {
         id: authUser.user.id,
@@ -281,6 +297,8 @@ router.post('/staff', requireRole('admin'), async (req, res) => {
 router.put('/staff/:id', requireRole('admin'), async (req, res) => {
   const { role, location_ids, display_name, first_name, last_name, email, temp_password } = req.body
   const staffId = req.params.id
+  const abcLoc = parseAbcLocationId(req.body.abc_location_id)
+  if (abcLoc.error) return res.status(400).json({ error: abcLoc.error })
 
   // Validate role if being changed (built-in, alias, or custom) and prevent
   // privilege escalation using the role's canonical base tier.
@@ -316,6 +334,18 @@ router.put('/staff/:id', requireRole('admin'), async (req, res) => {
     // the client sends the marketing_addon flag — keeps unrelated PUTs clean.
     if (req.body.marketing_addon !== undefined) {
       Object.assign(updates, permissionFields(req.body))
+    }
+
+    // ABC location is written on its own so every other edit still saves
+    // before migration 291 adds the column; the client only sends it when an
+    // admin changed it.
+    if (abcLoc.value !== undefined) {
+      const { error } = await supabaseAdmin.from('staff')
+        .update({ abc_location_id: abcLoc.value }).eq('id', staffId)
+      if (error) {
+        console.error('[admin/staff PUT] abc location update failed', { staffId, error })
+        return res.status(500).json({ error: 'Failed to save ABC location: ' + error.message })
+      }
     }
 
     if (Object.keys(updates).length > 0) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { resolveAbc, abcLocationOptions } from './abcLocationResolve.js'
+import { resolveAbc } from './abcLocationResolve.js'
 
 const clubs = [
   { name: 'Salem', abcUrl: 'https://abc/salem' },
@@ -14,30 +14,28 @@ const staffLocations = [
 
 test('a passed abc_url (the Portal app) always wins', () => {
   assert.deepEqual(
-    resolveAbc({ paramUrl: 'https://abc/machine', choice: 'Keizer', staffLocations, clubs }),
+    resolveAbc({ paramUrl: 'https://abc/machine', assigned: { name: 'Keizer' }, staffLocations, clubs }),
     { abcUrl: 'https://abc/machine', location: null },
   )
 })
 
-test('browser with no choice uses the primary location, preferring its live link', () => {
-  assert.deepEqual(resolveAbc({ staffLocations, clubs }), { abcUrl: 'https://abc/salem-live', location: 'Salem' })
+test('browser, nothing assigned: their primary location, preferring its live link', () => {
+  assert.deepEqual(resolveAbc({ assigned: null, staffLocations, clubs }), { abcUrl: 'https://abc/salem-live', location: 'Salem' })
 })
 
-test('browser with a choice uses that club, falling back to the club list for its link', () => {
-  assert.deepEqual(resolveAbc({ choice: 'keizer', staffLocations, clubs }), { abcUrl: 'https://abc/keizer', location: 'Keizer' })
+test('browser, admin-assigned club: that club', () => {
+  assert.deepEqual(
+    resolveAbc({ assigned: { name: 'Keizer', abc_url: 'https://abc/keizer-live' }, staffLocations, clubs }),
+    { abcUrl: 'https://abc/keizer-live', location: 'Keizer' },
+  )
 })
 
-test('a choice that is no longer one of their locations falls back to primary', () => {
-  assert.deepEqual(resolveAbc({ choice: 'Eugene', staffLocations, clubs }), { abcUrl: 'https://abc/salem-live', location: 'Salem' })
+test('assigned club with no link from the API falls back to the club list', () => {
+  assert.deepEqual(resolveAbc({ assigned: { name: 'keizer' }, staffLocations, clubs }), { abcUrl: 'https://abc/keizer', location: 'keizer' })
 })
 
-test('no assigned locations: any club can be chosen', () => {
-  assert.deepEqual(resolveAbc({ choice: 'Keizer', staffLocations: [], clubs }), { abcUrl: 'https://abc/keizer', location: 'Keizer' })
-  assert.equal(abcLocationOptions({ staffLocations: [], clubs }).length, 3)
-})
-
-test('a club without an ABC link resolves to no URL', () => {
-  assert.deepEqual(resolveAbc({ choice: 'Eugene', staffLocations: [], clubs }), { abcUrl: null, location: 'Eugene' })
+test('assigned club need not be one of their own locations', () => {
+  assert.deepEqual(resolveAbc({ assigned: { name: 'Eugene' }, staffLocations, clubs }), { abcUrl: null, location: 'Eugene' })
 })
 
 test('nothing to go on resolves to nothing', () => {
