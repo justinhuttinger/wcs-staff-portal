@@ -38,6 +38,7 @@ export function navDestinations(userRole) {
 
 export default function PortalNav({
   active,
+  closable = false,
   onSelect,
   canAnalytics = false,
   onBack,
@@ -181,7 +182,7 @@ export default function PortalNav({
       <header className="shell-top">
         {/* A view opened from Apps/Tools has no destination of its own, so the
             top bar offers the one way back. Destinations never show it. */}
-        {active === null && onBack && (
+        {!closable && active === null && onBack && (
           <button type="button" onClick={onBack} className="shell-back">
             <Icon name="back" size={16} stroke={2.2} />
             Back
@@ -217,6 +218,13 @@ export default function PortalNav({
             </button>
           )}
           <UserMenu name={userName} variant="press" onProfile={onProfile} onSignOut={onSignOut} />
+          {/* WCS: every page but Home gets an × at the far right of the (frozen)
+              top bar, destinations like Calendar included. */}
+          {closable && onBack && (
+            <button type="button" onClick={onBack} className="shell-x" aria-label="Close" title="Close">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" /></svg>
+            </button>
+          )}
         </div>
       </header>
     </>

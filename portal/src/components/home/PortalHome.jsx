@@ -39,6 +39,7 @@ export default function PortalHome({
   onOpenPicker,
   quickActions,
   showLeaderboard = true,
+  onOpenCalendar,
 }) {
   const wcs = theme === 'wcs'
   // WCS: numbers and today's strip add up every club the person has (all
@@ -72,7 +73,7 @@ export default function PortalHome({
   const shortcuts = (pins && pins.length ? pins : tools.slice(0, 6))
 
   // WCS: the same six numbers as the phone Home, each opening its list.
-  const asItems = (list) => list.map(r => ({ id: r.id, name: r.name, detail: [timeLabel(r.time), r.who, r.club].filter(Boolean).join(' · ') }))
+  const asItems = (list) => list.map(r => ({ id: r.id, name: r.name, detail: [timeLabel(r.time), r.who, hc.multi && r.club].filter(Boolean).join(' · ') }))
   const serverList = (key) => (today && Array.isArray(today[key]) ? today[key] : null)
   const kpis = [
     { key: 'memberships', label: 'Memberships sold', items: serverList('memberships'), empty: 'No memberships sold yet today.' },
@@ -108,6 +109,12 @@ export default function PortalHome({
           <p className="home-sub">{sub}</p>
         </div>
         <div className="home-hero__actions">
+          {wcs && hc.clubs.length > 1 && (
+            <div className="home-scope">
+              <span className="home-scope__hint">{hc.multi ? `Adding up ${hc.scopeClubs.length} clubs` : `Just ${hc.label}`}</span>
+              <ClubSwitch clubs={hc.clubs} scope={hc.scope} onChange={hc.setScope} allLabel={hc.clubs.length > 3 ? 'All clubs' : 'All my clubs'} />
+            </div>
+          )}
           <button type="button" className="home-search" onClick={onSearch}>
             <Icon name="search" size={20} />
             <span>What do you need?</span>
@@ -116,12 +123,6 @@ export default function PortalHome({
         </div>
       </section>
 
-      {wcs && hc.clubs.length > 1 && (
-        <div className="home-scope">
-          <ClubSwitch clubs={hc.clubs} scope={hc.scope} onChange={hc.setScope} allLabel={hc.clubs.length > 3 ? 'All clubs' : 'All my clubs'} />
-          <span className="home-scope__hint">{hc.multi ? `Adding up ${hc.scopeClubs.length} clubs` : `Just ${hc.label}`}</span>
-        </div>
-      )}
       {wcs ? (
       <section className="home-stats home-stats--six" aria-label="Today in numbers">
         {kpis.map(k => (
@@ -170,7 +171,7 @@ export default function PortalHome({
             </button>
           </header>
           {wcs ? (
-            <DayStrip rows={rows} loading={loading} showClub={hc.multi} onOpen={() => onSelect('calendar')} emptyText="No tours or Day Ones today." />
+            <DayStrip rows={rows} loading={loading} showClub={hc.multi} onOpen={r => (onOpenCalendar ? onOpenCalendar(r?.clubId ? { id: r.clubId, name: r.club } : null) : onSelect('calendar'))} emptyText="No tours or Day Ones today." />
           ) : loading ? (
             <div className="home-skel" aria-hidden="true"><i /><i /><i /></div>
           ) : rows.length === 0 ? (
@@ -200,7 +201,8 @@ export default function PortalHome({
         </section>
 
         <div className="home-side">
-          {showLeaderboard && (
+          {/* WCS Home has no leaderboard card; the Leaderboard page has it. */}
+          {showLeaderboard && !wcs && (
             <section className="home-card">
               <header className="home-card__head">
                 <h2>Leaderboard</h2>

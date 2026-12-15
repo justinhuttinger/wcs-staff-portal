@@ -17,6 +17,7 @@ const GROUPS = [
   { key: 'tool', label: 'Tools', hint: 'open in the portal' },
   { key: 'report', label: 'Reports', hint: 'one report, straight away' },
   { key: 'analytics', label: 'Analytics', hint: 'one report, straight away' },
+  { key: 'admin', label: 'Admin', hint: 'one admin tool, straight away' },
 ]
 
 const byLabel = (a, b) => (a.label || '').localeCompare(b.label || '', undefined, { sensitivity: 'base' })

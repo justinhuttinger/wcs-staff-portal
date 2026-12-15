@@ -51,6 +51,7 @@ import GlobalProgressBar from './components/GlobalProgressBar'
 import PortalNav, { navDestinations } from './components/PortalNav'
 import UserMenu from './components/UserMenu'
 import PinPicker from './components/PinPicker'
+import { ADMIN_TILES } from './config/adminTiles'
 import CommandPalette from './components/shell/CommandPalette'
 import PortalHome from './components/home/PortalHome'
 import QuickActions from './components/QuickActions'
@@ -102,6 +103,8 @@ export default function App() {
   const locationParam = getParam('location')
 
   const [showAdmin, setShowAdmin] = useState(false)
+  // Admin tool to open straight into (from a pinned Admin shortcut).
+  const [adminSection, setAdminSection] = useState(null)
   const [showCalendar, setShowCalendar] = useState(false)
   const [showReporting, setShowReporting] = useState(false)
   const [showMarketingTracker, setShowMarketingTracker] = useState(false)
@@ -123,6 +126,8 @@ export default function App() {
   const [coachingClient, setCoachingClient] = useState(null)
   const [showGhlScripts, setShowGhlScripts] = useState(false)
   const [showLeaderboard, setShowLeaderboard] = useState(false)
+  // Club a Home appointment was tapped at, so the calendar opens there.
+  const [calendarClub, setCalendarClub] = useState(null)
   const [showCommunicationNotes, setShowCommunicationNotes] = useState(false)
   const [showHR, setShowHR] = useState(false)
   const [showHelpCenter, setShowHelpCenter] = useState(false)
@@ -717,6 +722,8 @@ export default function App() {
   }
 
   function handleBackToPortal() {
+    setCalendarClub(null)
+    setAdminSection(null)
     // Leaving a report: drop its address too, or the left menu keeps
     // Reporting lit while another page is open.
     if (/^#(reporting|analytics)/.test(window.location.hash)) {
@@ -856,9 +863,19 @@ export default function App() {
       open: () => { handleBackToPortal(); window.location.hash = '#analytics/' + r.key; setShowAnalytics(true) },
     })) : []),
   ]
-  // What can be pinned. The WCS side menu also takes single reports, and holds
-  // more than the Press/Athletic top bar has room for.
-  const pinCatalog = wcs ? [...PINNABLE, ...paletteReports] : PINNABLE
+  // Admins: every Admin tool, so one (Staff, say) can be pinned to the side
+  // menu or found from search. Hub stays with its owner.
+  const ADMIN_PEOPLE = new Set(['staff', 'import', 'employee-roster', 'roles-v2', 'paychex'])
+  const adminShortcuts = isAdmin
+    ? ADMIN_TILES.filter(t => t.key !== 'hub' || canHub).map(t => ({
+        key: 'admin:' + t.key, label: t.label, desc: 'Admin' + (t.desc ? ' · ' + t.desc : ''),
+        icon: ADMIN_PEOPLE.has(t.key) ? 'users' : 'gear', kind: 'admin',
+        open: () => { handleBackToPortal(); setAdminSection(t.key); setShowAdmin(true) },
+      }))
+    : []
+  // What can be pinned. The WCS side menu also takes single reports and Admin
+  // tools, and holds more than the Press/Athletic top bar has room for.
+  const pinCatalog = wcs ? [...PINNABLE, ...paletteReports, ...adminShortcuts] : PINNABLE
   const pinMax = wcs ? MAX_PINNED_SIDE : MAX_PINNED
   const pins = pinned
     .map(key => pinCatalog.find(p => p.key === key))
@@ -969,6 +986,7 @@ export default function App() {
       {press ? (
         <PortalNav
           active={activeTab}
+          closable={wcs && !isHome}
           onSelect={selectTab}
           canAnalytics={canAnalytics}
           onBack={handleBackToPortal}
@@ -1046,13 +1064,15 @@ export default function App() {
       </header>
       )}
 
-      <div className="relative z-10 flex-1 flex flex-col">
+      {/* WCS: an opened tool's own header card stays frozen under the top bar
+          while its content scrolls (reports have their own fixed toolbar). */}
+      <div className={'relative z-10 flex-1 flex flex-col' + (press && wcs && !isHome && !showReporting && !showAnalytics ? ' wcs-view' : '')}>
       {showAdmin ? (
-        <Suspense fallback={<p className="loading-card mx-auto block my-6">Loading…</p>}><AdminPanel onBack={() => setShowAdmin(false)} isElectron={isElectron} onLocationChange={(loc) => { setLocationOverride(loc); localStorage.setItem('wcs_location_override', loc) }} userRole={user?.staff?.role} canHub={canHub} /></Suspense>
+        <Suspense fallback={<p className="loading-card mx-auto block my-6">Loading…</p>}><AdminPanel key={adminSection || 'admin'} initialSection={adminSection} onBack={() => { setShowAdmin(false); setAdminSection(null) }} isElectron={isElectron} onLocationChange={(loc) => { setLocationOverride(loc); localStorage.setItem('wcs_location_override', loc) }} userRole={user?.staff?.role} canHub={canHub} /></Suspense>
       ) : showProfile ? (
         <ProfileView user={user} onBackgroundUrlChange={setBackgroundUrl} />
       ) : showCalendar ? (
-        <CalendarView user={user} onBack={() => setShowCalendar(false)} location={location} isAdmin={isAdmin} />
+        <CalendarView key={calendarClub?.id || 'own'} user={user} onBack={() => { setShowCalendar(false); setCalendarClub(null) }} location={location} isAdmin={isAdmin} initialClub={calendarClub} />
       ) : showTrainerAvail ? (
         <TrainerAvailabilityView user={user} onBack={() => setShowTrainerAvail(false)} location={location} isAdmin={seesAllClubs} />
       ) : showGroupX ? (
@@ -1169,6 +1189,7 @@ export default function App() {
             onSelect={selectTab}
             onOpenPicker={() => setShowPinPicker(true)}
             showLeaderboard={!roleAtLeast(user?.staff?.role, 'corporate')}
+            onOpenCalendar={club => { selectTab('calendar'); setCalendarClub(club) }}
           />
         </main>
         ) : (
@@ -1189,7 +1210,7 @@ export default function App() {
           onClose={() => setShowPalette(false)}
           destinations={paletteDestinations}
           catalog={paletteCatalog}
-          reports={[...paletteReports, ...paletteTickets]}
+          reports={[...paletteReports, ...paletteTickets, ...adminShortcuts]}
         />
       )}
 

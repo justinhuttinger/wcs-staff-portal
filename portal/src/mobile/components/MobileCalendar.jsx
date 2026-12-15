@@ -66,9 +66,20 @@ export default function MobileCalendar({ user }) {
   const canCompleteAny = COMPLETE_ANY_ROLES.includes(user?.staff?.role)
   const userEmail = (user?.staff?.email || '').toLowerCase()
 
-  const userLocations = user?.staff?.locations || []
+  // Opened from a Home appointment: start on its club (handed over once via
+  // sessionStorage), offered in the picker even if it is not one of the
+  // person's own clubs.
+  const [handoff] = useState(() => {
+    try {
+      const v = JSON.parse(sessionStorage.getItem('wcs-cal-club') || 'null')
+      sessionStorage.removeItem('wcs-cal-club')
+      return v && v.id && v.name ? v : null
+    } catch { return null }
+  })
+  const ownLocations = user?.staff?.locations || []
+  const userLocations = handoff && !ownLocations.some(l => l.id === handoff.id) ? [...ownLocations, handoff] : ownLocations
   const [selectedLocation, setSelectedLocation] = useState(
-    userLocations.find(l => l.is_primary)?.name || userLocations[0]?.name || 'Salem'
+    handoff?.name || userLocations.find(l => l.is_primary)?.name || userLocations[0]?.name || 'Salem'
   )
   const hasMultipleLocations = userLocations.length > 1
   const locationSlug = selectedLocation.toLowerCase()

@@ -107,7 +107,7 @@ function formatDateTime(iso) {
   return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-export default function CalendarView({ user, onBack, location, isAdmin }) {
+export default function CalendarView({ user, onBack, location, isAdmin, initialClub }) {
   const [tours, setTours] = useState([])
   const [dayOnes, setDayOnes] = useState([])
   const [loading, setLoading] = useState(true)
@@ -126,10 +126,15 @@ export default function CalendarView({ user, onBack, location, isAdmin }) {
   const userEmail = (user?.staff?.email || '').toLowerCase()
   const canCompleteApt = (apt) => canCompleteAny || (apt.assigned_user_email || '').toLowerCase() === userEmail
 
-  const userLocations = user?.staff?.locations || []
+  // Opened from a Home appointment: start on that appointment's club, and
+  // offer it in the picker even if it is not one of the person's own clubs.
+  const ownLocations = user?.staff?.locations || []
+  const userLocations = initialClub?.id && !ownLocations.some(l => l.id === initialClub.id)
+    ? [...ownLocations, initialClub]
+    : ownLocations
   const primaryLoc = userLocations.find(l => l.is_primary) || userLocations[0]
-  const [locationId, setLocationId] = useState(primaryLoc?.id)
-  const [locationName, setLocationName] = useState(primaryLoc?.name || location || 'Salem')
+  const [locationId, setLocationId] = useState(initialClub?.id || primaryLoc?.id)
+  const [locationName, setLocationName] = useState(initialClub?.name || primaryLoc?.name || location || 'Salem')
   const hasMultipleLocations = userLocations.length > 1
   const locationSlug = locationName.toLowerCase()
 

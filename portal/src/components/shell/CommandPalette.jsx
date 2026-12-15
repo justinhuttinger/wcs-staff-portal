@@ -64,6 +64,7 @@ export default function CommandPalette({ open, onClose, destinations, catalog, r
     const reporting = needle ? rank((reports || []).filter(r => r.kind === 'report')) : []
     const analytics = needle ? rank((reports || []).filter(r => r.kind === 'analytics')) : []
     const tickets = needle ? rank((reports || []).filter(r => r.kind === 'ticket')) : []
+    const admin = needle ? rank((reports || []).filter(r => r.kind === 'admin')) : []
     const list = [
       { title: 'Go to', items: go },
       { title: 'Tools', items: needle ? tools : tools.slice(0, 6) },
@@ -71,6 +72,7 @@ export default function CommandPalette({ open, onClose, destinations, catalog, r
       { title: 'Reports', items: reporting },
       { title: 'Analytics', items: analytics },
       { title: 'New ticket', items: tickets },
+      { title: 'Admin', items: admin },
     ].filter(g => g.items.length)
     // With a search typed, the group holding the closest match comes first, so
     // Enter opens "Membership" for "member" rather than a tool that only
