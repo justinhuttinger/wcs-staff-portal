@@ -20,6 +20,7 @@ const crypto = require('crypto')
 const authenticate = require('../middleware/auth')
 const { supabaseAdmin } = require('../services/supabase')
 const { getStaffGoogleAccessToken } = require('../services/googleUserToken')
+const delegated = require('../services/googleDelegated')
 const { pacificToday } = require('../lib/pacificDay')
 const { shapeEvent } = require('../lib/calendarEvent')
 
@@ -53,6 +54,7 @@ function consumeState(state) {
 
 // GET /google-calendar/status
 router.get('/status', authenticate, async (req, res) => {
+  if (delegated.isConfigured() && req.staff.email) return res.json({ connected: true, email: req.staff.email, automatic: true })
   try {
     const { data, error } = await supabaseAdmin
       .from('staff_google_tokens')
@@ -135,12 +137,26 @@ router.get('/callback', async (req, res) => {
 
 // GET /google-calendar/today — the caller's events for today (Pacific).
 router.get('/today', authenticate, async (req, res) => {
-  let token
-  try {
-    token = await getStaffGoogleAccessToken(req.staff.id)
-  } catch (err) {
-    if (err.notConnected) return res.json({ connected: false, events: [] })
-    return res.status(500).json({ error: err.message })
+  // Viewing the portal as someone else never shows their private calendar.
+  if (req.impersonating) return res.json({ connected: true, events: [], impersonating: true })
+  // First choice: the admin-approved service account, so nobody has to connect
+  // anything. If it is not set up, or this person is outside the Workspace
+  // domain, fall back to a calendar they connected themselves.
+  let token = null
+  if (delegated.isConfigured() && req.staff.email) {
+    try {
+      token = { accessToken: await delegated.getDelegatedAccessToken(req.staff.email, CAL_SCOPE), email: req.staff.email }
+    } catch (err) {
+      if (!err.notInDomain) console.error('[google-calendar] delegated token failed:', err.code || err.message)
+    }
+  }
+  if (!token) {
+    try {
+      token = await getStaffGoogleAccessToken(req.staff.id)
+    } catch (err) {
+      if (err.notConnected) return res.json({ connected: false, events: [] })
+      return res.status(500).json({ error: err.message })
+    }
   }
   try {
     const { startISO, endISO, date } = pacificToday()
