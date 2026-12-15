@@ -9,7 +9,6 @@ const LOCAL = {
   background: { kind: 'location', value: '' }, backgroundDim: 60,
   pinned: [],
   analyticsFavorites: [],
-  abcLocation: 'Keizer',
 }
 
 test('a saved server row wins over everything', () => {
@@ -107,9 +106,4 @@ test('a stale non-hex org-default accent (left over from a retired accent featur
   const r = resolveHydration({ remote: {}, orgDefault: { theme: 'classic', accent: 'signal_red' }, local: LOCAL })
   assert.equal(r.prefs.accent, 'signal_red')
   assert.equal(normalizeAccent(r.prefs.accent), normalizeAccent(undefined))
-})
-
-test('the chosen ABC location is personal: kept from this browser, never from the org default', () => {
-  const r = resolveHydration({ remote: null, orgDefault: { theme: 'wp', abcLocation: 'Salem' }, local: LOCAL })
-  assert.equal(r.prefs.abcLocation, 'Keizer')
 })
