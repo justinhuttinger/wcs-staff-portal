@@ -740,6 +740,9 @@ export default function App() {
     setShowTill(false)
     setShowCoaching(false)
     setCoachingClient(null)
+    // Training's own Back button is .redundant-back (hidden), so the shared
+    // Home / nav is the only way out: it has to close Training too.
+    setShowTraining(false)
     setShowGhlScripts(false)
     setShowReporting(false)
     setShowMarketingTracker(false)
