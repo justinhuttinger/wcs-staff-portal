@@ -17,15 +17,16 @@ export default function BrandSheet({ title, eyebrow, items, empty, note, action,
       <button type="button" className="b-sheet__scrim" aria-label="Close" onClick={onClose} />
       <div className="b-sheet__panel">
         <div className="b-sheet__grip" />
+        <button type="button" className="b-sheet__x" onClick={onClose} aria-label="Close" title="Close">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
+        </button>
         <div className="b-sheet__head">
           <div>
             {eyebrow && <p className="b-eyebrow">{eyebrow}</p>}
-            <h2 className="b-display b-sheet__title">{title}</h2>
+            <h2 className="b-display b-sheet__title">
+              {title} <span className="b-sheet__count">{items ? items.length : '–'}</span>
+            </h2>
           </div>
-          <span className="b-sheet__count">{items ? items.length : '–'}</span>
-          <button type="button" className="b-sheet__x" onClick={onClose} aria-label="Close" title="Close">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
-          </button>
         </div>
         {items && items.length > 0 ? (
           <ol className="b-rows b-sheet__list">
