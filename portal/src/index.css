@@ -2252,3 +2252,14 @@ label:hover > .lms-only { opacity: 1; }
   }
   [data-theme='wcs'] .shell-top { background: rgb(246 246 244); }
 }
+
+/* ── WCS Home apps row: logos sit on a white circle like the Apps board,
+   never in the black letter box. */
+[data-theme='wcs'] .home-app .home-letter {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: #fff; color: var(--color-wcs-red);
+  border: 1px solid var(--b-border, #e4e4e0);
+}
+[data-theme='wcs'] .home-app img.home-letter {
+  padding: 6px; object-fit: contain; box-sizing: border-box;
+}
