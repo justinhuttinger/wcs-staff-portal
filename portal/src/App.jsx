@@ -59,13 +59,15 @@ import { getPinned, setPinned, togglePin, PINNED_EVENT } from './lib/pinnedTabs'
 import { swapTicketsForHub, HUB_PIN_SWAP_KEY } from './lib/hubPin'
 import { useOpenTicketCount } from './lib/useOpenTicketCount'
 import { hydrateUiPrefs, startUiPrefsSync } from './lib/uiPrefs'
+import { getAbcLocation, ABC_LOCATION_EVENT } from './lib/abcLocation'
+import { resolveAbc } from './lib/abcLocationResolve'
 import { appsForLocation } from './lib/apps'
 import { roleAtLeast } from './lib/roles'
 import WhatsNew from './components/WhatsNew'
 import { getMe, getToken, clearToken, setToken, api, onAuthExpired, logout, setImpersonateId, getTiles } from './lib/api'
 import { logEvent } from './lib/audit'
 import { useForceRefresh } from './lib/useForceRefresh'
-import { LOCATION_BACKGROUNDS } from './config/locations'
+import { LOCATION_BACKGROUNDS, CLUBS } from './config/locations'
 
 
 function getParam(key) {
@@ -234,6 +236,15 @@ export default function App() {
     const onChange = () => setBgPrefs(getBackgroundPrefs())
     window.addEventListener(THEME_EVENT, onChange)
     return () => window.removeEventListener(THEME_EVENT, onChange)
+  }, [])
+
+  // The Profile page's ABC location, live so the ABC tile follows a change
+  // without a reload.
+  const [abcChoice, setAbcChoice] = useState(getAbcLocation)
+  useEffect(() => {
+    const onChange = () => setAbcChoice(getAbcLocation())
+    window.addEventListener(ABC_LOCATION_EVENT, onChange)
+    return () => window.removeEventListener(ABC_LOCATION_EVENT, onChange)
   }, [])
 
   // Pins can also change in another tab of the same browser; the event keeps
@@ -511,6 +522,11 @@ export default function App() {
     ? (locationParam || user?.staff?.locations?.find(l => l.is_primary)?.name || 'Salem')
     : (locationOverride || locationParam || user?.staff?.locations?.find(l => l.is_primary)?.name || 'Salem')
 
+  // Which ABC link the ABC tile opens. The Portal app passes the machine's own
+  // link as ?abc_url= and that always wins; in a plain browser it is the
+  // person's chosen ABC location, else their primary club.
+  const abc = resolveAbc({ paramUrl: abcUrl, choice: abcChoice, staffLocations: user?.staff?.locations, clubs: CLUBS })
+
   // Preload background image for instant display
   useEffect(() => {
     const bg = LOCATION_BACKGROUNDS[location.toLowerCase()]
@@ -756,7 +772,7 @@ export default function App() {
   // gates the data too, but the tab should not be there in the first place.
   const canMedia = (user?.visible_tools || []).includes('drive')
   const PINNABLE = [
-    ...appsForLocation({ location, abcUrl }).map(t => ({
+    ...appsForLocation({ location, abcUrl: abc.abcUrl, abcLocation: abc.location }).map(t => ({
       key: 'app:' + t.id, kind: 'app', label: t.label, desc: t.description, url: t.url, icon: t.icon,
     })),
     // Board apps that are not in tools.json.
@@ -1134,7 +1150,7 @@ export default function App() {
         </main>
         ) : (
         <main className={`flex-1 flex items-start pt-1 pb-12${press ? ' press-single' : ''}`}>
-          <ToolGrid live={wcs ? toolLive : undefined} only={press ? (boardMode === 'apps' ? 'apps' : 'tools') : undefined} exclude={press ? NAV_OWNED_TILES : undefined} driveInTools={press} abcUrl={abcUrl} location={location} visibleTools={user.visible_tools} locationId={user.staff.locations?.find(l => l.is_primary)?.id} onCalendar={() => setShowCalendar(true)} onTrainerAvail={() => setShowTrainerAvail(true)} onLeaderboard={() => setShowLeaderboard(true)} onHR={() => setShowHR(true)} onHelpCenter={() => setShowHelpCenter(true)} onTicketsBoard={() => setShowTicketsBoard(true)} onDrive={() => setShowDriveHub(true)} onCommunicationNotes={() => setShowCommunicationNotes(true)} onReporting={() => { window.location.hash = '#reporting'; setShowReporting(true) }} onMarketingSection={openMarketing} onEventCalendar={() => setShowEventCalendar(true)} onMemos={() => setShowMemos(true)} onInventory={() => setShowInventory(true)} onReceipts={canReceipts ? () => setShowReceipts(true) : undefined} onForms={() => setShowForms(true)} onQuizzes={() => setShowQuizzes(true)} onNps={() => setShowNps(true)} onGroupX={() => setShowGroupX(true)} onFacility={() => setShowFacility(true)} onTill={() => setShowTill(true)} onCoaching={() => setShowCoaching(true)} onTraining={() => setShowTraining(true)} onGhlScripts={() => setShowGhlScripts(true)} onAdsManager={() => setShowAdsManager(true)} onWorkflowTransfer={canWorkflowTransfer ? () => setShowWorkflowTransfer(true) : undefined} onHub={canHub ? () => setShowHub(true) : undefined} onProjects={canProjects ? () => setShowProjects(true) : undefined} userRole={user.staff?.role} userName={user.staff?.display_name || user.staff?.first_name || ''} marketingAddon={!!user.staff?.marketing_addon} marketingCaps={mAccess} customReports={user.staff?.custom_reports || []} />
+          <ToolGrid live={wcs ? toolLive : undefined} only={press ? (boardMode === 'apps' ? 'apps' : 'tools') : undefined} exclude={press ? NAV_OWNED_TILES : undefined} driveInTools={press} abcUrl={abc.abcUrl} abcLocation={abc.location} location={location} visibleTools={user.visible_tools} locationId={user.staff.locations?.find(l => l.is_primary)?.id} onCalendar={() => setShowCalendar(true)} onTrainerAvail={() => setShowTrainerAvail(true)} onLeaderboard={() => setShowLeaderboard(true)} onHR={() => setShowHR(true)} onHelpCenter={() => setShowHelpCenter(true)} onTicketsBoard={() => setShowTicketsBoard(true)} onDrive={() => setShowDriveHub(true)} onCommunicationNotes={() => setShowCommunicationNotes(true)} onReporting={() => { window.location.hash = '#reporting'; setShowReporting(true) }} onMarketingSection={openMarketing} onEventCalendar={() => setShowEventCalendar(true)} onMemos={() => setShowMemos(true)} onInventory={() => setShowInventory(true)} onReceipts={canReceipts ? () => setShowReceipts(true) : undefined} onForms={() => setShowForms(true)} onQuizzes={() => setShowQuizzes(true)} onNps={() => setShowNps(true)} onGroupX={() => setShowGroupX(true)} onFacility={() => setShowFacility(true)} onTill={() => setShowTill(true)} onCoaching={() => setShowCoaching(true)} onTraining={() => setShowTraining(true)} onGhlScripts={() => setShowGhlScripts(true)} onAdsManager={() => setShowAdsManager(true)} onWorkflowTransfer={canWorkflowTransfer ? () => setShowWorkflowTransfer(true) : undefined} onHub={canHub ? () => setShowHub(true) : undefined} onProjects={canProjects ? () => setShowProjects(true) : undefined} userRole={user.staff?.role} userName={user.staff?.display_name || user.staff?.first_name || ''} marketingAddon={!!user.staff?.marketing_addon} marketingCaps={mAccess} customReports={user.staff?.custom_reports || []} />
         </main>
         )
       )}

@@ -26,12 +26,14 @@ export function resolveAppUrl(tool, { abcUrl, location } = {}) {
  * The app list for one club, URLs already resolved.
  * Milwaukie is the exception: it runs Zoho rather than Gmail.
  */
-export function appsForLocation({ location, abcUrl } = {}) {
+export function appsForLocation({ location, abcUrl, abcLocation } = {}) {
   const isMilwaukie = (location || '').toLowerCase() === 'milwaukie'
   return allTools
     .filter(t => APP_IDS.includes(t.id))
     .map(t => (isMilwaukie && t.id === 'gmail'
       ? { ...t, label: 'Zoho Mail', description: 'Email', icon: 'zohomail', url: 'https://www.zoho.com/mail/login.html' }
       : t))
-    .map(t => ({ ...t, url: resolveAppUrl(t, { abcUrl, location }) }))
+    // ABC can point at a different club than the portal's own (the person's
+    // chosen ABC location in a browser; see lib/abcLocationResolve.js).
+    .map(t => ({ ...t, url: resolveAppUrl(t, { abcUrl, location: abcLocation || location }) }))
 }

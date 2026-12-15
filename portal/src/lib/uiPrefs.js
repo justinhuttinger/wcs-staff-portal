@@ -18,6 +18,7 @@
 import { getPrefs, setPrefs, THEME_EVENT, getBackgroundPrefs, setBackgroundPrefs } from './theme'
 import { getPinned, setPinned, PINNED_EVENT } from './pinnedTabs'
 import { getFavorites, setFavorites, FAVORITES_EVENT } from './analyticsFavorites'
+import { getAbcLocation, setAbcLocation, ABC_LOCATION_EVENT } from './abcLocation'
 import { getUiPreferences, saveUiPreferences, getAppSettings } from './api'
 import { resolveHydration } from './uiPrefsResolve'
 
@@ -55,6 +56,8 @@ function snapshot() {
     // PUT /ui-preferences replaces the row whole, so a key left out here is a
     // key the next theme change silently deletes off the server.
     analyticsFavorites: getFavorites(),
+    // Which club's ABC link opens in a plain browser ('' = primary location).
+    abcLocation: getAbcLocation(),
   }
 }
 
@@ -113,6 +116,7 @@ export async function hydrateUiPrefs() {
     setBackgroundPrefs({ background: prefs.background, backgroundDim: prefs.backgroundDim })
     setPinned(Array.isArray(prefs.pinned) ? prefs.pinned : [])
     setFavorites(Array.isArray(prefs.analyticsFavorites) ? prefs.analyticsFavorites : [])
+    setAbcLocation(typeof prefs.abcLocation === 'string' ? prefs.abcLocation : '')
   } finally {
     applyingFromServer = false
   }
@@ -163,4 +167,5 @@ export function startUiPrefsSync() {
   window.addEventListener(THEME_EVENT, schedulePush)
   window.addEventListener(PINNED_EVENT, schedulePush)
   window.addEventListener(FAVORITES_EVENT, schedulePush)
+  window.addEventListener(ABC_LOCATION_EVENT, schedulePush)
 }
