@@ -7,10 +7,12 @@ import { LOCATION_OPTIONS } from '../config/locations'
 
 const KINDS = [
   { key: 'graphic_design', label: 'Graphic Design' },
+  { key: 'photo', label: 'Photo' },
   { key: 'media', label: 'Media / Video' },
   { key: 'print', label: 'Print' },
   { key: 'social', label: 'Social' },
   { key: 'web', label: 'Web' },
+  { key: 'event_support', label: 'Event Support' },
   { key: 'other', label: 'Other' },
 ]
 const KIND_LABEL = Object.fromEntries(KINDS.map(k => [k.key, k.label]))

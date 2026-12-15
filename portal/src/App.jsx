@@ -41,6 +41,10 @@ import { canUseWorkflowTransfer } from './config/workflowTransfer'
 import { canUseHub } from './config/followUps'
 import HubView from './components/hub/HubView'
 import ProjectsView from './components/projects/ProjectsView'
+// Marketing instance (owner-only) loads on first use, like Admin.
+const MarketingInstance = lazy(() => import('./components/marketing/MarketingInstance'))
+import InstanceSwitcher from './components/InstanceSwitcher'
+import { readInstance, saveInstance, canUseMarketingInstance } from './config/instances'
 import { canUseProjects } from './config/projects'
 // Side effect: picks the GHL session out of #open/workflowTransfer?ghl=...
 // and wipes it from the address bar before anything else reads the hash.
@@ -157,6 +161,8 @@ export default function App() {
   const [projectsTaskId, setProjectsTaskId] = useState(null)
   const [showAnalytics, setShowAnalytics] = useState(false)
   const [showProfile, setShowProfile] = useState(false)
+  // Which portal instance is showing: 'ops' (this shell) or 'marketing'.
+  const [instance, setInstance] = useState(readInstance)
   const [savePrompt, setSavePrompt] = useState(null)
   const [locationOverride, setLocationOverride] = useState(() => localStorage.getItem('wcs_location_override') || '')
   // Press theme swaps the classic header for a persistent top nav (PortalNav).
@@ -714,6 +720,38 @@ export default function App() {
     )
   }
 
+  function switchInstance(key) {
+    handleBackToPortal()
+    saveInstance(key)
+    if (window.location.hash) history.replaceState(null, '', window.location.pathname + window.location.search)
+    // The Marketing shell shares the collapsed-menu setting; pick up any change.
+    try { setNavCollapsed(localStorage.getItem('wcs-nav-collapsed') === '1') } catch { /* private mode */ }
+    setInstance(key)
+  }
+
+  // Marketing instance: its own shell. Only for the owner list; anyone else
+  // with a stale saved choice just gets the ops portal.
+  if (instance === 'marketing' && canUseMarketingInstance(user?.staff)) {
+    return (
+      <>
+        {user?.impersonating?.active && (
+          <div className="sticky top-0 z-[100] flex items-center justify-center gap-3 bg-wcs-red text-white text-sm font-semibold px-4 py-2">
+            <span>Viewing as {user.impersonating.target.name} — read-only</span>
+          </div>
+        )}
+        <GlobalProgressBar />
+        <Suspense fallback={<p className="loading-card mx-auto block my-6">Loading Marketing…</p>}>
+          <MarketingInstance
+            user={user}
+            onSwitchInstance={switchInstance}
+            onSignOut={handleLogout}
+            onProfile={() => { switchInstance('ops'); window.location.hash = '#profile'; setShowProfile(true) }}
+          />
+        </Suspense>
+      </>
+    )
+  }
+
   const isHome = !showAdmin && !showCalendar && !showTrainerAvail && !showGroupX && !showFacility && !showTill && !showCoaching && !showTraining && !showGhlScripts && !showTicketsBoard && !showHelpCenter && !showDrive && !showDriveHub && !showMediaLibrary && !showHR && !showCommunicationNotes && !showLeaderboard && !showReporting && !showMarketingTracker && !showEventCalendar && !showMemos && !showInventory && !showReceipts && !showForms && !showQuizzes && !showNps && !showAdsManager && !showWorkflowTransfer && !showHub && !showProjects && !showAnalytics && !showProfile
 
   function exitImpersonation() {
@@ -1004,7 +1042,7 @@ export default function App() {
           location={location}
           isAdmin={isAdmin}
           userRole={user?.staff?.role}
-          rightSlot={<WhatsNew user={user} bgImage={null} />}
+          rightSlot={<><InstanceSwitcher staff={user?.staff} current="ops" onChange={switchInstance} /><WhatsNew user={user} bgImage={null} /></>}
           points={
             // Rank and points used to sit in the board's banner strip, which
             // Press drops. Same audience as that strip and as Quick Actions:
@@ -1040,6 +1078,7 @@ export default function App() {
           <h1 className={`text-2xl font-black tracking-[-0.5px] ${bgImage ? 'text-white' : 'text-text-primary'}`}>Portal</h1>
         </div>
         <div className="flex items-center gap-4">
+          <InstanceSwitcher staff={user?.staff} current="ops" onChange={switchInstance} variant={bgImage ? 'photo' : 'press'} />
           <WhatsNew user={user} bgImage={bgImage} />
           {isAdmin && (
             <button

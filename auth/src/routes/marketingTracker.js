@@ -502,7 +502,7 @@ router.delete('/:id', async (req, res) => {
 // Internal requests (graphic design, media, print, etc.). Visible to all
 // marketing users — not location-scoped like efforts.
 
-const NEED_KINDS = new Set(['graphic_design', 'media', 'print', 'social', 'web', 'other'])
+const NEED_KINDS = new Set(['graphic_design', 'photo', 'media', 'print', 'social', 'web', 'event_support', 'other'])
 const NEED_STATUSES = new Set(['open', 'in_progress', 'done'])
 const NEED_PRIORITIES = new Set(['low', 'normal', 'high'])
 const sstr = (v, max = 2000) => (typeof v === 'string' ? v.trim().slice(0, max) : null)
