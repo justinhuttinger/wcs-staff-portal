@@ -2263,3 +2263,26 @@ label:hover > .lms-only { opacity: 1; }
 [data-theme='wcs'] .home-app img.home-letter {
   padding: 6px; object-fit: contain; box-sizing: border-box;
 }
+
+/* ── Pin picker: search, filter tabs, and a scrolling list so a long catalog
+   (every app, tool and report) still fits on screen. */
+.pin-picker { max-width: 34rem; max-height: min(720px, calc(100vh - 80px)); display: flex; flex-direction: column; }
+.pin-picker__search {
+  display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; margin-bottom: 10px;
+  border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text-muted);
+}
+.pin-picker__search:focus-within { border-color: var(--color-text-primary); }
+.pin-picker__search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: 500 14px 'Inter', sans-serif; color: var(--color-text-primary); }
+.pin-picker__search button { border: 0; background: none; font-size: 18px; line-height: 1; color: var(--color-text-muted); cursor: pointer; }
+.pin-picker__tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.pin-picker__tabs button {
+  height: 30px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--color-border);
+  background: var(--color-surface); font: 600 12.5px 'Inter', sans-serif; color: var(--color-text-muted); cursor: pointer;
+}
+.pin-picker__tabs button:hover { color: var(--color-text-primary); border-color: var(--color-text-primary); }
+.pin-picker__tabs button.is-on { background: var(--color-text-primary); border-color: var(--color-text-primary); color: #fff; }
+.pin-picker__body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -4px; padding: 0 4px; }
+.pin-picker__empty { margin: 16px 0; text-align: center; font-size: 14px; color: var(--color-text-muted); }
+[data-theme='wcs'] .pin-picker { border-radius: 16px; }
+.pin-picker > * { flex: none; }
+.pin-picker > .pin-picker__body { flex: 1 1 auto; }
