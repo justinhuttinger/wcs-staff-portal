@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTodayBoard, timeLabel, ordinal } from '../../lib/useTodayBoard'
 import useHomeToday from '../../lib/useHomeToday'
 import BrandSheet from './BrandSheet'
+import { toolGlyph } from '../../lib/toolGlyphs'
 
 // The WCS theme's phone Home, laid out like the member app's: logo and an
 // account menu up top, a welcome over the name, six of today's numbers (each
@@ -50,6 +51,20 @@ function AccountMenu({ staff, location, onLogout, navigate }) {
         </div>
       )}
     </div>
+  )
+}
+
+// Two-tone icon in the tool's own colour on a white circle, like the desktop
+// Tools page; a tile with no entry in toolGlyphs keeps its own icon.
+function TileIcon({ label, icon }) {
+  const g = toolGlyph(label)
+  if (!g) return <span className="b-tile__icon">{icon}</span>
+  return (
+    <span className="b-tile__icon has-glyph">
+      <svg viewBox="0 0 256 256" fill={g.c} aria-hidden="true">
+        {g.p.map(([d, faint], i) => <path key={i} d={d} opacity={faint ? 0.2 : undefined} />)}
+      </svg>
+    </span>
   )
 }
 
@@ -169,7 +184,7 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
         <div className="b-tiles">
           {tiles.map(t => (
             <button key={t.route || t.label} type="button" className="b-tile" onClick={() => navigate(t.route)}>
-              <span className="b-tile__icon">{t.icon}</span>
+              <TileIcon label={t.label} icon={t.icon} />
               <span className="b-tile__label">{t.label}</span>
               {t.desc && <span className="b-tile__desc">{t.desc}</span>}
             </button>
