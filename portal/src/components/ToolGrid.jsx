@@ -5,6 +5,7 @@ import ActionPopup from './ActionPopup'
 import { getTheme, THEME_EVENT, usesTopNav } from '../lib/theme'
 import { appsForLocation } from '../lib/apps'
 import { ROLE_LEVELS } from '../lib/roles'
+import { toolGlyph } from '../lib/toolGlyphs'
 import { getTiles, getDayOneTrackerAppointments, getTours, getLeaderboard, getAppSettings } from '../lib/api'
 
 // Shared Drive uses an inline icon path in the main layout; mirror it here so
@@ -86,6 +87,7 @@ function toolGroupOf(label) {
 
 function SvgTileButton({ onClick, href, iconPath, label, desc, badge, star, last, live }) {
   const Tag = href ? 'a' : 'button'
+  const glyph = toolGlyph(label)
   const handleClick = href
     ? (e) => {
         if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
@@ -109,10 +111,16 @@ function SvgTileButton({ onClick, href, iconPath, label, desc, badge, star, last
           {badge}
         </span>
       )}
-      <div className="portal-tile__icon flex items-center justify-center w-12 h-12 rounded-full bg-bg transition-all duration-200">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-7 h-7">
+      <div className={`portal-tile__icon flex items-center justify-center w-12 h-12 rounded-full bg-bg transition-all duration-200${glyph ? ' has-glyph' : ''}`}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="portal-tile__line w-7 h-7">
           <path strokeLinecap="round" strokeLinejoin="round" d={iconPath} />
         </svg>
+        {/* WCS only (CSS shows it): a two-tone icon in the tool's own colour */}
+        {glyph && (
+          <svg viewBox="0 0 256 256" fill={glyph.c} className="portal-tile__glyph" aria-hidden="true">
+            {glyph.p.map(([d, faint], i) => <path key={i} d={d} opacity={faint ? 0.2 : undefined} />)}
+          </svg>
+        )}
       </div>
       <div className="portal-tile__text text-center min-w-0">
         {/* line-clamp-2 truncates a long custom tile name with an ellipsis
