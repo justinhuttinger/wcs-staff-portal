@@ -25,12 +25,18 @@ test('mergeToday drops other days and rows without a time', () => {
   assert.equal(rows.length, 0)
 })
 
-test('withState marks past, next and later; in-progress stays next for an hour', () => {
-  const rows = [{ time: at(8) }, { time: at(10) }, { time: at(13) }]
-  const now = new Date(2026, 11, 11, 10, 40).getTime()
-  assert.deepEqual(withState(rows, now).map(r => r.state), ['past', 'next', 'later'])
-  const later = new Date(2026, 11, 11, 11, 5).getTime()
-  assert.deepEqual(withState(rows, later).map(r => r.state), ['past', 'past', 'next'])
+const st = (rows, h, m) => withState(rows, new Date(2026, 11, 11, h, m).getTime()).map(r => r.state)
+
+test('withState: a tour lasts 15 min, a Day One an hour', () => {
+  const rows = [{ type: 'tour', time: at(16) }, { type: 'dayone', time: at(16) }, { type: 'tour', time: at(19) }]
+  assert.deepEqual(st(rows, 16, 10), ['live', 'live', 'next'])
+  assert.deepEqual(st(rows, 16, 20), ['past', 'live', 'next'])
+  assert.deepEqual(st(rows, 17, 0), ['past', 'past', 'next'])
+})
+
+test('withState: everything within 30 min of the first upcoming is next', () => {
+  const rows = [{ type: 'tour', time: at(17) }, { type: 'dayone', time: at(17) }, { type: 'tour', time: at(17, 30) }, { type: 'tour', time: at(17, 45) }]
+  assert.deepEqual(st(rows, 16, 0), ['next', 'next', 'next', 'later'])
 })
 
 test('ordinal', () => {

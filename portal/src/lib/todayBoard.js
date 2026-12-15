@@ -41,16 +41,30 @@ export function mergeToday(tours, dayOnes, today = localDateStr()) {
   return rows
 }
 
-/** Mark each row past / next / later relative to `now`. */
+// How long each kind of appointment runs (the calendar's booked slot can be
+// longer than the appointment itself, so it isn't used).
+export const DEFAULT_MINUTES = { tour: 15, dayone: 60 }
+// Everything still to come that starts within this long of the first upcoming
+// appointment is "next" too, so two bookings at 5:00 are both flagged.
+export const NEXT_WINDOW_MIN = 30
+
+function endOf(r) {
+  return new Date(r.time).getTime() + (DEFAULT_MINUTES[r.type] ?? 60) * 60 * 1000
+}
+
+/**
+ * Mark each row past / live / next / later relative to `now`.
+ * - live: started and not yet over (a tour runs 15 min, a Day One an hour).
+ * - next: not started, and starts within 30 min of the first one still to come.
+ */
 export function withState(rows, now = Date.now()) {
-  let nextSeen = false
+  const upcoming = rows.map(r => new Date(r.time).getTime()).filter(t => t > now)
+  const firstUp = upcoming.length ? Math.min(...upcoming) : null
   return rows.map(r => {
-    // An appointment counts as "now" for its first hour, so the one in
-    // progress stays the highlighted row rather than flipping to past the
-    // minute it starts.
     const t = new Date(r.time).getTime()
-    if (t + 60 * 60 * 1000 < now) return { ...r, state: 'past' }
-    if (!nextSeen) { nextSeen = true; return { ...r, state: 'next' } }
+    if (endOf(r) <= now) return { ...r, state: 'past' }
+    if (t <= now) return { ...r, state: 'live' }
+    if (firstUp != null && t - firstUp <= NEXT_WINDOW_MIN * 60 * 1000) return { ...r, state: 'next' }
     return { ...r, state: 'later' }
   })
 }
