@@ -229,6 +229,9 @@ export default function MarketingNeeds() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
+  const [kindFilter, setKindFilter] = useState([])
+  const [clubFilter, setClubFilter] = useState('')
+  const [query, setQuery] = useState('')
   const [showModal, setShowModal] = useState(false)
   const [detail, setDetail] = useState(null)
 
@@ -238,12 +241,31 @@ export default function MarketingNeeds() {
   }
   useEffect(() => { load() }, [])
 
-  const visible = useMemo(() => statusFilter ? needs.filter(n => n.status === statusFilter) : needs, [needs, statusFilter])
+  // Every filter but its own, so each chip's count says what clicking it would show.
+  const matches = (n, skip) => {
+    if (skip !== 'status' && statusFilter && n.status !== statusFilter) return false
+    if (skip !== 'kind' && kindFilter.length && !kindFilter.includes(n.kind)) return false
+    if (clubFilter && !(n.locations || []).includes(clubFilter)) return false
+    if (query) {
+      const q = query.toLowerCase()
+      if (!`${n.title} ${n.description || ''} ${n.requested_by_name || ''} ${n.assignee_name || ''}`.toLowerCase().includes(q)) return false
+    }
+    return true
+  }
+  const visible = useMemo(() => needs.filter(n => matches(n)), [needs, statusFilter, kindFilter, clubFilter, query])
   const counts = useMemo(() => {
-    const c = { open: 0, in_progress: 0, done: 0 }
-    for (const n of needs) c[n.status] = (c[n.status] || 0) + 1
+    const c = { all: 0 }
+    for (const n of needs) if (matches(n, 'status')) { c.all++; c[n.status] = (c[n.status] || 0) + 1 }
     return c
-  }, [needs])
+  }, [needs, kindFilter, clubFilter, query])
+  const kindCounts = useMemo(() => {
+    const c = {}
+    for (const n of needs) if (matches(n, 'kind')) c[n.kind] = (c[n.kind] || 0) + 1
+    return c
+  }, [needs, statusFilter, clubFilter, query])
+  const toggleKind = (k) => setKindFilter(list => list.includes(k) ? list.filter(x => x !== k) : [...list, k])
+  const filtered = statusFilter || kindFilter.length || clubFilter || query
+  const chip = (on) => `px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${on ? 'bg-wcs-red text-white border-wcs-red' : 'bg-bg text-text-muted border-border hover:text-text-primary'}`
 
   return (
     <div className="space-y-4">
@@ -251,22 +273,43 @@ export default function MarketingNeeds() {
 
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-1.5 flex-wrap">
-          <button onClick={() => setStatusFilter('')}
-            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${!statusFilter ? 'bg-wcs-red text-white border-wcs-red' : 'bg-bg text-text-muted border-border hover:text-text-primary'}`}>All ({needs.length})</button>
+          <button onClick={() => setStatusFilter('')} className={chip(!statusFilter)}>All ({counts.all})</button>
           {STATUSES.map(s => (
             <button key={s.key} onClick={() => setStatusFilter(f => f === s.key ? '' : s.key)}
               className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${statusFilter === s.key ? 'bg-wcs-red text-white border-wcs-red' : s.cls + ' hover:opacity-80'}`}>
               {s.label} ({counts[s.key] || 0})</button>
           ))}
         </div>
-        <button onClick={() => setShowModal(true)} className={btnPrimary}>+ New Request</button>
+        <div className="flex items-center gap-2">
+          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search requests" aria-label="Search requests"
+            className="px-3 py-1.5 rounded-lg border border-border bg-bg text-xs text-text-primary focus:outline-none focus:border-wcs-red w-44" />
+          <select value={clubFilter} onChange={e => setClubFilter(e.target.value)} aria-label="Club"
+            className="px-2 py-1.5 rounded-lg border border-border bg-bg text-xs text-text-primary focus:outline-none focus:border-wcs-red">
+            <option value="">All clubs</option>
+            {LOCATION_OPTIONS.filter(o => o.slug !== 'all').map(o => <option key={o.slug} value={o.slug}>{o.label}</option>)}
+          </select>
+          <button onClick={() => setShowModal(true)} className={btnPrimary}>+ New Request</button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1.5 flex-wrap">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted mr-1">Type</span>
+        <button onClick={() => setKindFilter([])} className={chip(kindFilter.length === 0)}>Every type</button>
+        {KINDS.map(k => (
+          <button key={k.key} onClick={() => toggleKind(k.key)} className={chip(kindFilter.includes(k.key))}>
+            {k.label} ({kindCounts[k.key] || 0})</button>
+        ))}
+        {filtered && (
+          <button onClick={() => { setStatusFilter(''); setKindFilter([]); setClubFilter(''); setQuery('') }}
+            className="ml-1 text-[11px] font-semibold text-wcs-red hover:underline">Clear filters</button>
+        )}
       </div>
 
       <div className="bg-surface border border-border rounded-xl overflow-hidden">
         {loading ? (
           <p className="text-sm text-text-muted p-6 text-center">Loading requests...</p>
         ) : visible.length === 0 ? (
-          <p className="text-sm text-text-muted p-8 text-center">No requests{statusFilter ? ' in this status' : ' yet'}. Add one for graphic design, media, print, and more.</p>
+          <p className="text-sm text-text-muted p-8 text-center">No requests{filtered ? ' match these filters' : ' yet'}. Add one for graphic design, media, print, and more.</p>
         ) : (
           <div className="divide-y divide-border/50">
             {visible.map(n => {

@@ -2,22 +2,34 @@ import { useEffect, useState } from 'react'
 import { marketingHub } from '../../lib/api'
 import MetaAdsView from '../MetaAdsView'
 import GoogleMarketingView from '../GoogleMarketingView'
+import EmailMarketingReport from '../reports/EmailMarketingReport'
+import { LeadsReport, WebsiteLeadsReport, WebJoinsReport } from './LeadsReports'
 import { PageHeader, Stat, ErrorNote, Tabs, RangePicker, rangeFor, BarList, PaceBar, cardCls, fmtMoney, fmtNum, useHubMeta, clubName } from './ui'
 
 const SOURCE_LABEL = { meta: 'Meta', google: 'Google', manual: 'Other spend', csv: 'Other spend' }
 
-export default function MarketingReporting() {
-  const [tab, setTab] = useState('spend')
+const TABS = [
+  { key: 'spend', label: 'Spend & results' },
+  { key: 'leads', label: 'Leads' },
+  { key: 'website', label: 'Website leads' },
+  { key: 'webjoins', label: 'Web joins' },
+  { key: 'email', label: 'Email' },
+  { key: 'meta', label: 'Meta ads' },
+  { key: 'google', label: 'Google Business & Analytics' },
+]
+
+export default function MarketingReporting({ initialTab }) {
+  const [tab, setTab] = useState(() => (TABS.some(t => t.key === initialTab) ? initialTab : 'spend'))
   return (
     <div>
       <PageHeader title="Reporting" sub="Where the money went and what it bought">
-        <Tabs value={tab} onChange={setTab} tabs={[
-          { key: 'spend', label: 'Spend & results' },
-          { key: 'meta', label: 'Meta ads' },
-          { key: 'google', label: 'Google Business & Analytics' },
-        ]} />
+        <Tabs value={tab} onChange={setTab} tabs={TABS} />
       </PageHeader>
       {tab === 'spend' && <SpendReport />}
+      {tab === 'leads' && <LeadsReport />}
+      {tab === 'website' && <WebsiteLeadsReport />}
+      {tab === 'webjoins' && <WebJoinsReport />}
+      {tab === 'email' && <EmailReport />}
       {/* The existing reports render their own headers; Back just returns here. */}
       {tab === 'meta' && <div className="marketing-embed"><MetaAdsView onBack={() => setTab('spend')} /></div>}
       {tab === 'google' && <div className="marketing-embed"><GoogleMarketingView onBack={() => setTab('spend')} /></div>}
@@ -109,6 +121,27 @@ function SpendReport() {
           </div>
         </>
       )}
+    </div>
+  )
+}
+
+// GoHighLevel's own campaigns and workflows (synced email stats). Sends made
+// from the portal are reported on the Email page.
+function EmailReport() {
+  const meta = useHubMeta()
+  const [range, setRange] = useState(() => ({ key: 'mtd', ...rangeFor('mtd') }))
+  const [club, setClub] = useState('all')
+  return (
+    <div>
+      <div className="flex items-center gap-2 mb-3 flex-wrap">
+        <RangePicker value={range} onChange={setRange} />
+        <select className="px-2 py-1.5 rounded-lg border border-border bg-bg text-xs text-text-primary" value={club} onChange={e => setClub(e.target.value)} aria-label="Club">
+          <option value="all">All clubs</option>
+          {(meta?.clubs || []).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+        </select>
+        <span className="text-xs text-text-muted">GoHighLevel campaigns and automations. Emails sent from the portal are on the Email page.</span>
+      </div>
+      <div className="marketing-embed"><EmailMarketingReport startDate={range.start} endDate={range.end} locationSlug={club} /></div>
     </div>
   )
 }

@@ -7,7 +7,7 @@ import {
 
 const SOURCE_LABEL = { manual: 'Entered', csv: 'Imported', meta: 'Meta (auto)', google: 'Google (auto)' }
 
-export default function BudgetView() {
+export default function BudgetView({ go }) {
   const meta = useHubMeta()
   const [range, setRange] = useState(() => ({ key: 'ytd', ...rangeFor('ytd') }))
   const [tab, setTab] = useState('overview')
@@ -46,11 +46,12 @@ export default function BudgetView() {
         </div>
       )}
 
+      <AnnualStrip meta={meta} go={go} />
+
       <div className="mb-3">
         <Tabs value={tab} onChange={setTab} tabs={[
           { key: 'overview', label: 'Budget vs actual' },
           { key: 'payments', label: 'Payments' },
-          { key: 'plan', label: 'Plan' },
           { key: 'ads', label: 'Ad spend' },
         ]} />
       </div>
@@ -58,11 +59,61 @@ export default function BudgetView() {
       {!data && !error && <p className="text-sm text-text-muted">Loading…</p>}
       {data && tab === 'overview' && <Overview data={data} meta={meta} />}
       {data && tab === 'payments' && <Payments data={data} meta={meta} onEdit={setEditing} onChanged={load} />}
-      {data && tab === 'plan' && <PlanEditor data={data} meta={meta} onSaved={load} />}
       {data && tab === 'ads' && <AdSpend data={data} meta={meta} />}
 
       {editing && <ExpenseModal expense={editing} meta={meta} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
       {importing && <ImportModal meta={meta} onClose={() => setImporting(false)} onSaved={() => { setImporting(false); load() }} />}
+    </div>
+  )
+}
+
+// This year's annual budget (set in Marketing Admin) against spend so far.
+function AnnualStrip({ meta, go }) {
+  const year = new Date().getFullYear()
+  const [t, setT] = useState(null)
+  const [spent, setSpent] = useState(null)
+  useEffect(() => {
+    marketingHub.targets(year).then(setT).catch(() => setT(null))
+    marketingHub.budget({ start: `${year}-01-01`, end: ymd(new Date()) }).then(d => setSpent(d.summary)).catch(() => setSpent(null))
+  }, [year])
+  if (!t) return null
+  const r = t.reconcile
+  const total = r.total || r.cellSum || r.clubSum || r.categorySum
+  const elapsed = (Date.now() - new Date(year, 0, 1)) / (new Date(year + 1, 0, 1) - new Date(year, 0, 1))
+  const clubs = t.clubs.filter(c => r.club[c.slug] > 0)
+  return (
+    <div className={`${cardCls} p-4 mb-4`}>
+      <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
+        <h3 className="text-sm font-bold text-text-primary">{year} annual budget</h3>
+        {go && <button type="button" onClick={() => go('admin/budget')} className="text-xs font-semibold text-wcs-red hover:underline">Set budgets in Admin →</button>}
+      </div>
+      {!total ? (
+        <p className="text-xs text-text-muted">No annual budget yet. Set the total, per-club and per-category budgets in Marketing Admin.</p>
+      ) : (
+        <>
+          <div className="flex items-baseline gap-3 flex-wrap text-sm mb-1">
+            <span className="text-2xl font-black text-text-primary tabular-nums">{fmtMoney(spent?.total.actual)}</span>
+            <span className="text-text-muted">spent of <b className="text-text-primary">{fmtMoney(total)}</b> · {Math.round(elapsed * 100)}% of the year gone</span>
+          </div>
+          <PaceBar actual={spent?.total.actual || 0} budget={total} />
+          {clubs.length > 0 && (
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2 mt-3">
+              {clubs.map(c => {
+                const a = spent?.byClub[c.slug]?.actual || 0
+                return (
+                  <div key={c.slug}>
+                    <div className="flex items-center justify-between text-xs mb-0.5">
+                      <span className="text-text-primary font-medium">{c.name}</span>
+                      <span className="text-text-muted tabular-nums">{fmtMoney(a)} / {fmtMoney(r.club[c.slug])}</span>
+                    </div>
+                    <PaceBar actual={a} budget={r.club[c.slug]} />
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </>
+      )}
     </div>
   )
 }
@@ -374,8 +425,23 @@ function ImportModal({ meta, onClose, onSaved }) {
 
 // ---------- Plan ----------
 
+// The month-by-month plan for one year, for Marketing Admin.
+export function MonthlyPlan({ year }) {
+  const meta = useHubMeta()
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const load = useCallback(() => {
+    marketingHub.budget({ start: `${year}-01-01`, end: `${year}-12-31` }).then(setData).catch(e => setError(e.message))
+  }, [year])
+  useEffect(() => { setData(null); load() }, [load])
+  if (error) return <ErrorNote error={error} />
+  if (!data) return <p className="text-sm text-text-muted">Loading…</p>
+  return <PlanEditor key={year} data={data} meta={meta} onSaved={load} />
+}
+
 function PlanEditor({ data, meta, onSaved }) {
-  const [month, setMonth] = useState(() => data.months[data.months.length - 1] || ymd(new Date()).slice(0, 7))
+  const thisMonth = ymd(new Date()).slice(0, 7)
+  const [month, setMonth] = useState(() => (data.months.includes(thisMonth) ? thisMonth : data.months[0]) || thisMonth)
   const clubs = ['all', ...(meta?.clubs || []).map(c => c.slug)]
   const categories = meta?.categories || []
   const existing = useMemo(() => {

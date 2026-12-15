@@ -128,6 +128,9 @@ export function useHubMeta() {
   return meta
 }
 
+// Drop the cached meta so the next page that mounts reads fresh categories.
+export function refreshHubMeta() { metaPromise = null }
+
 export function clubName(meta, slug) {
   if (!slug || slug === 'all') return 'All clubs / Corporate'
   return meta?.clubs?.find(c => c.slug === slug)?.name || slug

@@ -277,6 +277,9 @@ app.use('/meeting-notes', require('./routes/meetingNotes'))
 app.use('/follow-ups', require('./routes/followUps'))
 // Marketing instance (owner-only): budget, calendar, copy, Google Ads.
 app.use('/marketing-hub', require('./routes/marketingHub'))
+app.use('/marketing-hub', require('./routes/marketingHubMore'))
+// Unsubscribe links in portal marketing emails (no login: it's the recipient).
+app.use('/public/marketing-email', require('./routes/publicMarketingEmail'))
 app.use('/hub', require('./routes/hubTasks'))
 app.use('/projects', require('./routes/projects'))
 app.use('/projects-chat', require('./routes/projectsChat'))
@@ -567,6 +570,10 @@ app.listen(PORT, () => {
   // outside the not-interested flag above; nested inside it, scheduled
   // broadcasts only went out when that unrelated sync was enabled.
   require('./services/memberAppBroadcasts').startMemberAppBroadcastCron()
+
+  // Portal marketing email sends (Marketing instance): sends queued messages
+  // through GHL and refreshes delivery stats. Off with MARKETING_EMAIL_WORKER_DISABLED=1.
+  require('./services/marketingEmail').startEmailWorker()
 
   // Coaching exercise library: nightly YMove metadata sync (no-op without
   // YMOVE_API_KEY).
