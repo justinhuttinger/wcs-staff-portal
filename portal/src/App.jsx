@@ -116,7 +116,7 @@ export default function App() {
   const [showFacility, setShowFacility] = useState(false)
   const [showTill, setShowTill] = useState(false)
   const [showCoaching, setShowCoaching] = useState(false)
-  const [showTraining, setShowTraining] = useState(false)
+  const [showTraining, setShowTraining] = useState(() => window.location.hash.startsWith('#training'))
   // A member to open straight away (Admin -> Member App "Open in Coaching").
   const [coachingClient, setCoachingClient] = useState(null)
   const [showGhlScripts, setShowGhlScripts] = useState(false)
@@ -1037,7 +1037,7 @@ export default function App() {
       ) : showCoaching ? (
         <CoachingApp key={coachingClient ? `${coachingClient.member_id}|${coachingClient.club_number}` : 'home'} user={user} initialClient={coachingClient} onBack={() => { setShowCoaching(false); setCoachingClient(null) }} />
       ) : showTraining ? (
-        <TrainingApp onBack={() => setShowTraining(false)} />
+        <TrainingApp onBack={() => { if (window.location.hash.startsWith('#training')) history.replaceState(null, '', window.location.pathname + window.location.search); setShowTraining(false) }} />
       ) : showGhlScripts ? (
         <div className="w-full max-w-[1400px] mx-auto px-8 pb-12">
           <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border px-4 py-2.5 mb-3 flex items-center gap-3">

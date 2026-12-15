@@ -220,14 +220,14 @@
 .abc-pay-input:focus { border-color: #202124; }
 
 /* ---- Club Home (from ABC's help screenshots; px scaled to the 1920 frame) ---- */
-.ch-wrap { position: relative; display: flex; min-width: 1240px; min-height: 100%; padding: 48px 0 24px 150px; }
-.ch-left { width: 880px; flex: none; }
+.ch-wrap { position: relative; display: flex; height: 100%; min-height: 540px; min-width: 860px; padding: 20px 20px 14px 28px; }
+.ch-left { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .ch-card { background: #fff; border: 1px solid #ECECEC; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
-.ch-ann { position: relative; width: 860px; min-height: 236px; padding: 44px 24px 22px; border: 0; box-shadow: none; }
+.ch-ann { position: relative; flex: none; min-height: 0; padding: 22px 24px 14px; border: 0; box-shadow: none; }
 .ch-ann-date { display: flex; align-items: center; gap: 8px; color: #75707D; font-weight: 700; font-size: 14px; letter-spacing: 0.4px; }
 .ch-ann-title { font-weight: 800; font-size: 21px; line-height: 28px; margin-top: 8px; color: #231F20; }
 .ch-ann-body { color: #4A4650; font-weight: 600; font-size: 14px; line-height: 21px; margin-top: 12px; max-width: 400px; }
-.ch-ann-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 40px; }
+.ch-ann-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }
 .ch-tag { background: #DCEBF7; color: #45709B; font-weight: 800; font-size: 11px; letter-spacing: 0.8px; padding: 1px 6px; border-radius: 3px; }
 .ch-ann-nav { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #4A4650; }
 .ch-ann-nav button, .ch-pos-head > button { background: none; border: 0; padding: 2px; cursor: pointer; display: flex; }
@@ -235,14 +235,14 @@
 .ch-menu { position: absolute; right: 0; top: 28px; z-index: 50; background: #fff; border: 1px solid #CECED9; border-radius: 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.08); min-width: 200px; display: flex; flex-direction: column; padding: 4px 0; }
 .ch-menu button { text-align: left; background: none; border: 0; padding: 9px 16px; cursor: pointer; font-size: 14px; white-space: nowrap; }
 .ch-menu button:hover { background: #F7F8F8; }
-.ch-row { display: flex; gap: 70px; margin-top: 56px; }
+.ch-row { flex: 1 1 auto; min-height: 0; display: flex; gap: 24px; margin-top: 18px; }
 .ch-h2 { font-weight: 800; font-size: 21px; line-height: 28px; margin: 0 0 12px; color: #231F20; }
-.ch-events { width: 390px; }
+.ch-events { flex: 0 1 340px; min-width: 220px; display: flex; flex-direction: column; min-height: 0; }
 .ch-chips { display: flex; gap: 8px; margin-bottom: 18px; }
 .ch-chip { height: 28px; padding: 0 12px; border-radius: 14px; border: 1px solid #0073BA; background: #fff; color: #0073BA; font-weight: 600; font-size: 13px; cursor: pointer; }
 .ch-chip.on { background: #0073BA; color: #fff; }
 .ch-scroll { overflow-y: auto; }
-.ch-events-list { max-height: 560px; padding: 0 8px 8px 0; }
+.ch-events-list { flex: 1 1 auto; min-height: 0; padding: 0 8px 8px 0; }
 .ch-event { margin-bottom: 18px; }
 .ch-event-top { padding: 18px 24px 16px; }
 .ch-event-name { font-weight: 800; font-size: 16px; line-height: 22px; }
@@ -255,22 +255,22 @@
 .ch-add:disabled { color: #C9CDDB; cursor: default; }
 .ch-viewall { display: block; width: 100%; background: none; border: 0; text-align: left; padding: 12px 24px; color: #0073BA; font-weight: 800; font-size: 12px; letter-spacing: 0.4px; cursor: pointer; }
 .ch-empty { color: #75707D; padding: 12px 0; }
-.ch-pos { width: 420px; }
-.ch-pos-head { display: flex; justify-content: space-between; align-items: center; height: 40px; margin-bottom: 20px; }
+.ch-pos { flex: 1 1 auto; min-width: 256px; display: flex; flex-direction: column; min-height: 0; }
+.ch-pos-head { display: flex; justify-content: space-between; align-items: center; height: 40px; margin-bottom: 12px; flex: none; }
 .ch-pos-search { width: 220px; height: 34px; }
-.ch-pos-grid { display: grid; grid-template-columns: repeat(3, 130px); gap: 14px; max-height: 590px; padding-right: 8px; align-content: start; }
+.ch-pos-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); grid-auto-rows: max-content; gap: 12px; padding-right: 8px; align-content: start; }
 .ch-item { display: flex; flex-direction: column; text-align: left; background: #fff; border: 1px solid #ECECEC; border-radius: 4px; padding: 0 0 10px; cursor: pointer; overflow: hidden; }
 .ch-item:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
-.ch-item-img { height: 116px; background: #DADADA; display: flex; align-items: center; justify-content: center; }
+.ch-item-img { flex: none; height: 96px; background: #DADADA; display: flex; align-items: center; justify-content: center; }
 .ch-item-name { font-weight: 800; font-size: 13px; line-height: 18px; padding: 10px 10px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-item-price { font-size: 13px; padding: 4px 10px 0; }
-.ch-divider { width: 1px; background: #E6E6E6; margin: 0 22px 0 30px; flex: none; }
-.ch-member { width: 314px; flex: none; }
-.ch-photo { height: 314px; background: #F5F4F5; display: flex; align-items: center; justify-content: center; border-radius: 4px 4px 0 0; }
+.ch-divider { width: 1px; background: #E6E6E6; margin: 0 20px 0 24px; flex: none; }
+.ch-member { width: 280px; flex: none; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.ch-photo { height: clamp(140px, 26vh, 290px); background: #F5F4F5; display: flex; align-items: center; justify-content: center; border-radius: 4px 4px 0 0; }
 .ch-status { height: 42px; display: flex; justify-content: space-between; align-items: center; padding: 0 14px; color: #fff; font-weight: 800; font-size: 12px; letter-spacing: 0.4px; }
-.ch-mcard { padding: 26px 22px 18px 28px; box-shadow: 0 6px 12px rgba(0,0,0,0.06); }
+.ch-mcard { padding: 18px 18px 14px 22px; box-shadow: 0 6px 12px rgba(0,0,0,0.06); }
 .ch-mname { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: 21px; line-height: 28px; }
-.ch-micons { display: flex; gap: 22px; margin: 22px 0 18px 14px; }
+.ch-micons { display: flex; gap: 22px; margin: 16px 0 14px 10px; }
 .ch-micons button { background: none; border: 0; padding: 0; cursor: pointer; display: flex; }
 .ch-mrow { display: flex; justify-content: space-between; align-items: center; }
 .ch-details { background: none; border: 0; padding: 0; color: #76B856; font-weight: 800; font-size: 13px; letter-spacing: 0.4px; cursor: pointer; }

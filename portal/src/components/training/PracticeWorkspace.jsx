@@ -292,7 +292,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
           {dialogEl}
           {find && (
             <FindMember key={JSON.stringify(find.prefill) + find.mode} members={state.members || []} mode={find.mode === 'checkin' ? 'checkin' : 'select'}
-              prefill={find.prefill} onPick={find.onPick} onClose={() => setFind(null)} />
+              prefill={find.prefill} onPick={find.onPick} onView={(m) => openMember(m.id)} onClose={() => setFind(null)} />
           )}
           <Toasts toasts={toasts} fade={fade} />
         </>

@@ -14,6 +14,15 @@ const system = new URLSearchParams(window.location.search).get('system')
 const LABEL = { abc: 'ABC practice', crm: 'GHL practice' }
 if (LABEL[system]) document.title = LABEL[system]
 
+// Browsers only let a page close a window that a script opened. When practice
+// was opened in a plain tab (a bookmark, a pasted link, the browser turning
+// the popup into a tab), window.close() does nothing, so go back to the
+// portal's Training tile instead.
+function exitPractice() {
+  window.close()
+  setTimeout(() => { if (!window.closed) window.location.assign('/#training') }, 250)
+}
+
 function Message({ children }) {
   return <div style={{ font: '15px Inter, system-ui, sans-serif', padding: 40, maxWidth: 520 }}>{children}</div>
 }
@@ -21,7 +30,7 @@ function Message({ children }) {
 function TrainingWindow() {
   if (!LABEL[system]) return <Message>Open practice from the Training tile in the portal.</Message>
   if (!getToken()) return <Message>Sign in to the portal first, then open practice from the Training tile.</Message>
-  return <PracticeSession system={system} onExit={() => window.close()} />
+  return <PracticeSession system={system} onExit={exitPractice} />
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(
