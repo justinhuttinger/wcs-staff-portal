@@ -5,6 +5,9 @@ import { useTodayBoard, greeting, timeLabel, ordinal } from '../../lib/useTodayB
 import useHomeToday from '../../lib/useHomeToday'
 import BrandSheet from '../../mobile/brand/BrandSheet'
 import CalendarCard from './CalendarCard'
+import ClubSwitch from './ClubSwitch'
+import DayStrip from './DayStrip'
+import useHomeClubs from '../../lib/useHomeClubs'
 
 // Home for the top-nav themes: the shift at a glance. Today's tours and Day
 // Ones, where you stand on the leaderboard, your shortcuts and your apps, with
@@ -37,9 +40,15 @@ export default function PortalHome({
   quickActions,
   showLeaderboard = true,
 }) {
-  const { loading, rows, leaderboard } = useTodayBoard({ locationId, location })
   const wcs = theme === 'wcs'
-  const today = useHomeToday(wcs ? (location || '').toLowerCase() : null)
+  // WCS: numbers and today's strip add up every club the person has (all
+  // clubs for corporate/admin), with a switch to look at one.
+  const hc = useHomeClubs(user)
+  const scoped = wcs && hc.ready && hc.scopeClubs.length ? hc.scopeClubs : null
+  const { loading: boardLoading, rows, leaderboard } = useTodayBoard({ locationId, location, clubs: scoped })
+  const loading = boardLoading || (wcs && !hc.ready)
+  const today = useHomeToday(wcs ? (scoped ? scoped.map(c => c.slug).join(',') : (hc.ready ? (location || '').toLowerCase() : null)) : null)
+  const scopeName = wcs && hc.label ? hc.label : location
   const [sheet, setSheet] = useState(null)
   const first = (user?.staff?.first_name || user?.staff?.display_name || '').split(' ')[0]
   const now = new Date()
@@ -63,7 +72,7 @@ export default function PortalHome({
   const shortcuts = (pins && pins.length ? pins : tools.slice(0, 6))
 
   // WCS: the same six numbers as the phone Home, each opening its list.
-  const asItems = (list) => list.map(r => ({ id: r.id, name: r.name, detail: [timeLabel(r.time), r.who].filter(Boolean).join(' · ') }))
+  const asItems = (list) => list.map(r => ({ id: r.id, name: r.name, detail: [timeLabel(r.time), r.who, r.club].filter(Boolean).join(' · ') }))
   const serverList = (key) => (today && Array.isArray(today[key]) ? today[key] : null)
   const kpis = [
     { key: 'memberships', label: 'Memberships sold', items: serverList('memberships'), empty: 'No memberships sold yet today.' },
@@ -94,7 +103,7 @@ export default function PortalHome({
     <div className="home">
       <section className="home-hero">
         <div className="home-hero__text">
-          <p className="home-eyebrow">{dateLine}{location ? ` · ${location}` : ''}</p>
+          <p className="home-eyebrow">{dateLine}{scopeName ? ` · ${scopeName}` : ''}</p>
           <h1 className="home-title">{headline}</h1>
           <p className="home-sub">{sub}</p>
         </div>
@@ -107,6 +116,12 @@ export default function PortalHome({
         </div>
       </section>
 
+      {wcs && hc.clubs.length > 1 && (
+        <div className="home-scope">
+          <ClubSwitch clubs={hc.clubs} scope={hc.scope} onChange={hc.setScope} allLabel={hc.clubs.length > 3 ? 'All clubs' : 'All my clubs'} />
+          <span className="home-scope__hint">{hc.multi ? `Adding up ${hc.scopeClubs.length} clubs` : `Just ${hc.label}`}</span>
+        </div>
+      )}
       {wcs ? (
       <section className="home-stats home-stats--six" aria-label="Today in numbers">
         {kpis.map(k => (
@@ -149,12 +164,14 @@ export default function PortalHome({
       <div className="home-grid">
         <section className="home-card home-today">
           <header className="home-card__head">
-            <h2>Today</h2>
+            <h2>Today{wcs && scopeName ? <span className="home-card__scope"> · {scopeName}</span> : null}</h2>
             <button type="button" className="home-link" onClick={() => onSelect('calendar')}>
               Open calendar <Icon name="arrow" size={14} stroke={2} />
             </button>
           </header>
-          {loading ? (
+          {wcs ? (
+            <DayStrip rows={rows} loading={loading} showClub={hc.multi} onOpen={() => onSelect('calendar')} emptyText="No tours or Day Ones today." />
+          ) : loading ? (
             <div className="home-skel" aria-hidden="true"><i /><i /><i /></div>
           ) : rows.length === 0 ? (
             <div className="home-empty">
@@ -261,7 +278,7 @@ export default function PortalHome({
       {sheet && (
         <BrandSheet
           title={sheet.label}
-          eyebrow={location ? `Today · ${location}` : 'Today'}
+          eyebrow={scopeName ? `Today · ${scopeName}` : 'Today'}
           items={sheet.items}
           empty={sheet.items === null ? "Couldn't load this right now." : sheet.empty}
           note={sheet.note}

@@ -3,6 +3,9 @@ import { useTodayBoard, timeLabel, ordinal } from '../../lib/useTodayBoard'
 import useHomeToday from '../../lib/useHomeToday'
 import BrandSheet from './BrandSheet'
 import { toolGlyph } from '../../lib/toolGlyphs'
+import useHomeClubs from '../../lib/useHomeClubs'
+import ClubSwitch from '../../components/home/ClubSwitch'
+import DayStrip from '../../components/home/DayStrip'
 
 // The WCS theme's phone Home, laid out like the member app's: logo and an
 // account menu up top, a welcome over the name, six of today's numbers (each
@@ -74,20 +77,26 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
   const primary = locations.find(l => l.is_primary) || locations[0] || {}
   const location = primary.name || ''
   const slug = location.toLowerCase()
-  const { loading, rows, leaderboard } = useTodayBoard({ locationId: primary.id, location })
-  const today = useHomeToday(slug)
+  // Numbers and today's strip add up every club the person has (all clubs
+  // for corporate/admin), with a switch to look at one.
+  const hc = useHomeClubs(user)
+  const scoped = hc.ready && hc.scopeClubs.length ? hc.scopeClubs : null
+  const board = useTodayBoard({ locationId: primary.id, location, clubs: scoped })
+  const { rows, leaderboard } = board
+  const loading = board.loading || !hc.ready
+  const today = useHomeToday(scoped ? scoped.map(c => c.slug).join(',') : (hc.ready ? slug : null))
+  const scopeName = hc.label || location
   const [sheet, setSheet] = useState(null)
 
   const first = (staff.first_name || staff.display_name || '').split(' ')[0]
   const weekday = new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })
 
-  const upcoming = rows.filter(r => r.state !== 'past')
   const tourRows = rows.filter(r => r.type === 'tour')
   const dayOneRows = rows.filter(r => r.type === 'dayone')
   const asItems = (list) => list.map(r => ({
     id: r.id,
     name: r.name,
-    detail: [timeLabel(r.time), r.who].filter(Boolean).join(' · '),
+    detail: [timeLabel(r.time), r.who, r.club].filter(Boolean).join(' · '),
   }))
 
   const rankings = leaderboard?.rankings || []
@@ -115,7 +124,7 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
 
       <div className="b-home__head">
         <div>
-          <p className="b-eyebrow">{weekday}{location ? ` · ${location}` : ''}</p>
+          <p className="b-eyebrow">{weekday}{scopeName ? ` · ${scopeName}` : ''}</p>
           <h1 className="b-display b-home__name">Welcome, {first || 'back'}</h1>
         </div>
         {showLeaderboard && myRank ? (
@@ -124,6 +133,10 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
           </button>
         ) : null}
       </div>
+
+      {hc.clubs.length > 1 && (
+        <ClubSwitch className="club-switch--m" clubs={hc.clubs} scope={hc.scope} onChange={hc.setScope} allLabel={hc.clubs.length > 3 ? 'All clubs' : 'All my clubs'} />
+      )}
 
       <section className="b-kpis" aria-label="Today's numbers">
         {kpis.map(k => {
@@ -139,25 +152,10 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
 
       <section className="b-card">
         <div className="b-card__head">
-          <h2 className="b-card__title">Coming up</h2>
+          <h2 className="b-card__title">Today{hc.multi ? <span className="b-card__scope"> · {scopeName}</span> : null}</h2>
           <button type="button" className="b-link" onClick={() => navigate('calendar')}>Calendar</button>
         </div>
-        {upcoming.length > 0 ? (
-          <ol className="b-rows">
-            {upcoming.slice(0, 5).map(r => (
-              <li key={r.id} className={r.state === 'next' ? 'b-row b-row--next' : 'b-row'}>
-                <span className="b-row__time">{timeLabel(r.time)}</span>
-                <span className="b-row__main">
-                  <span className="b-row__name">{r.name}</span>
-                  <span className="b-row__meta">{r.type === 'tour' ? 'Tour' : 'Day One'}{r.who ? ` · ${r.who}` : ''}</span>
-                </span>
-                {r.state === 'next' && <span className="b-row__tag">Next</span>}
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="b-card__lede">{loading ? 'Loading your day…' : rows.length ? 'Everything on the calendar is done for today.' : 'Nothing booked yet today.'}</p>
-        )}
+        <DayStrip rows={rows} loading={loading} showClub={hc.multi} onOpen={() => navigate('calendar')} emptyText="Nothing booked yet today." />
       </section>
 
       {showLeaderboard && lbRows.length > 0 && (
@@ -195,7 +193,7 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
       {sheet && (
         <BrandSheet
           title={sheet.label}
-          eyebrow={`Today${location ? ` · ${location}` : ''}`}
+          eyebrow={`Today${scopeName ? ` · ${scopeName}` : ''}`}
           items={sheet.items}
           empty={sheet.items === null ? "Couldn't load this right now." : sheet.empty}
           note={sheet.note}

@@ -1,5 +1,5 @@
 /**
- * GET /home/today?location_slug=salem — the four "today" numbers on the phone
+ * GET /home/today?location_slug=salem[,keizer…] — the four "today" numbers on the phone
  * Home that the calendar reads don't already give it, each with the list
  * behind the number so a tap can show who.
  *
@@ -119,13 +119,17 @@ async function ptSold(loc, date, bounds) {
 
 router.get('/', async (req, res) => {
   try {
-    const slug = String(req.query.location_slug || '').toLowerCase().trim()
-    const loc = getLocationBySlug(slug)
-    if (!loc) return res.status(400).json({ error: 'location_slug is required' })
+    // One club, or several as a comma list (location_slug=salem,keizer): the
+    // numbers then add up across them and each list item names its club.
+    const slugs = [...new Set(String(req.query.location_slug || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean))]
+    if (slugs.length === 0) return res.status(400).json({ error: 'location_slug is required' })
+    if (slugs.length > 12) return res.status(400).json({ error: 'Too many locations' })
+    const locs = slugs.map(getLocationBySlug)
+    if (locs.some(l => !l)) return res.status(400).json({ error: 'Unknown location' })
 
     if (!canSeeAllLocations(req.staff.role)) {
       const mine = await allowedSlugs(req.staff)
-      if (!mine.includes(slug)) return res.status(403).json({ error: 'Not authorized to view this location' })
+      if (slugs.some(s => !mine.includes(s))) return res.status(403).json({ error: 'Not authorized to view this location' })
     }
 
     const bounds = pacificToday()
@@ -135,13 +139,17 @@ router.get('/', async (req, res) => {
       errors[key] = err.message
       return []
     })
+    const multi = locs.length > 1
+    const tag = (loc) => (list) => (multi ? list.map(r => ({ ...r, club: loc.name, detail: [loc.name, r.detail].filter(Boolean).join(' · ') })) : list)
+    const across = (key, fn) => safe(key, Promise.all(locs.map(loc => fn(loc).then(tag(loc)))).then(parts => parts.flat()))
 
     const [m, d, v, p] = await Promise.all([
-      safe('memberships', memberships(loc, bounds.date)),
-      safe('day_ones_booked', dayOnesBooked(loc, bounds)),
-      safe('vips', vips(loc, bounds)),
-      safe('pt_sold', ptSold(loc, bounds.date, bounds)),
+      across('memberships', loc => memberships(loc, bounds.date)),
+      across('day_ones_booked', loc => dayOnesBooked(loc, bounds)),
+      across('vips', loc => vips(loc, bounds)),
+      across('pt_sold', loc => ptSold(loc, bounds.date, bounds)),
     ])
+    const slug = slugs.join(',')
 
     res.json({
       date: bounds.date,
