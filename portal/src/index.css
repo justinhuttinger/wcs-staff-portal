@@ -2070,6 +2070,12 @@ html.shell-collapsed .shell-recent .shell-heading::after { content: ''; display:
 
 /* ── WCS: real app logos + "opens in a new tab" mark ── */
 [data-theme='wcs'] .portal-tile__icon.has-brand { background: #fff; border: 1px solid var(--b-border, #e4e4e0); }
+/* WCS: tool tiles get the Apps-page white circle with a two-tone icon in the
+   tool's own colour (lib/toolGlyphs.js). Other themes keep the outline icon. */
+.portal-tile__glyph { display: none; }
+[data-theme='wcs'] .portal-tile__icon.has-glyph { background: #fff; border: 1px solid var(--b-border, #e4e4e0); }
+[data-theme='wcs'] .portal-tile__icon.has-glyph .portal-tile__line { display: none; }
+[data-theme='wcs'] .portal-tile__icon.has-glyph .portal-tile__glyph { display: block; width: 28px; height: 28px; }
 .portal-tile__brand { width: 30px; height: 30px; border-radius: 7px; object-fit: contain; }
 .portal-tile__ext { position: absolute; top: 12px; right: 12px; width: 16px; height: 16px; color: var(--b-ink-faint, #8a8a8f); transition: color .15s, transform .15s; }
 .portal-tile:hover .portal-tile__ext { color: var(--b-red, #e10600); transform: translate(1px, -1px); }
