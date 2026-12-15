@@ -23,6 +23,9 @@ export default function BrandSheet({ title, eyebrow, items, empty, note, action,
             <h2 className="b-display b-sheet__title">{title}</h2>
           </div>
           <span className="b-sheet__count">{items ? items.length : '–'}</span>
+          <button type="button" className="b-sheet__x" onClick={onClose} aria-label="Close" title="Close">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
+          </button>
         </div>
         {items && items.length > 0 ? (
           <ol className="b-rows b-sheet__list">
@@ -40,10 +43,11 @@ export default function BrandSheet({ title, eyebrow, items, empty, note, action,
           <p className="b-card__lede b-sheet__empty">{empty}</p>
         )}
         {note && <p className="b-sheet__note">{note}</p>}
-        <div className="b-sheet__foot">
-          {action && <button type="button" className="b-sheet__btn b-sheet__btn--ink" onClick={action.onClick}>{action.label}</button>}
-          <button type="button" className="b-sheet__btn" onClick={onClose}>Close</button>
-        </div>
+        {action && (
+          <div className="b-sheet__foot">
+            <button type="button" className="b-sheet__btn b-sheet__btn--ink" onClick={action.onClick}>{action.label}</button>
+          </div>
+        )}
       </div>
     </div>,
     document.body

@@ -1891,7 +1891,10 @@ button.home-stat:hover { background: var(--sh-hover); }
 .b-sheet__grip { width: 40px; height: 4px; border-radius: 2px; background: var(--b-border-firm); margin: 4px auto 14px; }
 .b-sheet__head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 2px solid var(--b-ink); }
 .b-sheet__title { font-size: 34px; line-height: 1; margin: 2px 0 0; }
-.b-sheet__count { font-family: var(--wcs-display-face); font-size: 44px; line-height: .9; color: var(--b-red); }
+.b-sheet__count { font-family: var(--wcs-display-face); font-size: 44px; line-height: .9; color: var(--b-red); margin-left: auto; }
+.b-sheet__x { flex: none; align-self: flex-start; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--b-border-firm); background: var(--b-surface); color: var(--b-ink); cursor: pointer; }
+.b-sheet__x svg { width: 16px; height: 16px; }
+.b-sheet__x:hover { border-color: var(--b-red); color: var(--b-red); }
 .b-sheet__list { margin-top: 4px; }
 .b-sheet__empty { padding: 18px 0 6px; }
 .b-sheet__note { font-size: 12px; color: var(--b-ink-faint); margin: 10px 0 0; }
