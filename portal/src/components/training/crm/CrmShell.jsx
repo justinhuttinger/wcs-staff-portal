@@ -10,8 +10,9 @@ import './ghl.css'
 
 const img = (name) => () => <SidebarImg name={name} />
 const cube = () => <span className="ghl-cube"><Icon n="I02" size={20} /></span>
+// Front desk staff only see these. Ask AI, Payments and everything below it
+// (AI Studio through Mobile App, and Settings) are hidden in the real account.
 export const NAV = [
-  { key: 'ask_ai', label: 'Ask AI', icon: () => <Icon n="I39" size={20} color="#000" sw={1.8} /> },
   { key: 'dashboard', label: 'Dashboard', icon: img('icon_dashboard') },
   { key: 'conversations', label: 'Conversations', icon: img('icon_conversations') },
   { key: 'calendars', label: 'Calendars', icon: img('icon_calendar') },
@@ -24,19 +25,6 @@ export const NAV = [
   { key: 'abc_check_ins', label: 'ABC Check-Ins', icon: cube },
   { key: 'day_ones', label: 'Day Ones', icon: cube },
   { key: 'lead_touches', label: 'Lead Touches', icon: cube },
-  { key: 'payments', label: 'Payments', icon: img('icon_payments') },
-  { key: '-' },
-  { key: 'ai_studio', label: 'AI Studio', icon: img('icon_ai_studio2'), beta: true },
-  { key: 'ai_agents', label: 'AI Agents', icon: img('aiIcon') },
-  { key: 'marketing', label: 'Marketing', icon: img('icon_emailmarketing') },
-  { key: 'automation', label: 'Automation', icon: img('icon_automation') },
-  { key: 'sites', label: 'Sites', icon: img('sites') },
-  { key: 'memberships', label: 'Memberships', icon: img('memberships') },
-  { key: 'media', label: 'Media Storage', icon: img('media') },
-  { key: 'reputation', label: 'Reputation', icon: img('reputation') },
-  { key: 'reporting', label: 'Reporting', icon: img('reporting') },
-  { key: 'marketplace', label: 'App Marketplace', icon: img('marketplace') },
-  { key: 'mobile', label: 'Mobile App', icon: img('mobile') },
 ]
 export const SETTINGS = { key: 'settings', label: 'Settings', icon: img('icon_settings') }
 export const navLabel = (key) => [...NAV, SETTINGS].find(n => n.key === key)?.label || ''
@@ -74,7 +62,6 @@ function Sidebar({ active, onNav, onSearch }) {
           ? <p key={`d${i}`} className="ghl-nav-div" />
           : <NavItem key={item.key} item={item} on={active === item.key} onNav={onNav} />))}
       </nav>
-      <div className="ghl-nav-settings hl_nav-settings"><NavItem item={SETTINGS} on={active === 'settings'} onNav={onNav} /></div>
       <button type="button" className="ghl-collapse" aria-label="Collapse sidebar"><Icon n="chevCircleLeft" size={16} /></button>
     </aside>
   )
@@ -106,7 +93,6 @@ function Header({ title, tabs, activeTab, onTab, whatsNew, short }) {
         )}
         <button type="button" className="ghl-portal" id="wcs-portal-handoff">Send to portal</button>
         <button type="button" className="ghl-rb" style={{ background: '#039855', marginLeft: 0 }} aria-label="Phone"><Icon n="I03" size={16} sw={2} /></button>
-        <button type="button" className="ghl-rb" style={{ backgroundImage: 'linear-gradient(#6938ef, #27115f)' }} aria-label="Ask AI"><Icon n="I04" size={20} /></button>
         <button type="button" className="ghl-rb" style={{ background: '#45967f' }} aria-label="Changelog"><Icon n="megaphone" size={16} /></button>
         <button type="button" className="ghl-rb" style={{ background: '#ff6600' }} aria-label="Notifications"><Icon n="bell" size={16} /><span className="ghl-rb-dot" /></button>
         <button type="button" className="ghl-rb" style={{ background: '#188bf6' }} aria-label="Help"><Icon n="help" size={18} sw={2.4} /></button>

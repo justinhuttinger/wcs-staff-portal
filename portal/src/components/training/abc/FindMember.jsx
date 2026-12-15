@@ -35,7 +35,7 @@ export function filterMembers(members, f) {
     .sort((a, b) => a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name))
 }
 
-export default function FindMember({ members, mode, prefill, onPick, onClose }) {
+export default function FindMember({ members, mode, prefill, onPick, onView, onClose }) {
   const [form, setForm] = useState(() => ({ ...(prefill || {}) }))
   const [rows, setRows] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -98,8 +98,8 @@ export default function FindMember({ members, mode, prefill, onPick, onClose }) 
               <div key={m.id} className="abc-grow" style={{ minHeight: 50 }}>
                 <div className="abc-gc" style={{ width: 239 }}>
                   <NoPhoto size={32} />
-                  <Glyph name="info" size={20} color="#0073BA" style={{ margin: '0 5px', cursor: 'pointer' }} />
-                  <a className="abc-link">{m.first_name} {m.last_name}</a>
+                  <Glyph name="info" size={20} color="#0073BA" style={{ margin: '0 5px', cursor: 'pointer' }} onClick={() => (onView || onPick)(m)} />
+                  <a className="abc-link" onClick={() => (onView || onPick)(m)}>{m.first_name} {m.last_name}</a>
                 </div>
                 <div className="abc-gc" style={{ width: 110 }}>{m.agreement_number}</div>
                 <div className="abc-gc" style={{ width: 126 }}>{fakePhone(m.id)}</div>
