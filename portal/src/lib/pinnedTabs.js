@@ -15,8 +15,14 @@ export const PINNED_KEY = 'wcs-portal-pinned'
 /** Fired on <window> when pins change, so the nav re-renders live. */
 export const PINNED_EVENT = 'wcs-pinned-change'
 
-// The bar has to stay usable at 1440 alongside five fixed tabs and the brand.
+// The Press/Athletic top bar has to stay usable at 1440 alongside five fixed
+// tabs and the brand, so it shows at most this many.
 export const MAX_PINNED = 5
+// The WCS side menu is a column, so it holds more. Storage keeps up to this.
+export const MAX_PINNED_SIDE = 12
+
+// Apps, Tools, and (in the side menu) single reports.
+const PIN_KEY = /^(app|tool|report|analytics):/
 
 /** Read the saved pins. Never throws; always an array. */
 export function getPinned() {
@@ -25,7 +31,7 @@ export function getPinned() {
     if (!Array.isArray(raw)) return []
     // Keep only well-formed, de-duplicated keys, and hold the cap even if an
     // older build (or a hand-edited value) wrote more.
-    return [...new Set(raw.filter(k => typeof k === 'string' && /^(app|tool):/.test(k)))].slice(0, MAX_PINNED)
+    return [...new Set(raw.filter(k => typeof k === 'string' && PIN_KEY.test(k)))].slice(0, MAX_PINNED_SIDE)
   } catch {
     return []
   }
@@ -33,7 +39,7 @@ export function getPinned() {
 
 /** Persist pins and notify listeners. Returns what was actually stored. */
 export function setPinned(keys) {
-  const next = [...new Set((keys || []).filter(k => typeof k === 'string' && /^(app|tool):/.test(k)))].slice(0, MAX_PINNED)
+  const next = [...new Set((keys || []).filter(k => typeof k === 'string' && PIN_KEY.test(k)))].slice(0, MAX_PINNED_SIDE)
   try {
     localStorage.setItem(PINNED_KEY, JSON.stringify(next))
   } catch {}
@@ -48,10 +54,10 @@ export function setPinned(keys) {
  * silent eviction — dropping someone's existing shortcut to make room for a
  * new one is the more surprising of the two behaviours.
  */
-export function togglePin(key) {
+export function togglePin(key, max = MAX_PINNED) {
   const cur = getPinned()
   if (cur.includes(key)) return setPinned(cur.filter(k => k !== key))
-  if (cur.length >= MAX_PINNED) return cur
+  if (cur.length >= max) return cur
   return setPinned([...cur, key])
 }
 

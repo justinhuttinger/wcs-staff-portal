@@ -56,7 +56,7 @@ import PortalHome from './components/home/PortalHome'
 import QuickActions from './components/QuickActions'
 import PointsChip from './components/PointsChip'
 import { getTheme, THEME_EVENT, getBackgroundPrefs, DEFAULT_BACKGROUND, DEFAULT_BACKGROUND_DIM, usesTopNav } from './lib/theme'
-import { getPinned, setPinned, togglePin, PINNED_EVENT } from './lib/pinnedTabs'
+import { getPinned, setPinned, togglePin, PINNED_EVENT, MAX_PINNED, MAX_PINNED_SIDE } from './lib/pinnedTabs'
 import { swapTicketsForHub, HUB_PIN_SWAP_KEY } from './lib/hubPin'
 import { useOpenTicketCount } from './lib/useOpenTicketCount'
 import { hydrateUiPrefs, startUiPrefsSync } from './lib/uiPrefs'
@@ -853,9 +853,26 @@ export default function App() {
   // a role change or a retired tool should quietly lose its tab, not crash.
   // Tools get handleBackToPortal first so pinning behaves like a tab, not a
   // stack: you land on the view, never underneath whatever was already open.
+  // Every report too, so search reaches a report in one step instead of
+  // Reporting first. Analytics reports follow the Analytics gate.
+  const paletteReports = [
+    ...reportingSearchList(user).map(r => ({
+      key: 'report:' + r.key, label: r.label, desc: r.desc ? 'Reporting · ' + r.desc : 'Reporting', icon: 'reporting', kind: 'report',
+      open: () => { handleBackToPortal(); window.location.hash = '#reporting/' + r.key; setShowReporting(true) },
+    })),
+    ...(canAnalytics ? ANALYTICS_REPORTS.filter(r => ownerAllows(r.key, user?.staff)).map(r => ({
+      key: 'analytics:' + r.key, label: r.label, desc: 'Analytics' + (r.desc ? ' · ' + r.desc : ''), icon: 'reporting', kind: 'analytics',
+      open: () => { handleBackToPortal(); window.location.hash = '#analytics/' + r.key; setShowAnalytics(true) },
+    })) : []),
+  ]
+  // What can be pinned. The WCS side menu also takes single reports, and holds
+  // more than the Press/Athletic top bar has room for.
+  const pinCatalog = wcs ? [...PINNABLE, ...paletteReports] : PINNABLE
+  const pinMax = wcs ? MAX_PINNED_SIDE : MAX_PINNED
   const pins = pinned
-    .map(key => PINNABLE.find(p => p.key === key))
+    .map(key => pinCatalog.find(p => p.key === key))
     .filter(Boolean)
+    .slice(0, pinMax)
     .map(p => (p.kind === 'app' ? p : { ...p, open: () => { handleBackToPortal(); p.open() } }))
     // Counts are per-pin rather than a prop on the nav, so a second tab that
     // wants one later is a line here and nothing else.
@@ -907,18 +924,6 @@ export default function App() {
   const paletteDestinations = navDestinations(user?.staff?.role).map(d => ({
     key: 'go:' + d.key, label: d.label, icon: d.icon, kind: 'go', open: () => selectTab(d.key),
   }))
-  // Every report too, so search reaches a report in one step instead of
-  // Reporting first. Analytics reports follow the Analytics gate.
-  const paletteReports = [
-    ...reportingSearchList(user).map(r => ({
-      key: 'report:' + r.key, label: r.label, desc: r.desc ? 'Reporting · ' + r.desc : 'Reporting', icon: 'reporting', kind: 'report',
-      open: () => { handleBackToPortal(); window.location.hash = '#reporting/' + r.key; setShowReporting(true) },
-    })),
-    ...(canAnalytics ? ANALYTICS_REPORTS.filter(r => ownerAllows(r.key, user?.staff)).map(r => ({
-      key: 'analytics:' + r.key, label: r.label, desc: 'Analytics' + (r.desc ? ' · ' + r.desc : ''), icon: 'reporting', kind: 'analytics',
-      open: () => { handleBackToPortal(); window.location.hash = '#analytics/' + r.key; setShowAnalytics(true) },
-    })) : []),
-  ]
   // Every ticket type too, so "new hire ticket" opens that form directly.
   const canTickets = PINNABLE.some(p => p.key === 'tool:ticketing')
   const paletteTickets = (canTickets ? ticketTypes : []).map(t => ({
@@ -1199,9 +1204,10 @@ export default function App() {
 
       {press && showPinPicker && (
         <PinPicker
-          catalog={PINNABLE}
-          pinned={pinned}
-          onToggle={(key) => setPinnedState(togglePin(key))}
+          catalog={pinCatalog}
+          pinned={pinned.filter(k => pinCatalog.some(p => p.key === k))}
+          max={pinMax}
+          onToggle={(key) => setPinnedState(togglePin(key, pinMax))}
           onClose={() => setShowPinPicker(false)}
         />
       )}
