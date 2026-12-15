@@ -2354,3 +2354,6 @@ label:hover > .lms-only { opacity: 1; }
     box-shadow: 0 0 0 10px var(--b-bg, #f6f6f4), 0 12px 18px -16px rgb(0 0 0 / .35);
   }
 }
+
+/* PDF/image capture (l10Export): headings sit in the table, not pinned. */
+.is-capturing thead th { position: static !important; top: auto !important; }

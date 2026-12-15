@@ -103,6 +103,10 @@ function fitToContent(el) {
 
 export async function exportTablePdf(el, { title, subtitle, filename, orientation = 'landscape' }) {
   const restore = fitToContent(el)
+  // The WCS theme pins table headings while the page scrolls (position:
+  // sticky). The capture copies that offset, which drew the heading row on
+  // top of a club partway down the table, so unpin it for the capture.
+  el.classList.add('is-capturing')
   let canvas, width, edges
   try {
     // offset* includes the card's border; scroll* does not, and clipped it.
@@ -117,6 +121,7 @@ export async function exportTablePdf(el, { title, subtitle, filename, orientatio
       style: { overflow: 'visible', width: `${width}px`, maxWidth: 'none' },
     })
   } finally {
+    el.classList.remove('is-capturing')
     restore()
   }
 
