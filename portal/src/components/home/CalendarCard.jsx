@@ -35,7 +35,11 @@ export default function CalendarCard({ compact = false }) {
 
   const events = data?.events || []
   // Hide what has already finished, but keep anything still running.
-  const shown = events.filter(e => e.all_day || !e.end || new Date(e.end).getTime() > now)
+  const pending = events.filter(e => e.all_day || !e.end || new Date(e.end).getTime() > now)
+  // Only what's on now and what's next (2 at most), so the card stays small;
+  // timed events come before all-day ones.
+  const shown = [...pending.filter(e => !e.all_day), ...pending.filter(e => e.all_day)].slice(0, 2)
+  const more = pending.length - shown.length
 
   return (
     <section className={`home-card hcal-card${compact ? ' hcal-card--compact' : ''}`}>
@@ -80,6 +84,11 @@ export default function CalendarCard({ compact = false }) {
             )
           })}
         </ol>
+      )}
+      {data?.connected && more > 0 && (
+        <a className="hcal-more" href="https://calendar.google.com/calendar/r/day" target="_blank" rel="noopener noreferrer">
+          +{more} more later today
+        </a>
       )}
     </section>
   )
