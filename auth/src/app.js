@@ -76,6 +76,8 @@ app.use('/day-one-program', express.json({ limit: '2mb' }))
 // with PayloadTooLargeError before any of our code ran, which is why bookings
 // kept arriving with no booking team member.
 app.use('/webhooks/day-one-booked', express.json({ limit: '2mb' }))
+// Marketing budgets save many plan lines in one request.
+app.use('/marketing-hub', express.json({ limit: '2mb' }))
 // Workflow maps save their whole graph on every autosave.
 app.use('/workflow-maps', express.json({ limit: '2mb' }))
 // Workflow Transfer posts whole GHL workflow definitions.
@@ -273,6 +275,8 @@ app.use('/kpi-digest', require('./routes/kpiDigest'))
 app.use('/meeting-goals', require('./routes/meetingGoals'))
 app.use('/meeting-notes', require('./routes/meetingNotes'))
 app.use('/follow-ups', require('./routes/followUps'))
+// Marketing instance (owner-only): budget, calendar, copy, Google Ads.
+app.use('/marketing-hub', require('./routes/marketingHub'))
 app.use('/hub', require('./routes/hubTasks'))
 app.use('/projects', require('./routes/projects'))
 app.use('/projects-chat', require('./routes/projectsChat'))

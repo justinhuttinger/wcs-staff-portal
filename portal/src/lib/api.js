@@ -2849,3 +2849,56 @@ export const receipts = {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   },
 }
+
+// Marketing instance (owner-only). See auth/src/routes/marketingHub.js.
+const mhQs = (params = {}) => {
+  const s = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')).toString()
+  return s ? '?' + s : ''
+}
+const mhJson = (method, body) => ({ method, body: JSON.stringify(body || {}) })
+export const marketingHub = {
+  meta: () => api('/marketing-hub/meta'),
+  overview: () => api('/marketing-hub/overview'),
+  // Budget
+  budget: (params) => api('/marketing-hub/budget' + mhQs(params)),
+  saveBudgetLines: (lines) => api('/marketing-hub/budget/lines', mhJson('PUT', { lines })),
+  copyBudget: (from, to) => api('/marketing-hub/budget/copy', mhJson('POST', { from, to })),
+  deleteBudgetLine: (id) => api('/marketing-hub/budget/lines/' + id, { method: 'DELETE' }),
+  createExpense: (data) => api('/marketing-hub/expenses', mhJson('POST', data)),
+  updateExpense: (id, data) => api('/marketing-hub/expenses/' + id, mhJson('PATCH', data)),
+  deleteExpense: (id) => api('/marketing-hub/expenses/' + id, { method: 'DELETE' }),
+  importExpenses: (file, preview) => {
+    const fd = new FormData(); fd.append('file', file)
+    return api('/marketing-hub/expenses/import' + (preview ? '?preview=1' : ''), { method: 'POST', body: fd })
+  },
+  uploadReceipt: (id, file) => {
+    const fd = new FormData(); fd.append('file', file)
+    return api('/marketing-hub/expenses/' + id + '/receipt', { method: 'POST', body: fd })
+  },
+  receiptUrl: (id) => api('/marketing-hub/expenses/' + id + '/receipt'),
+  // Reporting
+  reporting: (params) => api('/marketing-hub/reporting' + mhQs(params)),
+  // Google Ads
+  gadsCampaigns: (params) => api('/marketing-hub/google-ads/campaigns' + mhQs(params)),
+  gadsDaily: (params) => api('/marketing-hub/google-ads/daily' + mhQs(params)),
+  gadsAdGroups: (id, params) => api('/marketing-hub/google-ads/campaigns/' + id + '/ad-groups' + mhQs(params)),
+  gadsKeywords: (id, params) => api('/marketing-hub/google-ads/campaigns/' + id + '/keywords' + mhQs(params)),
+  gadsCampaignStatus: (id, status) => api('/marketing-hub/google-ads/campaigns/' + id + '/status', mhJson('POST', { status })),
+  gadsAdGroupStatus: (id, status) => api('/marketing-hub/google-ads/ad-groups/' + id + '/status', mhJson('POST', { status })),
+  gadsKeywordStatus: (adGroupId, id, status) => api('/marketing-hub/google-ads/keywords/' + adGroupId + '/' + id + '/status', mhJson('POST', { status })),
+  gadsBudget: (budget_resource, daily_budget) => api('/marketing-hub/google-ads/budget', mhJson('POST', { budget_resource, daily_budget })),
+  // Calendar
+  calendar: (params) => api('/marketing-hub/calendar' + mhQs(params)),
+  createEvent: (data) => api('/marketing-hub/calendar', mhJson('POST', data)),
+  updateEvent: (id, data) => api('/marketing-hub/calendar/' + id, mhJson('PATCH', data)),
+  deleteEvent: (id) => api('/marketing-hub/calendar/' + id, { method: 'DELETE' }),
+  // Brand voice + copy
+  voices: () => api('/marketing-hub/voices'),
+  createVoice: (data) => api('/marketing-hub/voices', mhJson('POST', data)),
+  updateVoice: (id, data) => api('/marketing-hub/voices/' + id, mhJson('PATCH', data)),
+  deleteVoice: (id) => api('/marketing-hub/voices/' + id, { method: 'DELETE' }),
+  generateCopy: (data) => api('/marketing-hub/copy/generate', mhJson('POST', data)),
+  copyHistory: (params) => api('/marketing-hub/copy/history' + mhQs(params)),
+  favoriteCopy: (id, favorite) => api('/marketing-hub/copy/' + id, mhJson('PATCH', { favorite })),
+  deleteCopy: (id) => api('/marketing-hub/copy/' + id, { method: 'DELETE' }),
+}
