@@ -36,6 +36,7 @@ export function resolveHydration({ remote, orgDefault, local }) {
       backgroundDim: local.backgroundDim,
       pinned: local.pinned,
       analyticsFavorites: local.analyticsFavorites,
+      abcLocation: local.abcLocation,
     },
   }
 }

@@ -158,7 +158,7 @@ function getMotivationalMessage() {
 // Writes only when the order really changes, so a re-render costs no restyle.
 function setOrder(el, n) { const v = String(n); if (el.style.order !== v) el.style.order = v }
 
-export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location, visibleTools, locationId, onCalendar, onTrainerAvail, onLeaderboard, onHR, onHelpCenter, onTicketsBoard, onDrive, onCommunicationNotes, onReporting, onMarketingSection, onEventCalendar, onMemos, onInventory, onReceipts, onForms, onQuizzes, onNps, onAdsManager, onWorkflowTransfer, onHub, onProjects, onGroupX, onFacility, onTill, onCoaching, onTraining, onGhlScripts, userRole, userName, marketingAddon, marketingCaps, customReports, live }) {
+export default function ToolGrid({ only, exclude, driveInTools, abcUrl, abcLocation, location, visibleTools, locationId, onCalendar, onTrainerAvail, onLeaderboard, onHR, onHelpCenter, onTicketsBoard, onDrive, onCommunicationNotes, onReporting, onMarketingSection, onEventCalendar, onMemos, onInventory, onReceipts, onForms, onQuizzes, onNps, onAdsManager, onWorkflowTransfer, onHub, onProjects, onGroupX, onFacility, onTill, onCoaching, onTraining, onGhlScripts, userRole, userName, marketingAddon, marketingCaps, customReports, live }) {
   // DECLARED HERE, ABOVE EVERY READER. It used to sit ~200 lines further down,
   // next to the leaderboard score card that first needed it, which was fine
   // until marketingCells started reading it from further up: a `const` is in
@@ -315,7 +315,7 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, location
   // Apps for this club, URLs already resolved (lib/apps handles the ABC
   // kiosk shim and Milwaukie's Zoho swap). Still honors the role's Tool
   // Visibility list, which lib/apps knows nothing about.
-  const clubApps = appsForLocation({ location, abcUrl })
+  const clubApps = appsForLocation({ location, abcUrl, abcLocation })
   const visibleApp = (t) => !(visibleTools && visibleTools.length > 0) || visibleTools.includes(t.id)
 
   const visibleCustomTiles = customTiles.filter(t => {
