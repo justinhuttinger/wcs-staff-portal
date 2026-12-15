@@ -28,6 +28,9 @@ function score(item, q) {
   if (l.startsWith(q)) return 3
   if (l.split(/\s+/).some(w => w.startsWith(q))) return 2
   if (l.includes(q) || d.includes(q)) return 1
+  // Every word somewhere, in any order: "ticket new hire" still finds it.
+  const words = q.split(/\s+/).filter(Boolean)
+  if (words.length > 1 && words.every(w => l.includes(w) || d.includes(w))) return 1
   return 0
 }
 
@@ -60,12 +63,14 @@ export default function CommandPalette({ open, onClose, destinations, catalog, r
     // search is for the places people go every day.
     const reporting = needle ? rank((reports || []).filter(r => r.kind === 'report')) : []
     const analytics = needle ? rank((reports || []).filter(r => r.kind === 'analytics')) : []
+    const tickets = needle ? rank((reports || []).filter(r => r.kind === 'ticket')) : []
     const list = [
       { title: 'Go to', items: go },
       { title: 'Tools', items: needle ? tools : tools.slice(0, 6) },
       { title: 'Apps', items: needle ? apps : apps.slice(0, 6) },
       { title: 'Reports', items: reporting },
       { title: 'Analytics', items: analytics },
+      { title: 'New ticket', items: tickets },
     ].filter(g => g.items.length)
     // With a search typed, the group holding the closest match comes first, so
     // Enter opens "Membership" for "member" rather than a tool that only

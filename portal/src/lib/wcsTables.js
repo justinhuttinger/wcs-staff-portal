@@ -68,9 +68,13 @@ function markNumbers(table, heads) {
 
 const original = new WeakMap() // tr -> its place in the report's own order
 const sortState = new WeakMap() // table -> { col, dir }
+const restoring = new WeakSet() // tables going back to the report's own order
 
 function applySort(table, heads) {
   const st = sortState.get(table)
+  // Until someone sorts, the report's own order is left exactly as React drew it.
+  const restore = !st && restoring.has(table)
+  restoring.delete(table)
   heads.forEach((th, i) => {
     if (st && st.col === i) th.dataset.sort = st.dir
     else th.dataset.sort = 'none'
@@ -82,6 +86,7 @@ function applySort(table, heads) {
     // Tables with group rows mixed in are left in the report's own order.
     if (movable.length + rows.filter(isTotalRow).length !== rows.length) continue
     let ordered
+    if (!st && !restore) continue
     if (!st) {
       ordered = [...movable].sort((a, b) => original.get(a) - original.get(b))
     } else {
@@ -107,18 +112,29 @@ function applySort(table, heads) {
   }
 }
 
-function fitsWithoutScroll(table) {
-  // Walk up to the nearest box that scrolls sideways; if the table fits in
-  // it, let it stop clipping so the sticky header can reach the page.
+function fitsWithoutScroll(table, root) {
+  // A sticky heading row only reaches the page if no box between the table
+  // and the report clips it. Boxes that clip only to round their corners, or
+  // that scroll sideways but do not need to, switch to `overflow: clip`: it
+  // still trims the corners but is not a scroll box, so the row can stick.
+  // If a box really scrolls (a wide table, or a list with its own height),
+  // the row sticks to the top of that box instead.
+  const boxes = []
   let el = table.parentElement
-  while (el && el !== document.body) {
-    const ox = getComputedStyle(el).overflowX
-    if (ox === 'auto' || ox === 'scroll' || ox === 'hidden') {
-      el.classList.toggle('wcs-tbl-fit', el.scrollWidth <= el.clientWidth + 1)
-      return
-    }
+  while (el && el !== root && el !== document.body) {
+    const cs = getComputedStyle(el)
+    const clipped = el.classList.contains('wcs-tbl-clip')
+    if (clipped || cs.overflowX !== 'visible' || cs.overflowY !== 'visible') boxes.push(el)
     el = el.parentElement
   }
+  let scrolls = false
+  for (const box of boxes) {
+    const wide = box.scrollWidth > box.clientWidth + 1
+    const tall = box.scrollHeight > box.clientHeight + 1
+    if (wide || tall) { scrolls = true; box.classList.remove('wcs-tbl-clip') }
+  }
+  if (!scrolls) for (const box of boxes) box.classList.add('wcs-tbl-clip')
+  table.classList.toggle('in-scrollbox', scrolls)
 }
 
 function enhance(root) {
@@ -129,7 +145,7 @@ function enhance(root) {
     if (!heads) continue
     markNumbers(table, heads)
     // A table that already sorts itself keeps its own sorting.
-    if (heads.some(th => th.classList.contains('cursor-pointer'))) { fitsWithoutScroll(table); continue }
+    if (heads.some(th => th.classList.contains('cursor-pointer') || th.querySelector('button'))) { fitsWithoutScroll(table, root); continue }
     table.classList.add('is-sortable')
     for (const [i, th] of heads.entries()) {
       if (th.dataset.wcsSort) continue
@@ -142,14 +158,14 @@ function enhance(root) {
         if (!cur || cur.col !== i) next = { col: i, dir: firstDir }
         else if (cur.dir === firstDir) next = { col: i, dir: firstDir === 'desc' ? 'asc' : 'desc' }
         else next = null
-        if (next) sortState.set(table, next); else sortState.delete(table)
+        if (next) sortState.set(table, next); else { sortState.delete(table); restoring.add(table) }
         applySort(table, headCells(table) || heads)
       }
       th.addEventListener('click', (e) => { if (e.target.closest('button, a, input, select')) return; go() })
       th.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go() } })
     }
     applySort(table, heads)
-    fitsWithoutScroll(table)
+    fitsWithoutScroll(table, root)
   }
 }
 
@@ -161,7 +177,7 @@ export function watchTables(root) {
   const run = () => {
     frame = 0
     observer.disconnect()
-    try { enhance(root) } finally { observer.observe(root, { childList: true, subtree: true, characterData: true }) }
+    try { enhance(root) } finally { observer.observe(root, { childList: true, subtree: true }) }
   }
   const schedule = () => { if (!frame) frame = requestAnimationFrame(run) }
   const onResize = () => schedule()

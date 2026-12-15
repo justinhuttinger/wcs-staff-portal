@@ -10,11 +10,16 @@
 // Analytics to offer, and a dead half of a toggle is worse than no toggle:
 // it advertises a surface and then refuses it.
 
+import useIsWcs from '../lib/useIsWcs'
+
 export default function SurfaceToggle({ active, onReports, onAnalytics }) {
+  // In the WCS theme the left menu already lists Reporting and Analytics, so a
+  // second switch inside the page is just noise.
+  const wcs = useIsWcs()
   // Gated on where you would be GOING. With nowhere to go the control is not
   // rendered at all.
   const other = active === 'reports' ? onAnalytics : onReports
-  if (!other) return null
+  if (!other || wcs) return null
 
   // Links, so either half can be right-clicked into its own tab (Reports in
   // one, Analytics in another). A plain click still switches in place.

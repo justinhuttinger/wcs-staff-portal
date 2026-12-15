@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTodayBoard, timeLabel, ordinal } from '../../lib/useTodayBoard'
-import { getHomeToday } from '../../lib/api'
+import useHomeToday from '../../lib/useHomeToday'
 import BrandSheet from './BrandSheet'
 
 // The WCS theme's phone Home, laid out like the member app's: logo and an
@@ -9,20 +9,6 @@ import BrandSheet from './BrandSheet'
 
 function initials(name) {
   return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('')
-}
-
-// The four numbers the calendar reads don't carry (memberships, Day Ones
-// booked, VIPs, PT sold), from /home/today. Degrades to null on failure so the
-// boxes show a dash rather than a wrong zero.
-function useHomeToday(slug) {
-  const [data, setData] = useState(undefined)
-  useEffect(() => {
-    if (!slug) { setData(null); return }
-    let live = true
-    getHomeToday(slug).then(d => { if (live) setData(d) }).catch(() => { if (live) setData(null) })
-    return () => { live = false }
-  }, [slug])
-  return data
 }
 
 function AccountMenu({ staff, location, onLogout, navigate }) {

@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 // Sample tile data for previews
 const SAMPLE_APPS = [
-  { label: 'Grow', desc: 'CRM' },
+  { label: 'GoHighLevel', desc: 'CRM' },
   { label: 'ABC', desc: 'Fitness' },
   { label: 'When I Work', desc: 'Schedule' },
   { label: 'Paychex', desc: 'Payroll' },
