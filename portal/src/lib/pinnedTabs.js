@@ -22,7 +22,7 @@ export const MAX_PINNED = 5
 export const MAX_PINNED_SIDE = 12
 
 // Apps, Tools, and (in the side menu) single reports.
-const PIN_KEY = /^(app|tool|report|analytics):/
+const PIN_KEY = /^(app|tool|report|analytics|admin):/
 
 /** Read the saved pins. Never throws; always an array. */
 export function getPinned() {

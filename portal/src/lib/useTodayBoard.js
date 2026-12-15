@@ -33,7 +33,7 @@ export function useTodayBoard({ locationId, location, clubs }) {
           : Promise.resolve({ tours: [] }),
         getDayOneTrackerAppointments({ location_slug: c.slug, start_date: today, end_date: today }).catch(() => ({ appointments: [] })),
       ]).then(([t, d]) => mergeToday(t?.tours, d?.appointments, today)
-        .map(r => (multi ? { ...r, id: c.slug + '-' + r.id, club: c.name } : r))))),
+        .map(r => ({ ...r, id: multi ? c.slug + '-' + r.id : r.id, club: c.name, clubId: c.id }))))),
       getLeaderboard({ location_slug: slug }).catch(() => null),
     ]).then(([parts, lb]) => {
       if (!live) return

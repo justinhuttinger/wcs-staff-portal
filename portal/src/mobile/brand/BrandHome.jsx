@@ -96,13 +96,10 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
   const asItems = (list) => list.map(r => ({
     id: r.id,
     name: r.name,
-    detail: [timeLabel(r.time), r.who, r.club].filter(Boolean).join(' · '),
+    detail: [timeLabel(r.time), r.who, hc.multi && r.club].filter(Boolean).join(' · '),
   }))
 
-  const rankings = leaderboard?.rankings || []
   const myRank = leaderboard?.user_rank || null
-  const myPoints = leaderboard?.user_points || 0
-  const lbRows = rankings.slice(0, 3).concat(myRank > 3 ? rankings.filter(r => r.rank === myRank) : [])
 
   const serverList = (key) => (today && Array.isArray(today[key]) ? today[key] : null)
   const kpis = [
@@ -155,27 +152,13 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
           <h2 className="b-card__title">Today{hc.multi ? <span className="b-card__scope"> · {scopeName}</span> : null}</h2>
           <button type="button" className="b-link" onClick={() => navigate('calendar')}>Calendar</button>
         </div>
-        <DayStrip rows={rows} loading={loading} showClub={hc.multi} onOpen={() => navigate('calendar')} emptyText="Nothing booked yet today." />
+        <DayStrip rows={rows} loading={loading} showClub={hc.multi} onOpen={r => {
+          // Hand the tapped appointment's club to the calendar, which opens on it.
+          try { if (r?.clubId) sessionStorage.setItem('wcs-cal-club', JSON.stringify({ id: r.clubId, name: r.club })) } catch { /* private mode */ }
+          navigate('calendar')
+        }} emptyText="Nothing booked yet today." />
       </section>
 
-      {showLeaderboard && lbRows.length > 0 && (
-        <section className="b-card">
-          <div className="b-card__head">
-            <h2 className="b-card__title">Leaderboard</h2>
-            <button type="button" className="b-link" onClick={() => navigate('leaderboard')}>Full board</button>
-          </div>
-          <p className="b-card__lede"><strong>{myPoints.toLocaleString()}</strong> points{myRank ? ` · ${ordinal(myRank)} at ${location}` : ''}</p>
-          <ol className="b-rows">
-            {lbRows.map(r => (
-              <li key={r.rank + r.name} className={r.rank === myRank ? 'b-row b-row--me' : 'b-row'}>
-                <span className="b-row__rank">{r.rank}</span>
-                <span className="b-row__main"><span className="b-row__name">{r.name}</span></span>
-                <span className="b-row__pts">{(r.points || 0).toLocaleString()}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
 
       <section className="b-card">
         <div className="b-card__head"><h2 className="b-card__title">Tools</h2></div>
