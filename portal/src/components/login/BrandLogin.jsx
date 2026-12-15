@@ -184,7 +184,7 @@ export default function BrandLogin({ onLogin, mobile = false }) {
             <span className="bl-input"><input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="username" autoFocus={!email} placeholder="you@westcoaststrength.com" required /></span>
           </Field>
           <div ref={pwRef}>
-            <Field label="Password" aside={<button type="button" className="bl-link" onClick={() => go('reset')}>Forgot?</button>}>
+            <Field label="Password" aside={<button type="button" className="bl-link" onClick={() => go('reset')}>Forgot username or password?</button>}>
               <Password value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
             </Field>
           </div>

@@ -1643,6 +1643,14 @@ export async function searchSMSHistory(params = {}) {
 // Leaderboard
 // Today's memberships, Day Ones booked, VIPs and PT sold at one club, each
 // with its list (phone Home's KPI boxes).
+// Google Calendar on Home: today's events for the signed-in person.
+export async function getCalendarToday() {
+  return api('/google-calendar/today')
+}
+export async function getCalendarConnectUrl() {
+  return api('/google-calendar/authorize-url', { method: 'POST' })
+}
+
 export async function getHomeToday(locationSlug) {
   return api('/home/today?location_slug=' + encodeURIComponent(locationSlug))
 }

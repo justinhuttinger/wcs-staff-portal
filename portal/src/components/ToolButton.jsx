@@ -57,6 +57,8 @@ const ICONS = {
 // through a portal redirect or a club-specific host, so their brand domain is
 // named here; every other tile uses the host of its own link.
 const BRAND_DOMAINS = {
+  grow: 'gohighlevel.com',
+  gohighlevel: 'gohighlevel.com',
   abc: 'abcfinancial.com',
   gmail: 'mail.google.com',
   zohomail: 'zoho.com',
@@ -71,8 +73,8 @@ const BRAND_DOMAINS = {
 export function brandIconUrl({ icon, label, url }) {
   const key = (icon || '').toLowerCase()
   const lab = (label || '').toLowerCase()
-  // Grow is our own branded CRM; its site has no icon of its own.
-  if (key === 'grow' || lab.startsWith('grow')) return '/wcs-logo.png'
+  // The Cancel tool is ours, so it wears the WCS badge.
+  if (lab === 'cancel' || lab === 'cancel tool') return '/wcs-logo.png'
   let host = BRAND_DOMAINS[key] || BRAND_DOMAINS[lab]
   if (!host) {
     try {

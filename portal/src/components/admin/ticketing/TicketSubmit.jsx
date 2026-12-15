@@ -5,7 +5,7 @@ import { buildSubmission, summarizeErrors, findMissingRequired } from './shared'
 
 // Submit a new ticket: pick an active type, fill its fields (file-upload fields
 // are part of the type's schema — added by an admin in the builder).
-export default function TicketSubmit({ onDone, onCancel }) {
+export default function TicketSubmit({ onDone, onCancel, initialTypeId = null }) {
   const [types, setTypes] = useState([])
   const [loading, setLoading] = useState(true)
   const [type, setType] = useState(null)
@@ -22,7 +22,13 @@ export default function TicketSubmit({ onDone, onCancel }) {
 
   useEffect(() => {
     ticketing.listTypes(true)
-      .then(res => setTypes(res.types || []))
+      .then(res => {
+        const list = res.types || []
+        setTypes(list)
+        // Opened from search for one type: go straight to its form.
+        const start = initialTypeId && list.find(t => String(t.id) === String(initialTypeId))
+        if (start) setType(start)
+      })
       .catch(() => {})
       .finally(() => setLoading(false))
   }, [])
@@ -89,7 +95,7 @@ export default function TicketSubmit({ onDone, onCancel }) {
             No active ticket types. Create one in the “Ticket Types” tab first.
           </p>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {types.map(t => (
               <button key={t.id} onClick={() => pick(t)}
                 className="flex flex-col justify-center text-left rounded-xl border border-border bg-surface p-6 min-h-[120px] hover:-translate-y-px hover:shadow-md transition-all">

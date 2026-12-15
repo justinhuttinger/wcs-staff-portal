@@ -2090,7 +2090,7 @@ html.shell-collapsed .shell-recent .shell-heading::after { content: ''; display:
 [data-theme='wcs'] .rpt-body table.wcs-tbl th.is-num,
 [data-theme='wcs'] .rpt-body table.wcs-tbl td.is-num { text-align: right; }
 [data-theme='wcs'] .rpt-body table.wcs-tbl th.is-num > * { justify-content: flex-end; }
-[data-theme='wcs'] .rpt-body .wcs-tbl-fit { overflow: visible !important; }
+[data-theme='wcs'] .rpt-body .wcs-tbl-clip { overflow: clip !important; }
 [data-theme='wcs'] .rpt-body table.wcs-tbl thead th {
   position: sticky; top: var(--wcs-tbl-top, 0px); z-index: 2;
   background: var(--b-surface, #fff);
@@ -2207,3 +2207,48 @@ label:hover > .lms-only { opacity: 1; }
 .bl--m .blv-line { font-size: 34px; }
 .bl--m .blv-eyebrow { margin-bottom: 8px; font-size: 10.5px; }
 @media (max-width: 900px) { .blv-line { font-size: 38px; } }
+
+/* ── WCS desktop Home: the phone's six numbers, calendar card ── */
+.home-stats--six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1280px) { .home-stats--six { grid-template-columns: repeat(3, minmax(0, 1fr)); } .home-stats--six .home-stat:nth-child(4) { border-left: 0; } .home-stats--six .home-stat:nth-child(n+4) { border-top: 1px solid var(--color-border); } }
+.home-stat--btn .home-stat__note { display: inline-flex; align-items: center; gap: 4px; color: var(--color-text-muted); transition: color .15s; }
+.home-stat--btn:hover .home-stat__note { color: var(--color-wcs-red); }
+.home-stat--btn:focus-visible { outline: 2px solid var(--color-wcs-red); outline-offset: -2px; }
+
+.hcal-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.hcal-ev { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--color-border); }
+.hcal-ev:first-child { border-top: 0; }
+.hcal-ev__time { font: 700 13px 'Inter', sans-serif; color: var(--color-text-primary); font-variant-numeric: tabular-nums; display: flex; flex-direction: column; }
+.hcal-ev__time i { font-style: normal; font-weight: 500; font-size: 11.5px; color: var(--color-text-muted); }
+.hcal-ev__main { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hcal-ev__title { font-weight: 600; font-size: 14px; color: var(--color-text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
+.hcal-ev__title:hover { text-decoration: underline; }
+.hcal-ev__meta { font-size: 12px; color: var(--color-text-muted); }
+.hcal-ev.is-live .hcal-ev__meta { color: #16a34a; font-weight: 600; }
+.hcal-ev.is-live { box-shadow: inset 3px 0 0 #16a34a; padding-left: 10px; }
+.hcal-btn { display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--color-border); font: 700 13px 'Inter', sans-serif; color: var(--color-text-primary); background: var(--color-surface); text-decoration: none; cursor: pointer; white-space: nowrap; }
+.hcal-btn:hover { border-color: var(--color-text-primary); }
+.hcal-btn--red { background: var(--color-wcs-red); border-color: var(--color-wcs-red); color: #fff; }
+.hcal-btn--red:hover { filter: brightness(.95); border-color: var(--color-wcs-red); }
+.hcal-btn--ink { background: var(--color-text-primary); border-color: var(--color-text-primary); color: #fff; height: 38px; }
+.hcal-connect { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.hcal-connect p { margin: 0; font-size: 13.5px; color: var(--color-text-muted); }
+
+/* The phone's list sheet, as a centered dialog on a desktop screen. */
+@media (min-width: 768px) {
+  .b-sheet { align-items: center; justify-content: center; }
+  .b-sheet__panel { max-width: 520px; border-radius: 18px; max-height: 76vh; padding-bottom: 20px; }
+  .b-sheet__grip { display: none; }
+}
+/* A table inside its own fixed-height scroll box sticks to that box's top. */
+[data-theme='wcs'] .rpt-body table.wcs-tbl.in-scrollbox thead th { top: 0; }
+
+/* ── WCS speed: the WCS ground is a flat colour, so frosted-glass blurs buy
+   nothing and cost the GPU a full re-blur on every scroll frame. Off on
+   desktop; the top bar goes solid instead. */
+@media (min-width: 768px) {
+  [data-theme='wcs'] *, [data-theme='wcs'] *::before, [data-theme='wcs'] *::after {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  [data-theme='wcs'] .shell-top { background: rgb(246 246 244); }
+}
