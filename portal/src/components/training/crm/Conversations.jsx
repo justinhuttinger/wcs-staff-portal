@@ -7,6 +7,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Icon } from './icons'
 import { Avatar, useOutside } from './ui'
 import { Composer, Messages } from './Thread'
+import PracticeCall from './PracticeCall'
 import { fmtShort, fmtTime, dayKey, fullName } from './crmData'
 
 const TABS = [['unread', 'Unread'], ['recents', 'Recents'], ['starred', 'Starred'], ['all', 'All']]
@@ -29,6 +30,7 @@ export default function Conversations({ state, dispatch, initialId = null, onOpe
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState(initialId)
   const [tagMenu, setTagMenu] = useState(false)
+  const [calling, setCalling] = useState(false)
   const now = state.now || new Date().toISOString()
 
   const list = state.conversations
@@ -42,6 +44,7 @@ export default function Conversations({ state, dispatch, initialId = null, onOpe
 
   const select = (id) => {
     setOpenId(id)
+    setCalling(false)
     setTagMenu(false)
     dispatch({ type: 'open_conversation', contact_id: id })
   }
@@ -90,11 +93,13 @@ export default function Conversations({ state, dispatch, initialId = null, onOpe
               <h3 className="trunc">{fullName(contact)}</h3>
               <div className="ics">
                 <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Icon n="I17" size={24} sw={1.5} /><Icon n="I10" size={16} /></span>
-                <Icon n="I20" size={24} sw={1.5} />
+                <button type="button" className="pc-phone" title="Practice call (AI lead)" aria-label="Practice call" onClick={() => setCalling(true)}><Icon n="I20" size={24} sw={1.5} /></button>
                 <Icon n="I21" size={24} sw={1.5} />
                 <Icon n="I22" size={24} sw={1.5} />
               </div>
             </div>
+            {calling && <PracticeCall key={contact.id} contact={contact} onClose={() => setCalling(false)}
+              onLog={(outcome, note) => dispatch({ type: 'log_call', contact_id: contact.id, outcome, note })} />}
             <Messages conv={open} contact={contact} now={now} />
             <Composer contactId={contact.id} dispatch={dispatch} state={state} contact={contact} />
           </>

@@ -54,7 +54,7 @@ const HangIcon = () => (
   </svg>
 )
 
-function LeadSettings({ cfg, settings, onChange, contact }) {
+function LeadSettings({ cfg, settings, onChange, contact, setup }) {
   const set = (k) => (v) => onChange({ ...settings, [k]: v })
   return (
     <div className="pd-set">
@@ -67,7 +67,7 @@ function LeadSettings({ cfg, settings, onChange, contact }) {
         <Field label="Main objection" half><Select value={settings.objection} onChange={set('objection')} options={['random', ...cfg.objections].map(k => [k, OBJECTION_LABELS[k] || k])} /></Field>
       </div>
       <Field label="Personality"><Select value={settings.personality} onChange={set('personality')} options={['random', ...(cfg.personalities || [])].map(k => [k, PERSONALITY_LABELS[k] || k])} /></Field>
-      <p>Applies from the next call. Voices vary by lead.</p>
+      {!setup && <p>Applies from the next call. Voices vary by lead.</p>}
     </div>
   )
 }
@@ -112,9 +112,11 @@ function Review({ result, contact, typeLabel, notes, onAgain, onDone, doneLabel 
 
 // onLog(outcome, note) records the call; onClose leaves. With onNext (the
 // Manual Actions queue) the review's main button moves to the next contact.
-export default function PracticeCall({ contact, onClose, onLog, onNext }) {
+// The phone icon first asks what kind of call it is (setup); the queue passes
+// autoDial and rings straight away with the last choices.
+export default function PracticeCall({ contact, onClose, onLog, onNext, autoDial = false }) {
   const [cfg, setCfg] = useState(null)
-  const [phase, setPhase] = useState('connecting') // connecting | live | grading | result | error
+  const [phase, setPhase] = useState(autoDial ? 'connecting' : 'setup') // setup | connecting | live | grading | result | error
   const [settings, setSettings] = useState(loadSettings)
   const [showSet, setShowSet] = useState(false)
   const [muted, setMuted] = useState(false)
@@ -184,10 +186,10 @@ export default function PracticeCall({ contact, onClose, onLog, onNext }) {
     getCallsConfig().then(c => {
       if (!alive.current) return
       setCfg(c)
-      if (c.enabled) dial(c)
+      if (c.enabled && autoDial) dial(c)
     })
     return () => { alive.current = false; call.current?.end() }
-  }, [dial])
+  }, [dial, autoDial])
   useEffect(() => {
     if (phase !== 'live') return undefined
     const t = setInterval(() => setSecs(s => s + 1), 1000)
@@ -206,7 +208,7 @@ export default function PracticeCall({ contact, onClose, onLog, onNext }) {
     onLog('Answer', notes.trim() ? `${scored}. ${notes.trim()}` : scored)
   }
   const done = () => { logOnce(); if (onNext) onNext(); else onClose() }
-  const again = () => { setNotes(''); setShowNotes(false); dial(cfg) }
+  const again = () => { setNotes(''); setShowNotes(false); setResult(null); if (autoDial) dial(cfg); else setPhase('setup') }
 
   if (phase === 'result' && result) {
     return <Review result={result} contact={contact} typeLabel={typeLabel} notes={notes} onAgain={again} onDone={done} doneLabel={onNext ? 'Next contact' : 'Done'} />
@@ -214,6 +216,7 @@ export default function PracticeCall({ contact, onClose, onLog, onNext }) {
 
   const status = !cfg ? 'Loading…'
     : !cfg.enabled ? 'Calling is off'
+      : phase === 'setup' ? 'Practice call with an AI lead'
       : phase === 'connecting' ? 'Calling…'
         : phase === 'live' ? clock(secs)
           : phase === 'grading' ? 'Call ended · scoring…'
@@ -227,18 +230,27 @@ export default function PracticeCall({ contact, onClose, onLog, onNext }) {
           <b className="trunc">{fullName(contact) || contact.phone}</b>
           <span>{contact.phone || 'Practice line'}</span>
         </div>
-        {cfg && cfg.enabled && (
+        {cfg && cfg.enabled && phase !== 'setup' && (
           <button type="button" className={`pd-ic${showSet ? ' on' : ''}`} aria-label="Lead settings" title="Lead settings" onClick={() => setShowSet(v => !v)}><Icon n="gear" size={18} /></button>
         )}
-        {(phase === 'error' || phase === 'grading' || (cfg && !cfg.enabled)) && (
+        {(phase === 'setup' || phase === 'error' || phase === 'grading' || (cfg && !cfg.enabled)) && (
           <button type="button" className="pd-ic" aria-label="Close" onClick={onClose}><Icon n="x" size={18} /></button>
         )}
       </div>
       <div className={`pd-status ${phase}`}><i />{status}</div>
-      {showSet && cfg && cfg.enabled && <LeadSettings cfg={cfg} settings={settings} onChange={changeSettings} contact={contact} />}
+      {showSet && cfg && cfg.enabled && phase !== 'setup' && <LeadSettings cfg={cfg} settings={settings} onChange={changeSettings} contact={contact} />}
 
       {cfg && !cfg.enabled ? (
         <p className="pd-msg">Practice calls aren&rsquo;t switched on. An admin adds the ElevenLabs keys to the auth server.</p>
+      ) : !cfg ? (
+        <p className="pd-msg"><span className="pc-spin" /> Loading…</p>
+      ) : phase === 'setup' ? (
+        <>
+          <LeadSettings cfg={cfg} settings={settings} onChange={changeSettings} contact={contact} setup />
+          <div className="pd-end">
+            <button type="button" className="pd-dial" onClick={() => dial(cfg)}><Icon n="phone" size={16} /> Call</button>
+          </div>
+        </>
       ) : phase === 'error' ? (
         <div className="pd-msg pd-err">
           <p>{err || 'Something went wrong.'}</p>

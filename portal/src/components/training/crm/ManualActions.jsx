@@ -184,7 +184,7 @@ export function CallBar({ action, contact, left, dispatch, onLogged, onExit }) {
           {showScript && <p>{script}</p>}
         </div>
       ) : null}
-      {voice && <PracticeCall key={action.id} contact={contact} onClose={onExit}
+      {voice && <PracticeCall key={action.id} autoDial contact={contact} onClose={onExit}
         onLog={(outcome, note) => dispatch({ type: 'log_call', contact_id: contact.id, action_id: action.id, outcome, note })}
         onNext={() => onLogged('Answer')} />}
     </div>
