@@ -2688,3 +2688,12 @@ button.wins-row:hover .wins-line b { color: var(--b-red, #e10600); }
 .hq-menu__ic svg { width: 20px; height: 20px; }
 .hq-menu__chev { margin-left: auto; width: 16px; height: 16px; color: #bbb; }
 .b-home .hq-new { margin: 2px 0 6px; }
+
+/* ── WCS desktop: pages use the full width beside the menu ──
+   Home, reports and the tool pages each had their own width cap (1100–1600px),
+   which left wide empty margins on big monitors. Dialogs keep their sizes. */
+[data-theme='wcs'] .has-shell .home { max-width: none; padding-left: 40px; padding-right: 40px; }
+[data-theme='wcs'] .has-shell .rpt:not(.rpt--m) { max-width: none; padding-left: 40px; padding-right: 40px; }
+[data-theme='wcs'] .has-shell main :is(.max-w-5xl, .max-w-6xl, .max-w-7xl, .max-w-\[1100px\], .max-w-\[1280px\], .max-w-\[1400px\], .max-w-\[1440px\], .max-w-\[1500px\], .max-w-\[1600px\], .max-w-\[1800px\]):not(.fixed *, [role="dialog"] *) { max-width: none; }
+[data-theme='wcs'] .has-shell .tg-page { max-width: none; padding-left: 40px; padding-right: 40px; }
+[data-theme='wcs'] .has-shell main.press-single { max-width: none; padding-left: 40px; padding-right: 40px; }
