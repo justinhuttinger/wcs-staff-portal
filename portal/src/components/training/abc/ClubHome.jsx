@@ -27,6 +27,7 @@ const I = {
   image: 'M4 4.5h12v11H4zM4 13l3.5-3.5 3 3 2-2 3.5 3.5M12.5 8a1 1 0 1 0 0-.01',
   sliders: 'M3 6.5h8M15 6.5h2M3 13.5h2M9 13.5h8M13 4.5v4M7 11.5v4',
   check: 'M4.5 10.5 8 14l7.5-8',
+  globe: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM3 10h14M10 3c-2.2 2-2.2 12 0 14M10 3c2.2 2 2.2 12 0 14',
 }
 export function Ic({ n, size = 18, color = 'currentColor', sw = 1.4, style }) {
   return (

@@ -39,7 +39,7 @@ export function personal(m) {
 function Tile({ title, onOpen, children, style }) {
   return (
     <section className="md-tile" style={style} aria-label={title}>
-      <div className="md-tile-h"><b>{title}</b>{onOpen && <button type="button" className="md-arrow" aria-label={`Open ${title}`} onClick={onOpen}>›</button>}</div>
+      <div className="md-tile-h"><b>{title}</b>{onOpen && <button type="button" className="md-arrow" aria-label={`Open ${title}`} title={title} onClick={onOpen}><Ic n="right" size={16} color="#fff" sw={2.4} /></button>}</div>
       {children}
     </section>
   )
@@ -67,6 +67,40 @@ export function MemberHeader({ member, act }) {
   )
 }
 
+// The Dashboard's own header, as the recordings show it: a big photo with
+// Remove / Change under it, the name and agreement number, the three facts,
+// then a row of icon buttons with blue captions.
+function DashHeader({ member, act }) {
+  const actions = [['enroll', 'Quick Enroll', 'enroll'], ['alert', 'Create Alert', 'alert'], ['calendar', 'Calendar', 'calendar'], ['pos', 'POS', 'bag'], [null, 'Language', 'globe']]
+  return (
+    <div className="md-dhead">
+      <div className="md-dphoto-col">
+        <div className="md-dphoto"><Silhouette width={110} height={132} /></div>
+        <div className="md-dphoto-acts">
+          <a className="abc-link" title="Not part of practice yet">Remove</a>
+          <button type="button" className="md-change" title="Not part of practice yet">Change <span className="abc-caret" /></button>
+        </div>
+      </div>
+      <div className="md-dinfo">
+        <div className="md-dname">{fullName(member)}</div>
+        <div className="md-dagr">{member.agreement_number}</div>
+        <div className="md-dfacts">
+          <div><Lbl>MEMBERSHIP TYPE</Lbl><a className="abc-link">{member.membership_type}</a></div>
+          <div><Lbl>MEMBERSHIP STATUS</Lbl>{statusLabel(member)}</div>
+          <div><Lbl>BARCODE</Lbl><a className="abc-link">{member.barcode}</a></div>
+        </div>
+        <div className="md-dactions">
+          {actions.map(([k, l, n]) => (
+            <button key={l} type="button" title={k ? l : 'Not part of practice yet'} onClick={() => { if (k) act(k, member) }}>
+              <Ic n={n} size={20} color="#4A4650" sw={1.3} />{l}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Dashboard({ member, act, go, state }) {
   const p = personal(member)
   const services = memberServices(member)
@@ -83,7 +117,7 @@ function Dashboard({ member, act, go, state }) {
       <Tile title="Notes" onOpen={() => go('Notes')} style={{ gridColumn: 'span 2' }}>
         {notes.length === 0 && <div className="md-none">No notes.</div>}
         {notes.map((n, i) => <div key={i} style={{ marginBottom: 10 }}><div>{n.body}</div><div className="md-sub">{mdy(n.at)} at {new Date(n.at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</div></div>)}
-        <button type="button" className="md-link" onClick={() => act('note', member)}>+ ADD NOTE</button>
+        <button type="button" className="md-link md-addnote" onClick={() => act('note', member)}>+ ADD NOTE</button>
       </Tile>
       <Tile title="Events" onOpen={() => go('Events')}>
         {events.length ? <ul className="md-list">{events.map(e => <li key={e.event_id}><a className="abc-link">{e.name}</a></li>)}</ul> : <div className="md-none">None</div>}
@@ -503,7 +537,20 @@ const SearchGlass = () => (
   <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M11 11l5 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /><path d="M5.5 6h4M5.5 8.5h3" stroke="currentColor" strokeWidth="1" /></svg>
 )
 
-export default function MemberDetails({ member, state, act, now, tab, setTab, onBack }) {
+// The Dashboard is full width with no side menu (as in ABC: a black arrow on
+// any card opens that page with the DETAILS menu on the left).
+export default function MemberDetails({ member, state, act, now, tab, setTab }) {
+  if (tab === 'Dashboard') {
+    return (
+      <div className="md-page md-dash abc-scroll">
+        <div className="md-dash-in">
+          <div className="md-dcrumb">{fullName(member)}</div>
+          <DashHeader member={member} act={act} />
+          <Dashboard member={member} act={act} go={setTab} state={state} />
+        </div>
+      </div>
+    )
+  }
   return (
     <div className="md-page">
       <nav className="md-nav" aria-label="Member details">
@@ -511,12 +558,11 @@ export default function MemberDetails({ member, state, act, now, tab, setTab, on
         {DETAIL_TABS.map(t => <button key={t} type="button" className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>)}
       </nav>
       <div className="md-body abc-scroll">
-        <div className="md-crumb"><a className="abc-link" onClick={onBack}>Manage Members</a> › {fullName(member)}</div>
+        <div className="md-crumb"><b>{fullName(member)}</b></div>
         <MemberHeader member={member} act={act} />
         <AgreementActions member={member} tab={tab} act={act} />
-        {tab === 'Dashboard' && <Dashboard member={member} act={act} go={setTab} state={state} />}
         {tab === 'Invoices' && <Invoices member={member} act={act} now={now} state={state} />}
-        {tab !== 'Dashboard' && tab !== 'Invoices' && <SimpleTab tab={tab} member={member} act={act} state={state} now={now} />}
+        {tab !== 'Invoices' && <SimpleTab tab={tab} member={member} act={act} state={state} now={now} />}
       </div>
     </div>
   )
