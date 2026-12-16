@@ -4,6 +4,8 @@ import { connectGoogleChat } from '../../../lib/googleChatConnect'
 import { DynamicAnswers } from './DynamicFields'
 import { STATUSES, STATUS_BY_KEY, fmtDate, fmtBytes } from './shared'
 import { MentionComposer, MentionText, parseMentions } from './mentions'
+import NewHirePacketCard from './NewHirePacketCard'
+import { isNewHireType } from '../../../lib/newHirePacket'
 
 function StatusBadge({ status }) {
   const s = STATUS_BY_KEY[status] || STATUS_BY_KEY.open
@@ -164,6 +166,9 @@ export default function TicketDetail({ ticketId, onBack, onChanged }) {
           </button>
         </div>
       )}
+
+      {/* New hire form: build the training packet PDF from the answers. */}
+      {isNewHireType(type) && <NewHirePacketCard ticket={ticket} type={type} />}
 
       {/* Answers */}
       <div className="bg-surface border border-border rounded-xl p-5">
