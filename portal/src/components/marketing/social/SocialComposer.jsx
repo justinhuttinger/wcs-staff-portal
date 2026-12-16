@@ -256,20 +256,22 @@ const blank = (pages, day) => {
     location_slug: page?.location_slug || 'all', page_id: page?.id || '', page_name: page?.name || '',
     ig_user_id: page?.ig_user_id || '', ig_username: page?.ig_username || '',
     platforms: page?.ig_user_id ? ['facebook', 'instagram'] : ['facebook'],
-    post_type: 'feed', caption: '', first_comment: '', link: '', media: [], when: defaultWhen(day),
+    title: '', post_type: 'feed', caption: '', first_comment: '', link: '', media: [], when: defaultWhen(day),
   }
 }
 
 export default function SocialComposer({ post: existing, accounts, startDay, onClose, onSaved }) {
   const pages = accounts?.pages || []
   const [post, setPost] = useState(() => (existing
-    ? { ...existing, caption: existing.caption || '', first_comment: existing.first_comment || '', link: existing.link || '', media: existing.media || [],
+    ? { ...existing, title: existing.title || '', caption: existing.caption || '', first_comment: existing.first_comment || '', link: existing.link || '', media: existing.media || [],
         when: existing.scheduled_at ? toLocalInput(existing.scheduled_at) : defaultWhen() }
     : blank(pages, startDay)))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [declining, setDeclining] = useState(false)
   const [note, setNote] = useState('')
+  // A new post saved so it can have an upload link keeps being edited here.
+  const [draftId, setDraftId] = useState(null)
   const set = (k, v) => setPost(p => ({ ...p, [k]: v }))
 
   // A submission from an upload link has no Page yet: pick the club's.
@@ -281,11 +283,11 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
   }, [pages, post.page_id, post.location_slug])
 
   useEffect(() => {
-    const onKey = e => { if (e.key === 'Escape' && !busy) onClose() }
+    const onKey = e => { if (e.key === 'Escape' && !busy) close() }
     window.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = '' }
-  }, [onClose, busy])
+  }, [onClose, busy, draftId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const page = pages.find(p => p.id === post.page_id) || (post.page_id ? { id: post.page_id, name: post.page_name, ig_user_id: post.ig_user_id, ig_username: post.ig_username } : null)
   const status = existing?.status || 'new'
@@ -314,6 +316,7 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
   }))
 
   const payload = () => ({
+    title: post.title,
     location_slug: post.location_slug, page_id: post.page_id, page_name: post.page_name, ig_user_id: post.ig_user_id || null,
     ig_username: post.ig_username || null, platforms: post.platforms, post_type: post.post_type, caption: post.caption,
     first_comment: post.first_comment, link: post.link, media: post.media,
@@ -324,14 +327,36 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
     setBusy(true); setError('')
     try { const r = await fn(); onSaved?.(r?.post) } catch (e) { setError(e.message) } finally { setBusy(false) }
   }
-  const saveDraft = () => act(() => (existing
-    ? marketingSocial.updatePost(existing.id, { ...payload(), scheduled_at: post.when ? whenIso() : null })
+  const saved = existing || (draftId ? { id: draftId, status: 'draft' } : null)
+  const saveDraft = () => act(() => (saved
+    ? marketingSocial.updatePost(saved.id, { ...payload(), scheduled_at: post.when ? whenIso() : null })
     : marketingSocial.createPost({ ...payload(), action: 'draft', scheduled_at: post.when ? whenIso() : null })))
-  const schedule = (now) => act(() => (existing
+  const schedule = (now) => act(() => (saved
     ? (status === 'scheduled' && !now
-      ? marketingSocial.updatePost(existing.id, { ...payload(), scheduled_at: whenIso() })
-      : marketingSocial.schedulePost(existing.id, { ...payload(), scheduled_at: whenIso(), now }))
+      ? marketingSocial.updatePost(saved.id, { ...payload(), scheduled_at: whenIso() })
+      : marketingSocial.schedulePost(saved.id, { ...payload(), scheduled_at: whenIso(), now }))
     : marketingSocial.createPost({ ...payload(), action: now ? 'now' : 'schedule', scheduled_at: whenIso() })))
+  // Closing after a link was made for a new post still refreshes the planner.
+  const close = () => (draftId && !existing ? onSaved?.(null) : onClose())
+
+  // The post's upload link. A new post is saved as a draft first so the link
+  // has a post to add the files to.
+  const [link, setLink] = useState(null)
+  const [linkBusy, setLinkBusy] = useState(false)
+  const [linkFor, setLinkFor] = useState({ assignee_name: '', assignee_contact: '', brief: '' })
+  const [copied, setCopied] = useState(false)
+  async function getLink(extra) {
+    setLinkBusy(true); setError('')
+    try {
+      let id = saved?.id
+      if (id) await marketingSocial.updatePost(id, { ...payload(), scheduled_at: post.when ? whenIso() : null })
+      else { const r = await marketingSocial.createPost({ ...payload(), action: 'draft', scheduled_at: post.when ? whenIso() : null }); id = r.post.id; setDraftId(id) }
+      const r = await marketingSocial.postUploadLink(id, extra)
+      setLink(r.assignment)
+    } catch (e) { setError(e.message) } finally { setLinkBusy(false) }
+  }
+  const shareText = (a) => `Hi${a.assignee_name ? ' ' + a.assignee_name.split(' ')[0] : ''}! Can you send photos/videos for "${a.title}"? Upload them here: ${a.upload_url}`
+  const copyLink = async () => { try { await navigator.clipboard.writeText(link.upload_url); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { window.prompt('Copy this link', link.upload_url) } }
 
   const results = existing?.results || {}
   const stats = existing?.stats || {}
@@ -340,10 +365,10 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
     <div className="fixed inset-0 z-[160] bg-bg flex flex-col" role="dialog" aria-modal="true" aria-label="Social post">
       <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-border bg-surface">
         <div className="flex items-center gap-3 min-w-0">
-          <h2 className="text-base font-bold text-text-primary truncate">{existing ? (locked ? 'Post' : status === 'in_review' ? 'Review submission' : 'Edit post') : 'New post'}</h2>
+          <h2 className="text-base font-bold text-text-primary truncate">{post.title || (existing ? (locked ? 'Post' : status === 'in_review' ? 'Review submission' : 'Edit post') : 'New post')}</h2>
           {existing && <StatusPill status={status} />}
         </div>
-        <button type="button" onClick={onClose} disabled={busy} className="text-text-muted hover:text-text-primary text-2xl leading-none" aria-label="Close">×</button>
+        <button type="button" onClick={close} disabled={busy} className="text-text-muted hover:text-text-primary text-2xl leading-none" aria-label="Close">×</button>
       </div>
 
       <div className="flex-1 overflow-y-auto">
@@ -359,6 +384,9 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
             )}
 
             <section className={`${cardCls} p-4 space-y-3`}>
+              <Field label="Post name" hint="Only for you: shown in the planner and on its upload link, never posted.">
+                <input className={inputCls} value={post.title} disabled={locked} maxLength={120} onChange={e => set('title', e.target.value)} placeholder="e.g. Salem turf reveal" />
+              </Field>
               <div className="grid sm:grid-cols-2 gap-3">
                 <Field label="Page">
                   <select className={inputCls} value={post.page_id} disabled={locked} onChange={e => pickPage(e.target.value)}>
@@ -457,6 +485,54 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
               </section>
             )}
 
+            {!locked && (
+              <section className={`${cardCls} p-4 space-y-3`}>
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div>
+                    <h3 className="text-sm font-bold text-text-primary">Get the photos or videos from someone</h3>
+                    <p className="text-xs text-text-muted">A link anyone can open on their phone, no login. What they send is added to this post and comes back to you in Review.</p>
+                  </div>
+                  {!link && <button type="button" className={btnGhost} disabled={linkBusy} onClick={() => getLink()}>{linkBusy ? 'Making link…' : 'Get upload link'}</button>}
+                </div>
+                {link && (
+                  <>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <input readOnly className={`${inputCls} flex-1 min-w-0 text-xs`} value={link.upload_url} onFocus={e => e.target.select()} aria-label="Upload link" />
+                      <button type="button" className={btnPrimary} onClick={copyLink}>{copied ? 'Copied' : 'Copy'}</button>
+                      <a className={btnGhost} href={link.upload_url} target="_blank" rel="noreferrer">Open</a>
+                    </div>
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      <Field label="Who's sending it? (optional)">
+                        <input className={inputCls} value={linkFor.assignee_name || link.assignee_name || ''} onChange={e => setLinkFor(f => ({ ...f, assignee_name: e.target.value }))} placeholder="Name" />
+                      </Field>
+                      <Field label="Their phone or email (optional)">
+                        <input className={inputCls} value={linkFor.assignee_contact || link.assignee_contact || ''} onChange={e => setLinkFor(f => ({ ...f, assignee_contact: e.target.value }))} placeholder="503-555-0100 or name@…" />
+                      </Field>
+                    </div>
+                    <Field label="What to shoot (shown on their link, optional)">
+                      <textarea className={`${inputCls} min-h-[60px]`} value={linkFor.brief || link.brief || ''} onChange={e => setLinkFor(f => ({ ...f, brief: e.target.value }))} placeholder="e.g. 3–5 vertical photos of the 6am class, daylight" />
+                    </Field>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {Object.values(linkFor).some(Boolean) && <button type="button" className={btnGhost} disabled={linkBusy} onClick={() => getLink(Object.fromEntries(Object.entries(linkFor).filter(([, v]) => v)))}>{linkBusy ? 'Saving…' : 'Save details'}</button>}
+                      {(() => {
+                        const contact = linkFor.assignee_contact || link.assignee_contact || ''
+                        const a = { ...link, assignee_name: linkFor.assignee_name || link.assignee_name }
+                        const phone = /\d{3}.*\d{4}/.test(contact) && !contact.includes('@') ? contact.replace(/[^\d+]/g, '') : ''
+                        const email = contact.includes('@') ? contact : ''
+                        return (
+                          <>
+                            <a className={btnGhost} href={`sms:${phone}?&body=${encodeURIComponent(shareText(a))}`}>Text it</a>
+                            <a className={btnGhost} href={`mailto:${email}?subject=${encodeURIComponent('Upload: ' + a.title)}&body=${encodeURIComponent(shareText(a))}`}>Email it</a>
+                          </>
+                        )
+                      })()}
+                      <span className="text-[11px] text-text-muted">The link stays the same for this post. Manage it under Assignments.</span>
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
+
             {problems.length > 0 && !locked && (
               <ul className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-4 py-3 list-disc pl-8 space-y-0.5">
                 {problems.map(p => <li key={p}>{p}</li>)}
@@ -483,8 +559,8 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
       </div>
 
       <div className="border-t border-border bg-surface px-5 py-3 flex flex-wrap items-center justify-end gap-2">
-        {existing && !locked && (
-          <button type="button" disabled={busy} onClick={() => { if (window.confirm('Delete this post?')) act(() => marketingSocial.deletePost(existing.id)) }}
+        {saved && !locked && (
+          <button type="button" disabled={busy} onClick={() => { if (window.confirm('Delete this post?')) act(() => marketingSocial.deletePost(saved.id)) }}
             className="mr-auto text-xs font-semibold text-wcs-red hover:underline">Delete</button>
         )}
         {locked && (

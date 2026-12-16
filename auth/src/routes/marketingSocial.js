@@ -32,6 +32,7 @@ const bad = (msg, status = 400) => Object.assign(new Error(msg), { status })
 function postFields(b) {
   const platforms = Array.isArray(b.platforms) ? b.platforms.filter(p => S.PLATFORMS.includes(p)) : undefined
   const out = {
+    title: b.title !== undefined ? str(b.title, 120) : undefined,
     location_slug: b.location_slug !== undefined ? slugOrAll(b.location_slug) : undefined,
     page_id: b.page_id !== undefined ? str(String(b.page_id || ''), 40) : undefined,
     page_name: b.page_name !== undefined ? str(b.page_name, 200) : undefined,
@@ -154,6 +155,8 @@ router.patch('/posts/:id', async (req, res) => {
     }
     const { data, error } = await supabaseAdmin.from('mkt_social_posts').update(patch).eq('id', post.id).in('status', [...S.EDITABLE]).select('*').single()
     if (error) throw error
+    if (patch.title) await supabaseAdmin.from('mkt_social_assignments').update({ title: patch.title, updated_at: nowIso() }).eq('post_id', post.id)
+    if (error) throw error
     res.json({ post: data })
   } catch (e) { fail(res, e, 'update post') }
 })
@@ -226,6 +229,7 @@ router.post('/posts/:id/duplicate', async (req, res) => {
     const p = await getPost(req.params.id)
     const copy = {
       location_slug: p.location_slug, page_id: p.page_id, page_name: p.page_name, ig_user_id: p.ig_user_id, ig_username: p.ig_username,
+      title: p.title ? `${p.title} (copy)`.slice(0, 120) : null,
       platforms: p.platforms, post_type: p.post_type, caption: p.caption, first_comment: p.first_comment, link: p.link,
       media: p.media, status: 'draft', created_by: req.staff.id,
     }
@@ -313,6 +317,39 @@ router.post('/assignments/:id/new-link', async (req, res) => {
     if (error) throw error
     res.json({ assignment: withLink(data) })
   } catch (e) { fail(res, e, 'new link') }
+})
+
+// An upload link for one post. Whatever comes in through it is added to this
+// post and sent to Review. One link per post: asking again returns the same.
+router.post('/posts/:id/upload-link', async (req, res) => {
+  try {
+    const post = await getPost(req.params.id)
+    if (!S.EDITABLE.has(post.status) || post.status === 'cancelled') throw bad('This post has already gone out', 409)
+    const { data: existing } = await supabaseAdmin.from('mkt_social_assignments').select('*')
+      .eq('post_id', post.id).neq('status', 'cancelled').order('created_at', { ascending: false }).limit(1)
+    const extra = assignmentFields(req.body || {})
+    let a = existing?.[0]
+    if (a) {
+      if (Object.keys(extra).length) {
+        const { data, error } = await supabaseAdmin.from('mkt_social_assignments').update({ ...extra, status: 'open', updated_at: nowIso() }).eq('id', a.id).select('*').single()
+        if (error) throw error
+        a = data
+      }
+    } else {
+      const row = {
+        title: post.title || str(String(post.caption || '').split('\n')[0], 60) || 'Social post',
+        location_slug: post.location_slug || 'all', platforms: post.platforms,
+        post_type: ['feed', 'reel', 'story', 'carousel'].includes(post.post_type) ? post.post_type : 'feed',
+        post_on: post.scheduled_at ? new Date(post.scheduled_at).toISOString().slice(0, 10) : null,
+        ...extra, post_id: post.id, created_by: req.staff.id,
+      }
+      const { data, error } = await supabaseAdmin.from('mkt_social_assignments').insert(row).select('*').single()
+      if (error) throw error
+      a = data
+      await supabaseAdmin.from('mkt_social_posts').update({ assignment_id: a.id, updated_at: nowIso() }).eq('id', post.id)
+    }
+    res.json({ assignment: withLink(a) })
+  } catch (e) { fail(res, e, 'post upload link') }
 })
 
 router.delete('/assignments/:id', async (req, res) => {
