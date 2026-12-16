@@ -9,8 +9,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { trainingApi } from './trainingApi'
 import { initSim, dispatchSim } from './sim/store'
 import { singleFlight, latestOnly } from './sim/guard'
+import { clearDayWorld, loadDayWorld, saveDayWorld } from './sim/dayWorld'
 import ResultPanel from './ResultPanel'
 import PracticeWorkspace from './PracticeWorkspace'
+import { TypingContext } from './crm/leadReplies'
+import { useLeadReplies } from './crm/useLeadReplies'
 
 const LABEL = { crm: 'GHL', abc: 'ABC' }
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -56,7 +59,7 @@ function PracticeMenu({ system, missions, onStart, onReset, onExit, onClose }) {
           <h3 className="text-base font-bold">{LABEL[system]} practice</h3>
           <button type="button" onClick={onClose} className="ml-auto text-2xl leading-none text-gray-500 hover:text-gray-900" aria-label="Close">×</button>
         </div>
-        <p className="text-gray-500 mb-3">Fake people and data. Nothing here touches the real {LABEL[system]}.</p>
+        <p className="text-gray-500 mb-3">Fake people and data. Nothing here touches the real {LABEL[system]}. Your practice data stays until tomorrow, then starts fresh.</p>
         <div className="flex gap-2 mb-4">
           <button type="button" onClick={onReset} className="px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50">Reset practice data</button>
           <button type="button" onClick={onExit} className="px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50">Exit</button>
@@ -101,10 +104,16 @@ export default function PracticeSession({ system, onExit }) {
   useEffect(() => { loadMissions() }, [loadMissions])
 
   const latestSandbox = useMemo(() => latestOnly(), [])
-  const reset = useCallback(async () => {
+  // fresh=false on open: today's saved free-play world if there is one.
+  const reset = useCallback(async (fresh = true) => {
     setError('')
     setMenu(false)
     setSandbox(null)
+    if (fresh) clearDayWorld(system)
+    else {
+      const saved = loadDayWorld(system)
+      if (saved) { setSandbox(initSim(saved)); setSandboxKey(n => n + 1); return }
+    }
     try {
       const { current, value } = await latestSandbox(trainingApi.sandbox(system))
       if (!current) return
@@ -112,7 +121,14 @@ export default function PracticeSession({ system, onExit }) {
       setSandboxKey(n => n + 1)
     } catch (e) { setError(e.message) }
   }, [latestSandbox, system])
-  useEffect(() => { reset() }, [reset])
+  useEffect(() => { reset(false) }, [reset])
+  // Keep today's free play (texts, notes, bookings) across refreshes.
+  const sandboxState = sandbox && sandbox.state
+  useEffect(() => {
+    if (!sandboxState) return undefined
+    const t = setTimeout(() => saveDayWorld(system, sandboxState), 600)
+    return () => clearTimeout(t)
+  }, [sandboxState, system])
 
   const start = async (key) => {
     setError('')
@@ -125,7 +141,17 @@ export default function PracticeSession({ system, onExit }) {
     } catch (e) { setError(e.message) }
   }
 
-  const playDispatch = useCallback((action) => setSandbox(s => dispatchSim(s, action)), [])
+  const sandboxRef = useRef(null)
+  sandboxRef.current = sandbox
+  const deliver = useCallback((action) => setSandbox(s => (s ? dispatchSim(s, action) : s)), [])
+  const getState = useCallback(() => sandboxRef.current && sandboxRef.current.state, [])
+  // Free-play GHL only: texted contacts text back. Missions stay fixed.
+  const replies = useLeadReplies({ enabled: system === 'crm', worldKey: sandboxKey, getState, deliver })
+  const onReplyAction = replies.onAction
+  const playDispatch = useCallback((action) => {
+    setSandbox(s => dispatchSim(s, action))
+    onReplyAction(action)
+  }, [onReplyAction])
   const missionDispatch = useCallback((action) => setSim(s => dispatchSim(s, action)), [])
 
   const live = useRef({ attempt: null, sim: null })
@@ -146,7 +172,9 @@ export default function PracticeSession({ system, onExit }) {
       {attempt && sim ? (
         <PracticeWorkspace key={`ws-${attempt.id}`} system={system} state={sim.state} dispatch={missionDispatch} />
       ) : sandbox ? (
-        <PracticeWorkspace key={sandboxKey} system={system} state={sandbox.state} dispatch={playDispatch} />
+        <TypingContext.Provider value={replies.typing}>
+          <PracticeWorkspace key={sandboxKey} system={system} state={sandbox.state} dispatch={playDispatch} />
+        </TypingContext.Provider>
       ) : (
         <div className={`h-full grid place-items-center text-gray-500 ${ui}`}>{error ? '' : `Setting up ${LABEL[system]} practice…`}</div>
       )}
@@ -162,7 +190,7 @@ export default function PracticeSession({ system, onExit }) {
         </button>
       )}
 
-      {menu && !attempt && <PracticeMenu system={system} missions={missions} onStart={start} onReset={reset} onExit={onExit} onClose={() => setMenu(false)} />}
+      {menu && !attempt && <PracticeMenu system={system} missions={missions} onStart={start} onReset={() => reset(true)} onExit={onExit} onClose={() => setMenu(false)} />}
 
       {result && attempt && (
         <div className="fixed inset-0 z-[80] bg-black/50 grid place-items-center p-4 overflow-y-auto">

@@ -27,6 +27,38 @@ const OBJECTIONS = {
   contract: 'you do not want to be locked into a contract',
 }
 
+// Who the lead is as a person, on top of the situation and objection. Picked
+// at random per call unless the trainee chooses one.
+const PERSONALITIES = {
+  chatty: 'You are friendly and talkative. You go off on small tangents about your day and warm up fast to someone who listens.',
+  skeptical: 'You are guarded. You give short answers, ask "what\'s the catch?", and only open up once you trust the caller.',
+  rushed: 'You are busy and between things (at work or driving). You want this quick and get impatient with long explanations.',
+  price_first: 'You keep steering back to "how much is it?" and want a number before anything else.',
+  nervous: 'You are a beginner and self-conscious about your fitness. You need reassurance that you will not be judged.',
+  ex_athlete: 'You used to play sports and lift. You are confident, want serious training, and have no patience for a basic pitch.',
+  parent: 'You are a busy parent. Kids are in the background and you get interrupted now and then ("hang on, sorry").',
+  polite_maybe: 'You are pleasant and agree with everything ("yeah, that sounds good") but dodge actually committing to a time.',
+  detail: 'You ask lots of specific questions: hours, equipment, classes, parking, childcare, how the trial works.',
+}
+
+// Voices in the workspace, so the leads don't all sound the same. Matched to
+// the lead's first name where we can tell; otherwise a neutral voice.
+const VOICES = {
+  male: ['CwhRBWXzGAHq8TQ4Fs17', 'bIHbv24MWmeRgasZH58o', 'cjVigY5qzO86Huf0OWal', 'iP95p4xoKVk53GoZ742B', 'pwMBn0SsmN1220Aorv15', 'dTqqnmNMKYl0Y5SqbNOz'],
+  female: ['cgSgspJ2msm6clMCkdW9', 'kdnRe2koJdOK4Ovxn2DI', 'uYXf8XasLslADfZ2MB4u', 'hGQkZQUA5RiOXIw7P9iO', 'lrfe24jkwfbITko9bwYN', 'bnTR7KqyVKMHBsS2Dt4z'],
+  neutral: ['SAz9YHcvj6GT2YYXdXww'],
+}
+const MALE = new Set('marcus tyler luis devin caleb owen eli trevor mateo isaac andre ruben wyatt felix dominic gavin ivan miles omar tobias victor xavier zane brandon derek finn hector jace logan nolan preston vince aaron colin ethan garrett jonah landon nathan alex chris mike david james john michael ryan kevin jason matt'.split(' '))
+const FEMALE = new Set('priya megan hannah kayla rosa nina brianna sofia alyssa grace chloe lena tessa jada amara camila elena harper jasmine lauren natalie paige sienna uma willa yara abby cora emma gemma iris kendra maya olivia rachel tara whitney bella daisy fiona hailey keira mia piper sarah jessica ashley emily amanda lisa maria'.split(' '))
+function genderOf(first) {
+  const n = String(first || '').toLowerCase()
+  return MALE.has(n) ? 'male' : FEMALE.has(n) ? 'female' : 'neutral'
+}
+function voiceFor(first, rand = Math.random) {
+  const pool = VOICES[genderOf(first)]
+  return pool[Math.floor(rand() * pool.length) % pool.length]
+}
+
 function voiceConfig(env = process.env) {
   const apiKey = env.ELEVENLABS_API_KEY || ''
   const agentId = env.ELEVENLABS_TRAINING_AGENT_ID || ''
@@ -48,12 +80,14 @@ const clean = (v, max = 80) => String(v == null ? '' : v).replace(/[{}\n\r]/g, '
 
 // Dynamic variables for the ElevenLabs agent. Everything here is invented
 // practice data or the trainee's own first name.
-function personaFor({ contact = {}, callType, difficulty, objection, trainee = {} }, rand = Math.random) {
+function personaFor({ contact = {}, callType, difficulty, objection, personality, trainee = {} }, rand = Math.random) {
   const ct = CALL_TYPES[callType] ? callType : defaultCallType(contact)
   const d = DIFFICULTIES.includes(difficulty) ? difficulty : 'medium'
   const keys = Object.keys(OBJECTIONS)
   const ob = OBJECTIONS[objection] ? objection : keys[Math.floor(rand() * keys.length) % keys.length]
   const first = clean(contact.first_name, 40) || 'Alex'
+  const pkeys = Object.keys(PERSONALITIES)
+  const pk = PERSONALITIES[personality] ? personality : pkeys[Math.floor(rand() * pkeys.length) % pkeys.length]
   return {
     call_type: ct,
     call_type_label: getCallType(ct).label,
@@ -64,7 +98,10 @@ function personaFor({ contact = {}, callType, difficulty, objection, trainee = {
     lead_name: first,
     lead_full_name: clean(`${first} ${clean(contact.last_name, 40)}`),
     lead_source: clean(contact.source, 60) || 'a website form',
-    situation: getCallType(ct).situation(d),
+    // The agent prompt only has {{situation}}, so the personality rides along in it.
+    situation: `${getCallType(ct).situation(d)} ${PERSONALITIES[pk]}`,
+    personality_key: pk,
+    voice_id: voiceFor(first, rand),
     trainee_name: clean(trainee.first_name, 40) || 'the coach',
     club_name: 'West Coast Strength',
   }
@@ -99,4 +136,4 @@ function createElevenLabs({ apiKey, agentId, fetchImpl = fetch }) {
   }
 }
 
-module.exports = { OBJECTIONS, DIFFICULTIES, voiceConfig, defaultCallType, personaFor, transcriptText, createElevenLabs }
+module.exports = { OBJECTIONS, PERSONALITIES, VOICES, genderOf, voiceFor, DIFFICULTIES, voiceConfig, defaultCallType, personaFor, transcriptText, createElevenLabs }

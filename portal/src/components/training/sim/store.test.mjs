@@ -356,3 +356,13 @@ test('set_member_udf merges trimmed values onto the member', () => {
   assert.deepEqual(sim.state.members[0].udf, { shirt_size: 'L', fitness_goal: 'Get Stronger' })
   assert.equal(dispatchSim(sim, { type: 'set_member_udf', fields: { a: 1 } }), sim, 'no member is a no-op')
 })
+
+test('receive_message adds an unread inbound text; an empty one is ignored', () => {
+  let sim = dispatchSim(initSim(world), { type: 'open_conversation', contact_id: 'c1' })
+  sim = dispatchSim(sim, { type: 'receive_message', contact_id: 'c1', body: ' maybe thursday? ' })
+  const conv = sim.state.conversations[0]
+  assert.equal(conv.unread, true)
+  assert.deepEqual({ dir: conv.messages.at(-1).dir, body: conv.messages.at(-1).body }, { dir: 'in', body: 'maybe thursday?' })
+  const same = dispatchSim(sim, { type: 'receive_message', contact_id: 'c1', body: '  ' })
+  assert.equal(same, sim)
+})

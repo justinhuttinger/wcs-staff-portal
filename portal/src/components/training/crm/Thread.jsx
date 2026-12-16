@@ -6,6 +6,7 @@ import { Icon } from './icons'
 import { Avatar, Menu } from './ui'
 import { ME, dayKey, fmtShort, fmtTime } from './crmData'
 import { InsertPicker } from './ConvTools'
+import { useTyping } from './leadReplies'
 
 function EmptyChat() {
   return (
@@ -23,7 +24,8 @@ function EmptyChat() {
 export function Messages({ conv, contact, now }) {
   const ref = useRef(null)
   const msgs = conv?.messages || []
-  useLayoutEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight }, [msgs.length, contact?.id])
+  const typing = useTyping().has(contact?.id)
+  useLayoutEffect(() => { if (ref.current) ref.current.scrollTop = ref.current.scrollHeight }, [msgs.length, contact?.id, typing])
   if (!msgs.length) return <div className="ghl-msgs" ref={ref}><EmptyChat /></div>
   const today = now ? dayKey(now) : null
   let lastDay = null
@@ -48,6 +50,12 @@ export function Messages({ conv, contact, now }) {
           </div>
         )
       })}
+      {typing && (
+        <div className="ghl-mrow" aria-live="polite">
+          <Avatar contact={contact} size={32} font={11} />
+          <div className="ghl-mcol"><div className="ghl-bub ghl-typing" aria-label="typing"><i /><i /><i /></div></div>
+        </div>
+      )}
     </div>
   )
 }

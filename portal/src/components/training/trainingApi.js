@@ -10,7 +10,9 @@ export const trainingApi = {
   sandbox: (system) => api(`/training/sandbox/${encodeURIComponent(system)}`),
   // Practice sales calls with an AI voice lead (ElevenLabs).
   callsConfig: () => api('/training/calls/config'),
+  calls: () => api('/training/calls'),
   startCall: (body) => api('/training/calls/start', json('POST', body)),
+  smsReply: (body) => api('/training/sms/reply', json('POST', body)),
   finishCall: (id, conversationId) => api(`/training/calls/${encodeURIComponent(id)}/finish`, json('POST', { conversation_id: conversationId })),
   history: (missionKey) => api(`/training/attempts${missionKey ? `?mission=${encodeURIComponent(missionKey)}` : ''}`),
 }

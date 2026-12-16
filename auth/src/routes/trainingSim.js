@@ -14,7 +14,7 @@ const { buildWorld, renderText } = require('../services/training/world')
 const { SANDBOXES } = require('../services/training/sandbox')
 const { gradeAttempt } = require('../services/training/checks')
 const { CALL_TYPES } = require('../services/university/callTypes')
-const { OBJECTIONS, DIFFICULTIES, defaultCallType, personaFor, transcriptText } = require('../services/training/voice')
+const { OBJECTIONS, PERSONALITIES, DIFFICULTIES, defaultCallType, personaFor, transcriptText } = require('../services/training/voice')
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_BODY_ITEMS = 2000
@@ -46,7 +46,7 @@ async function catalogFor(store) {
   }
 }
 
-function createTrainingRouter({ store, guards = [], voice = null }) {
+function createTrainingRouter({ store, guards = [], voice = null, sms = null }) {
   const router = Router()
   for (const g of guards) router.use(g)
 
@@ -140,9 +140,11 @@ function createTrainingRouter({ store, guards = [], voice = null }) {
   router.get('/calls/config', (req, res) => {
     res.json({
       enabled: !!voice,
+      sms_replies: !!sms,
       call_types: Object.entries(CALL_TYPES).map(([key, t]) => ({ key, label: t.label })),
       difficulties: DIFFICULTIES,
       objections: Object.keys(OBJECTIONS),
+      personalities: Object.keys(PERSONALITIES),
     })
   })
 
@@ -153,11 +155,11 @@ function createTrainingRouter({ store, guards = [], voice = null }) {
       const contact = b.contact && typeof b.contact === 'object' ? b.contact : {}
       const persona = personaFor({
         contact: { first_name: contact.first_name, last_name: contact.last_name, source: contact.source, tags: Array.isArray(contact.tags) ? contact.tags.slice(0, 20) : [] },
-        callType: b.call_type || defaultCallType(contact), difficulty: b.difficulty, objection: b.objection, trainee: req.staff,
+        callType: b.call_type || defaultCallType(contact), difficulty: b.difficulty, objection: b.objection, personality: b.personality, trainee: req.staff,
       })
       const signedUrl = await voice.client.signedUrl()
       const row = await store.createCall({ staff_id: req.staff.id, call_type: persona.call_type, difficulty: persona.difficulty, persona, status: 'started' })
-      res.json({ call_id: row.id, signed_url: signedUrl, dynamic_variables: persona })
+      res.json({ call_id: row.id, signed_url: signedUrl, dynamic_variables: persona, voice_id: persona.voice_id })
     } catch (err) { fail(res, err) }
   })
 
@@ -197,6 +199,25 @@ function createTrainingRouter({ store, guards = [], voice = null }) {
     } catch (err) { fail(res, err) }
   })
 
+  // ---- Practice texts: the lead texts back (free play only, nothing sent) ----
+  // sms = { reply({ contact, messages, difficulty, trainee }) -> { reply } } or null.
+  router.post('/sms/reply', async (req, res) => {
+    if (!sms) return res.status(503).json({ error: 'AI replies are not set up yet' })
+    try {
+      const b = req.body || {}
+      const c = b.contact && typeof b.contact === 'object' ? b.contact : {}
+      const contact = { id: String(c.id || '').slice(0, 80), first_name: c.first_name, last_name: c.last_name, source: c.source, tags: Array.isArray(c.tags) ? c.tags.slice(0, 20) : [] }
+      const messages = (Array.isArray(b.messages) ? b.messages : []).slice(-30)
+        .map(m => ({ dir: m && m.dir === 'in' ? 'in' : 'out', body: String((m && m.body) || '').slice(0, 600) }))
+      if (!messages.length || messages[messages.length - 1].dir !== 'out') return res.status(400).json({ error: 'the last message must be yours' })
+      const out = await sms.reply({ contact, messages, difficulty: b.difficulty, trainee: req.staff })
+      res.json({ reply: out.reply || null })
+    } catch (err) {
+      if (err && err.status === 400) return res.status(400).json({ error: err.message })
+      fail(res, err)
+    }
+  })
+
   router.get('/calls', async (req, res) => {
     try {
       const rows = await store.listCalls(req.staff.id)
@@ -217,7 +238,8 @@ function defaultRouter() {
   const voice = cfg.enabled
     ? { client: createElevenLabs(cfg), grade: (args) => require('../services/university/grade').gradeTranscript(args) }
     : null
-  return createTrainingRouter({ store, guards: [authenticate, requireTile('training')], voice })
+  const sms = require('../services/training/sms').defaultSmsResponder()
+  return createTrainingRouter({ store, guards: [authenticate, requireTile('training')], voice, sms })
 }
 
 module.exports = { createTrainingRouter, defaultRouter }
