@@ -962,7 +962,8 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
         location_slug: rep.location_slug,
         abc_unit_price: rep.abc_unit_price,
         unit_cost: rep.unit_cost,
-        margin_pct: Number.isFinite(price) && Number.isFinite(cost) && price > 0
+        margin_pct: rep.unit_cost == null || rep.unit_cost === '' ? null
+          : Number.isFinite(price) && Number.isFinite(cost) && price > 0
           ? +(((price - cost) / price) * 100).toFixed(1)
           : (members.length === 1 ? rep.margin_pct : null),
         qty_on_hand: qty,

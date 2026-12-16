@@ -34,7 +34,7 @@ function fileType(file) {
 function FileBadge({ file }) {
   const t = fileType(file)
   if (!t) return <div className="drv-badge drv-badge--folder"><FolderGlyph /></div>
-  return <div className="drv-badge" style={{ backgroundColor: t.color }}>{t.label}</div>
+  return <div className="drv-badge" style={{ backgroundColor: t.color, fontSize: t.label.length > 4 ? 7 : t.label.length > 3 ? 8 : undefined, letterSpacing: t.label.length > 3 ? 0 : undefined }}>{t.label}</div>
 }
 
 function fmtSize(bytes) {

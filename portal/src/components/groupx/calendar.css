@@ -45,7 +45,7 @@
 /* Event block: soft tint + 3px coloured left border. --wg-c is set per colour. */
 .wg-ev { position: absolute; text-align: left; overflow: hidden; border-radius: 8px; padding: 4px 7px; font-size: 11px; line-height: 1.25; border-left: 3px solid var(--wg-c); background: color-mix(in srgb, var(--wg-c) 13%, var(--color-surface)); color: var(--color-text-primary); transition: background .15s, box-shadow .15s; }
 .wg-ev:hover { background: color-mix(in srgb, var(--wg-c) 22%, var(--color-surface)); box-shadow: 0 2px 8px rgba(0,0,0,.08); z-index: 2; }
-.wg-ev__t { display: block; font-weight: 700; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 14px; color: color-mix(in srgb, var(--wg-c) 55%, var(--color-text-primary)); }
+.wg-ev__t { display: flex; align-items: center; min-width: 0; font-weight: 700; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 14px; color: color-mix(in srgb, var(--wg-c) 55%, var(--color-text-primary)); }
 .wg-ev__s { display: block; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; }
 .wg-ev__len { margin-left: 4px; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--wg-c) 22%, transparent); font-size: 9px; font-weight: 700; vertical-align: 1px; }
 .wg-ev__hc { position: absolute; top: 3px; right: 4px; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--wg-c) 25%, transparent); border-radius: 4px; padding: 0 4px; }
@@ -62,3 +62,6 @@
 /* Current time across today's column. */
 .wg-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--color-wcs-red); pointer-events: none; z-index: 3; }
 .wg-now::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-wcs-red); }
+
+.wg-ev__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wg-ev__len { flex: none; }

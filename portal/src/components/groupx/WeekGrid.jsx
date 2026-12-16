@@ -166,7 +166,7 @@ export default function WeekGrid({ weekStart, classes, onClassClick, onSlotClick
                         }}
                       >
                         <span className="wg-ev__t">
-                          {label}
+                          <span className="wg-ev__name">{label}</span>
                           {lenLabel && <span className="wg-ev__len">{lenLabel}</span>}
                         </span>
                         <span className="wg-ev__s">{who} · {time}</span>

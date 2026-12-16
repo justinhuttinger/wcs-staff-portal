@@ -247,7 +247,7 @@ export function HRFileList({ files }) {
 export default function HRUploadedFiles({ worker, locationSlug, files, onUploaded }) {
   return (
     <div>
-      <h3 className="inline-block bg-surface border border-border rounded-full px-3 py-1 text-xs font-semibold text-text-muted uppercase tracking-wider mb-2">
+      <h3 className="hr-files-h inline-block bg-surface border border-border rounded-full px-3 py-1 text-xs font-semibold text-text-muted uppercase tracking-wider mb-2">
         Uploaded Files {files.length > 0 && `(${files.length})`}
       </h3>
       <div className="mb-2">
