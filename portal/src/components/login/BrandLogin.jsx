@@ -97,7 +97,8 @@ function Submit({ loading, children }) {
   )
 }
 
-// Club walk-through video behind the core values. The Medford photo stays
+// Club walk-through video on the phone sign-in (the clip is 720x1280, too soft
+// to fill the desktop panel, so desktop keeps the sharp Medford photo). The Medford photo stays
 // underneath as the still: the video only loads after the page is up, fades in
 // once it is actually playing, and is skipped for reduced motion / Data Saver.
 // iOS Low Power Mode blocks autoplay, so play() rejects and the photo stays.
@@ -261,7 +262,7 @@ export default function BrandLogin({ onLogin, mobile = false, signinHead, brandF
     <div className={`bl${mobile ? ' bl--m' : ''}`}>
       <section className="bl-brand">
         <div className="bl-brand__photo" aria-hidden="true" />
-        <BrandVideo />
+        {mobile && <BrandVideo />}
         <div className="bl-brand__top">
           <img src="/wcs-logo.png" alt="West Coast Strength" className="bl-logo" />
         </div>
