@@ -1,8 +1,19 @@
 import { useEffect, useState } from 'react'
 import { marketingHub } from '../../lib/api'
-import { PageHeader, Stat, ErrorNote, PaceBar, cardCls, fmtMoney, fmtNum } from './ui'
+import { Stat, ErrorNote, PaceBar, cardCls, fmtMoney, fmtNum } from './ui'
 import { LeadTiles } from './LeadsReports'
 import { CHANNEL_COLORS, Legend, TrendChart } from './charts'
+import Icon from '../shell/icons'
+import { greeting } from '../../lib/todayBoard'
+
+function QuickBtn({ icon, label, onClick }) {
+  return (
+    <button type="button" onClick={onClick}
+      className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-border bg-surface text-sm font-semibold text-text-primary hover:border-wcs-red hover:text-wcs-red transition-colors">
+      <Icon name={icon} size={18} />{label}
+    </button>
+  )
+}
 
 const fmtDay = (iso) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const fmtDate = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'No date')
@@ -21,7 +32,26 @@ export default function MarketingOverview({ go, userName }) {
 
   return (
     <div>
-      <PageHeader title={`Hi ${userName || 'there'}`} sub={monthLabel ? `Marketing at a glance for ${monthLabel}` : 'Loading…'} />
+      <section className="home-hero mb-8">
+        <div className="home-hero__text">
+          <p className="home-eyebrow">{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · All clubs</p>
+          <h1 className="home-title">Welcome, <em>{userName || 'back'}</em></h1>
+          <p className="home-sub">
+            {greeting()}{userName ? `, ${userName}` : ''}.{' '}
+            {data ? (data.budget
+              ? `${fmtMoney(s.total)} of ${fmtMoney(data.budget)} spent in ${monthLabel.split(' ')[0]}${left < 0 ? `, ${fmtMoney(-left)} over plan` : `, ${fmtMoney(left)} left`}.`
+              : `${fmtMoney(s.total)} spent in ${monthLabel.split(' ')[0]} so far.`) : 'Loading this month…'}
+          </p>
+        </div>
+        <div className="home-hero__actions">
+          <div className="grid grid-cols-2 gap-2">
+            <QuickBtn icon="cash" label="Log a payment" onClick={() => go('budget')} />
+            <QuickBtn icon="mail" label="New email" onClick={() => go('email')} />
+            <QuickBtn icon="target" label="Ads Manager" onClick={() => go('ads')} />
+            <QuickBtn icon="reporting" label="Reports" onClick={() => go('reporting')} />
+          </div>
+        </div>
+      </section>
       <ErrorNote error={error} />
       {data && (
         <>

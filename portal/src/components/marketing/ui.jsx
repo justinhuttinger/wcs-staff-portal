@@ -82,6 +82,9 @@ export function rangeFor(key) {
   const y = now.getFullYear(), m = now.getMonth()
   const today = ymd(now)
   switch (key) {
+    case 'today': return { start: today, end: today }
+    case 'yesterday': { const d = ymd(new Date(now.getTime() - 86400000)); return { start: d, end: d } }
+    case 'last_7': return { start: ymd(new Date(now.getTime() - 6 * 86400000)), end: today }
     case 'last_month': return { start: ymd(new Date(y, m - 1, 1)), end: ymd(new Date(y, m, 0)) }
     case 'qtd': return { start: ymd(new Date(y, Math.floor(m / 3) * 3, 1)), end: today }
     case 'ytd': return { start: `${y}-01-01`, end: today }
@@ -90,6 +93,18 @@ export function rangeFor(key) {
     default: return { start: ymd(new Date(y, m, 1)), end: today }
   }
 }
+
+// Quick ranges for the ops-style DateRangePicker (components/reports).
+export const AD_QUICK_RANGES = [
+  { key: 'today', label: 'Today' },
+  { key: 'yesterday', label: 'Yesterday' },
+  { key: 'last_7', label: 'Last 7 Days' },
+  { key: 'last_30', label: 'Last 30 Days' },
+  { key: 'this_month', label: 'This Month' },
+  { key: 'last_month', label: 'Last Month' },
+  { key: 'last_90', label: 'Last 90 Days' },
+  { key: 'ytd', label: 'YTD' },
+]
 
 export function RangePicker({ value, onChange }) {
   const [custom, setCustom] = useState(false)

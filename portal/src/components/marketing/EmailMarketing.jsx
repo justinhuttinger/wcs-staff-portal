@@ -4,7 +4,9 @@
 // in GoHighLevel. How sent emails did is in Reporting → Email.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { marketingHub } from '../../lib/api'
-import EmailMarketingReport from '../reports/EmailMarketingReport'
+import { AutomationsTable, sourceLabel } from '../reports/EmailMarketingReport'
+import { getEmailMarketingCampaigns, getEmailMarketingAutomations } from '../../lib/api'
+import { exportCSV } from '../../lib/export'
 import { PageHeader, ErrorNote, Tabs, Field, Modal, inputCls, btnPrimary, btnGhost, cardCls, fmtNum, fmtPct, useHubMeta, clubName } from './ui'
 
 const STATUS = {
@@ -716,75 +718,145 @@ function Mini({ label, v, r, hint }) {
 
 // ---------- Reporting ----------
 
-// Emails sent from the portal in a date range (by when they started), with
-// their results; click one for the full breakdown. clubs: slugs to keep, or
-// null for all.
-export function SentEmailsReport({ start, end, clubs }) {
+// Every email that went out in a date range, in one table: sends from the
+// portal and GoHighLevel's own campaigns (bulk emails and workflow campaigns
+// that finished). A portal send opens its full breakdown when clicked.
+// clubs: slugs to keep, or null for all.
+export function EmailCampaignsReport({ start, end, clubs }) {
   const meta = useHubMeta()
   const [sends, setSends] = useState(null)
+  const [ghl, setGhl] = useState(null)
+  const [auto, setAuto] = useState(null)
   const [error, setError] = useState('')
+  const [ghlError, setGhlError] = useState('')
+  const [src, setSrc] = useState('all')
+  const [sort, setSort] = useState({ col: 'when', dir: 'desc' })
   const [openId, setOpenId] = useState(null)
   const [detail, setDetail] = useState(null)
   useEffect(() => { marketingHub.emailSends().then(r => setSends(r.sends)).catch(e => setError(e.message)) }, [])
+  const oneClub = clubs?.length === 1 ? clubs[0] : ''
+  useEffect(() => {
+    let live = true
+    setGhl(null); setGhlError('')
+    const params = { location_slug: oneClub, start_date: start, end_date: end }
+    getEmailMarketingCampaigns(params).then(r => { if (live) setGhl(r.campaigns || []) }).catch(e => { if (live) { setGhl([]); setGhlError(e.message) } })
+    getEmailMarketingAutomations(params).then(r => { if (live) setAuto(r) }).catch(() => { if (live) setAuto(null) })
+    return () => { live = false }
+  }, [start, end, oneClub])
   const loadDetail = useCallback(() => { if (openId) marketingHub.emailSend(openId).then(setDetail).catch(e => setError(e.message)) }, [openId])
   useEffect(() => { setDetail(null); loadDetail() }, [loadDetail])
 
-  const rows = (sends || []).filter(s => WENT_OUT.includes(s.status) && s.started_at
-    && s.started_at.slice(0, 10) >= start && s.started_at.slice(0, 10) <= end
-    && (!clubs || (s.audience?.clubs || []).some(c => clubs.includes(c))))
-  const sent = rows.filter(s => s.stats?.sent)
-  const agg = sent.reduce((t, s) => ({ sent: t.sent + s.stats.sent, delivered: t.delivered + (s.stats.delivered || s.stats.sent), opened: t.opened + s.stats.opened, clicked: t.clicked + s.stats.clicked, unsub: t.unsub + s.stats.unsubscribed, bounced: t.bounced + (s.stats.bounced || 0) }), { sent: 0, delivered: 0, opened: 0, clicked: 0, unsub: 0, bounced: 0 })
+  const rows = useMemo(() => {
+    const out = []
+    for (const s of sends || []) {
+      if (!WENT_OUT.includes(s.status) || !s.started_at) continue
+      const d = s.started_at.slice(0, 10)
+      if (d < start || d > end) continue
+      if (clubs && !(s.audience?.clubs || []).some(c => clubs.includes(c))) continue
+      const st = s.stats || {}
+      out.push({
+        key: 'p' + s.id, id: s.id, source: 'portal', type: 'Portal email', name: s.name, subject: fillSample(s.subject),
+        who: audienceText(s.audience, meta), when: s.started_at, status: s.status,
+        sent: st.sent || 0, delivered: st.delivered || st.sent || 0, opened: st.opened || 0, clicked: st.clicked || 0,
+        bounced: st.bounced || 0, unsub: st.unsubscribed || 0,
+      })
+    }
+    for (const r of ghl || []) {
+      if (clubs && !clubs.includes(r.location)) continue
+      out.push({
+        key: 'g' + (r.source_id || r.name) + r.location, source: 'ghl', type: `GoHighLevel ${sourceLabel(r.source).toLowerCase()}`, name: r.name || '—', subject: r.subject || '',
+        who: clubName(meta, r.location), when: r.completed_at, status: r.status,
+        sent: Number(r.sent || 0), delivered: Number(r.delivered || 0), opened: Number(r.opened || 0), clicked: Number(r.clicked || 0),
+        bounced: Number(r.bounced || 0), unsub: Number(r.unsubscribed || 0),
+      })
+    }
+    return out
+  }, [sends, ghl, start, end, clubs, meta])
+
+  const shown = useMemo(() => {
+    const list = rows.filter(r => src === 'all' || r.source === src)
+    const rate = (r, k) => (r.delivered ? r[k] / r.delivered : -1)
+    const get = { when: r => r.when || '', name: r => (r.name || '').toLowerCase(), sent: r => r.sent, open: r => rate(r, 'opened'), click: r => rate(r, 'clicked'), unsub: r => r.unsub, bounced: r => r.bounced }[sort.col]
+    const dir = sort.dir === 'asc' ? 1 : -1
+    return list.sort((a, b) => { const x = get(a), y = get(b); return typeof x === 'string' ? dir * x.localeCompare(y) : dir * (x - y) })
+  }, [rows, src, sort])
+
+  const agg = shown.reduce((t, r) => ({ sent: t.sent + r.sent, delivered: t.delivered + r.delivered, opened: t.opened + r.opened, clicked: t.clicked + r.clicked, unsub: t.unsub + r.unsub, bounced: t.bounced + r.bounced }), { sent: 0, delivered: 0, opened: 0, clicked: 0, unsub: 0, bounced: 0 })
+  const count = (k) => rows.filter(r => k === 'all' || r.source === k).length
+  const sortBy = (col) => setSort(s => (s.col === col ? { col, dir: s.dir === 'desc' ? 'asc' : 'desc' } : { col, dir: 'desc' }))
+  const Th = ({ col, children, left }) => (
+    <th className={`${left ? 'text-left px-4' : 'text-right px-2'} py-2 cursor-pointer select-none hover:text-text-primary`} onClick={() => sortBy(col)}
+      aria-sort={sort.col === col ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+      {children}{sort.col === col ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+    </th>
+  )
+  function exportRows() {
+    exportCSV([['Sent on', 'Email', 'Subject', 'Type', 'Audience / club', 'Recipients', 'Delivered', 'Opened', 'Clicked', 'Bounced', 'Unsubscribed'],
+      ...shown.map(r => [r.when ? r.when.slice(0, 10) : '', r.name, r.subject, r.type, r.who, r.sent, r.delivered, r.opened, r.clicked, r.bounced, r.unsub])],
+    `email-campaigns-${start}_to_${end}`)
+  }
 
   if (openId) return (
     <div>
-      <button type="button" className={`${btnGhost} mb-3`} onClick={() => setOpenId(null)}>← All sent emails</button>
+      <button type="button" className={`${btnGhost} mb-3`} onClick={() => setOpenId(null)}>← All emails</button>
       {!detail ? <p className="text-sm text-text-muted">Loading…</p> : <Results data={detail} onChanged={loadDetail} />}
     </div>
   )
+  const loading = !sends || !ghl
   return (
     <div>
       <ErrorNote error={error} />
+      {ghlError && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">GoHighLevel campaigns couldn't load: {ghlError}</p>}
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-4">
-        <Tile label="Emails sent" value={fmtNum(agg.sent)} sub={rows.length === 1 ? '1 send' : `${rows.length} sends`} />
+        <Tile label="Emails sent" value={fmtNum(agg.sent)} sub={`${shown.length} ${shown.length === 1 ? 'campaign' : 'campaigns'}`} />
         <Tile label="Delivered" value={fmtPct(agg.sent ? agg.delivered / agg.sent : null)} />
         <Tile label="Open rate" value={fmtPct(agg.delivered ? agg.opened / agg.delivered : null)} />
         <Tile label="Click rate" value={fmtPct(agg.delivered ? agg.clicked / agg.delivered : null)} />
         <Tile label="Bounced" value={fmtNum(agg.bounced)} sub={fmtPct(agg.sent ? agg.bounced / agg.sent : null)} />
         <Tile label="Unsubscribed" value={fmtNum(agg.unsub)} sub={fmtPct(agg.sent ? agg.unsub / agg.sent : null)} />
       </div>
+      <div className="flex items-center gap-2 mb-3 flex-wrap">
+        <Tabs value={src} onChange={setSrc} tabs={[
+          { key: 'all', label: `All (${count('all')})` },
+          { key: 'portal', label: `Sent from portal (${count('portal')})` },
+          { key: 'ghl', label: `GoHighLevel (${count('ghl')})` },
+        ]} />
+        {clubs && clubs.length > 1 && <span className="text-[11px] text-text-muted">GoHighLevel campaigns are filtered to the clubs picked.</span>}
+        <button type="button" className={`${btnGhost} ml-auto`} disabled={!shown.length} onClick={exportRows}>Export CSV</button>
+      </div>
       <div className={`${cardCls} overflow-x-auto`}>
         <table className="w-full text-sm">
           <thead><tr className="text-[11px] uppercase tracking-wider text-text-muted bg-bg/60">
-            <th className="text-left py-2 px-4">Email</th><th className="text-left px-2">Status</th><th className="text-right px-2">Sent</th>
-            <th className="text-right px-2">Delivered</th><th className="text-right px-2">Opened</th><th className="text-right px-2">Clicked</th><th className="text-right px-2">Bounced</th><th className="text-right px-2">Unsub.</th><th className="text-right px-4">Sent on</th>
+            <Th col="name" left>Email</Th><Th col="sent">Recipients</Th>
+            <th className="text-right px-2">Delivered</th><Th col="open">Opened</Th><Th col="click">Clicked</Th><Th col="bounced">Bounced</Th><Th col="unsub">Unsub.</Th><Th col="when">Sent on</Th>
           </tr></thead>
           <tbody className="divide-y divide-border/70">
-            {!sends && !error && <tr><td colSpan={9} className="py-8 text-center text-xs text-text-muted">Loading…</td></tr>}
-            {sends && rows.length === 0 && <tr><td colSpan={9} className="py-8 text-center text-xs text-text-muted">No portal emails went out in this range.</td></tr>}
-            {rows.map(s => {
-              const st = s.stats
-              const base = st ? (st.delivered || st.sent) : 0
-              return (
-                <tr key={s.id} className="hover:bg-bg/60 cursor-pointer" onClick={() => setOpenId(s.id)}>
-                  <td className="py-2 px-4 min-w-[240px]">
-                    <span className="block font-semibold text-text-primary">{s.name}</span>
-                    <span className="block text-[11px] text-text-muted truncate max-w-[360px]">{fillSample(s.subject)} · {audienceText(s.audience, meta)}</span>
-                  </td>
-                  <td className="px-2"><StatusChip s={s.status} /></td>
-                  <td className="text-right px-2 tabular-nums">{st ? fmtNum(st.sent) : '—'}</td>
-                  <td className="text-right px-2 tabular-nums">{st?.sent ? fmtPct(st.delivered / st.sent) : '—'}</td>
-                  <td className="text-right px-2 tabular-nums">{base ? fmtPct(st.opened / base) : '—'}</td>
-                  <td className="text-right px-2 tabular-nums">{base ? fmtPct(st.clicked / base) : '—'}</td>
-                  <td className="text-right px-2 tabular-nums">{st ? fmtNum(st.bounced) : '—'}</td>
-                  <td className="text-right px-2 tabular-nums">{st ? fmtNum(st.unsubscribed) : '—'}</td>
-                  <td className="text-right px-4 text-xs text-text-muted whitespace-nowrap">{when(s.started_at)}</td>
-                </tr>
-              )
-            })}
+            {loading && !rows.length && <tr><td colSpan={8} className="py-8 text-center text-xs text-text-muted">Loading…</td></tr>}
+            {!loading && shown.length === 0 && <tr><td colSpan={8} className="py-8 text-center text-xs text-text-muted">No emails went out in this range.</td></tr>}
+            {shown.map(r => (
+              <tr key={r.key} className={r.source === 'portal' ? 'hover:bg-bg/60 cursor-pointer' : ''} onClick={r.source === 'portal' ? () => setOpenId(r.id) : undefined}>
+                <td className="py-2 px-4 min-w-[260px]">
+                  <span className="flex items-center gap-2">
+                    <span className="font-semibold text-text-primary">{r.name}</span>
+                    {r.source === 'portal' && r.status !== 'sent' && <StatusChip s={r.status} />}
+                  </span>
+                  <span className="block text-[11px] text-text-muted truncate max-w-[380px]">{[r.subject, r.who].filter(Boolean).join(' · ')}</span>
+                  <span className={`inline-block mt-0.5 text-[10px] font-semibold uppercase tracking-wide px-1.5 py-px rounded ${r.source === 'portal' ? 'bg-violet-50 text-violet-700' : 'bg-bg text-text-muted'}`}>{r.type}</span>
+                </td>
+                <td className="text-right px-2 tabular-nums">{fmtNum(r.sent)}</td>
+                <td className="text-right px-2 tabular-nums">{r.sent ? fmtPct(r.delivered / r.sent) : '—'}</td>
+                <td className="text-right px-2 tabular-nums">{r.delivered ? <><b className="text-text-primary">{fmtPct(r.opened / r.delivered)}</b> <span className="text-[11px] text-text-muted">({fmtNum(r.opened)})</span></> : '—'}</td>
+                <td className="text-right px-2 tabular-nums">{r.delivered ? <><b className="text-text-primary">{fmtPct(r.clicked / r.delivered)}</b> <span className="text-[11px] text-text-muted">({fmtNum(r.clicked)})</span></> : '—'}</td>
+                <td className={`text-right px-2 tabular-nums ${r.bounced ? 'text-wcs-red' : ''}`}>{r.bounced ? fmtNum(r.bounced) : '—'}</td>
+                <td className="text-right px-2 tabular-nums">{r.unsub ? fmtNum(r.unsub) : '—'}</td>
+                <td className="text-right px-4 text-xs text-text-muted whitespace-nowrap">{when(r.when)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
-      <p className="text-[11px] text-text-muted mt-2">Opens and clicks come from GoHighLevel's status for each message, checked for about ten days after sending. Apple Mail opens every email it downloads, so treat open rates as a rough guide and clicks as the real signal.</p>
+      <p className="text-[11px] text-text-muted mt-2">Rates are over delivered emails. Portal opens and clicks come from GoHighLevel's status for each message, checked for about ten days after sending; GoHighLevel campaign numbers are its own. Apple Mail opens every email it downloads, so treat open rates as a rough guide and clicks as the real signal.</p>
+      <div className="mt-5 marketing-embed"><AutomationsTable data={auto} /></div>
     </div>
   )
 }
@@ -799,7 +871,3 @@ function Tile({ label, value, sub }) {
   )
 }
 
-// GoHighLevel's own campaigns and workflow emails. One club at a time, or all.
-export function GhlEmailReport({ start, end, club }) {
-  return <div className="marketing-embed"><EmailMarketingReport startDate={start} endDate={end} locationSlug={club || 'all'} /></div>
-}

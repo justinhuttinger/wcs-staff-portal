@@ -17,6 +17,7 @@ const h = require('../lib/marketingHub')
 
 const router = Router()
 router.use(ownerOnly)
+router.use(require('../lib/freshClubs').freshClubs)
 // Admin settings, budget targets, leads, the Meta Ads Manager read side and
 // email sends live in routes/marketingHubMore.js (mounted beside this one);
 // only its category list is used here.

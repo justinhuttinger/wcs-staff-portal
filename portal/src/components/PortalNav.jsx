@@ -46,6 +46,8 @@ export default function PortalNav({
   onOpenPicker,
   onAdmin,
   onSignOut,
+  onSwitchPortal,
+  multiInstance,
   onProfile,
   onSearch,
   userName,
@@ -69,8 +71,8 @@ export default function PortalNav({
         <div className="shell-brand">
           <img src="/wcs-logo.png" alt="" />
           <span className="shell-brand__text">
-            <span className="shell-brand__name">West Coast Strength</span>
-            {location && <span className="shell-brand__loc">{location}</span>}
+            <span className="shell-brand__name">{multiInstance ? 'WCS Operations' : 'West Coast Strength'}</span>
+            {multiInstance ? <span className="shell-brand__loc">All clubs</span> : location && <span className="shell-brand__loc">{location}</span>}
           </span>
         </div>
 
@@ -217,7 +219,7 @@ export default function PortalNav({
               Admin
             </button>
           )}
-          <UserMenu name={userName} variant="press" onProfile={onProfile} onSignOut={onSignOut} />
+          <UserMenu name={userName} variant="press" onProfile={onProfile} onSignOut={onSignOut} onSwitchPortal={onSwitchPortal} />
           {/* WCS: every page but Home gets an × at the far right of the (frozen)
               top bar, destinations like Calendar included. */}
           {closable && onBack && (
