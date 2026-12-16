@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from './icons'
 import { Avatar, Menu, Segmented, Sk, Toggle, useLoaded, useOutside } from './ui'
 import { Composer, Messages } from './Thread'
+import PracticeCall from './PracticeCall'
 import { RightPanel, Rail, RecordDrawer } from './DetailRight'
 import { FOLDERS, STAFF, TIMING, fieldValue, fmtFieldDate, fmtStamp, fullName, nameInitials, relTime } from './crmData'
 
@@ -257,9 +258,12 @@ function Activity({ contact, conv, created, now }) {
 
 function Center({ state, contact, conv, created, now, dispatch }) {
   const [tab, setTab] = useState('conversations')
+  const [calling, setCalling] = useState(false)
   const hasMsgs = (conv?.messages || []).length > 0
   return (
     <section className="ghl-center">
+      {calling && <PracticeCall contact={contact} onClose={() => setCalling(false)}
+        onLog={(outcome, note) => dispatch({ type: 'log_call', contact_id: contact.id, outcome, note })} />}
       <div className="ghl-ctabs">
         <button type="button" className={`ghl-ctab${tab === 'conversations' ? ' on' : ''}`} onClick={() => setTab('conversations')}><Icon n="I17" size={16} /> Conversations</button>
         <button type="button" className={`ghl-ctab${tab === 'activity' ? ' on' : ''}`} onClick={() => setTab('activity')}><Icon n="I18" size={16} /> Activity</button>
@@ -273,7 +277,7 @@ function Center({ state, contact, conv, created, now, dispatch }) {
               <h3 className="trunc">{fullName(contact) || '-'}</h3>
               <div className="ics">
                 {hasMsgs && <span id="chat-filter" style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Icon n="I17" size={24} sw={1.5} color="#475467" /><Icon n="I10" size={16} /></span>}
-                <span id="phone-calls"><Icon n="I20" size={24} sw={1.5} /></span>
+                <button type="button" id="phone-calls" className="pc-phone" title="Practice call (AI lead)" aria-label="Practice call" onClick={() => setCalling(true)}><Icon n="I20" size={24} sw={1.5} /></button>
                 {hasMsgs && <Icon n="I21" size={24} sw={1.5} />}
                 {hasMsgs && <Icon n="I22" size={24} sw={1.5} />}
               </div>

@@ -7,11 +7,14 @@
 // and action log -> graded here by services/training/checks.js against the
 // STORED world. Mission checks never leave the server.
 //
-// Practice only: nothing here talks to GHL, ABC or Retell.
+// Practice only: nothing here talks to GHL, ABC or Retell. Practice calls
+// (/calls) talk to an ElevenLabs voice agent; see services/training/voice.js.
 const { Router } = require('express')
 const { buildWorld, renderText } = require('../services/training/world')
 const { SANDBOXES } = require('../services/training/sandbox')
 const { gradeAttempt } = require('../services/training/checks')
+const { CALL_TYPES } = require('../services/university/callTypes')
+const { OBJECTIONS, DIFFICULTIES, defaultCallType, personaFor, transcriptText } = require('../services/training/voice')
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_BODY_ITEMS = 2000
@@ -43,7 +46,7 @@ async function catalogFor(store) {
   }
 }
 
-function createTrainingRouter({ store, guards = [] }) {
+function createTrainingRouter({ store, guards = [], voice = null }) {
   const router = Router()
   for (const g of guards) router.use(g)
 
@@ -123,6 +126,84 @@ function createTrainingRouter({ store, guards = [] }) {
     } catch (err) { fail(res, err) }
   })
 
+  // ---- Practice sales calls (ElevenLabs voice agent) ----
+  // voice = { client: { agentId, signedUrl(), conversation(id) }, grade(args) }
+  // or null when ELEVENLABS_API_KEY / ELEVENLABS_TRAINING_AGENT_ID are unset.
+  const callView = (c) => ({
+    id: c.id, call_type: c.call_type, difficulty: c.difficulty, status: c.status,
+    lead_name: c.persona && c.persona.lead_full_name, objection: c.persona && c.persona.objection_key,
+    score: c.grade ? c.grade.overall_score : null, grade: c.grade || null,
+    transcript: c.transcript || null, duration_secs: c.duration_secs || null,
+    created_at: c.created_at, graded_at: c.graded_at || null,
+  })
+
+  router.get('/calls/config', (req, res) => {
+    res.json({
+      enabled: !!voice,
+      call_types: Object.entries(CALL_TYPES).map(([key, t]) => ({ key, label: t.label })),
+      difficulties: DIFFICULTIES,
+      objections: Object.keys(OBJECTIONS),
+    })
+  })
+
+  router.post('/calls/start', async (req, res) => {
+    if (!voice) return res.status(503).json({ error: 'Practice calls are not set up yet' })
+    try {
+      const b = req.body || {}
+      const contact = b.contact && typeof b.contact === 'object' ? b.contact : {}
+      const persona = personaFor({
+        contact: { first_name: contact.first_name, last_name: contact.last_name, source: contact.source, tags: Array.isArray(contact.tags) ? contact.tags.slice(0, 20) : [] },
+        callType: b.call_type || defaultCallType(contact), difficulty: b.difficulty, objection: b.objection, trainee: req.staff,
+      })
+      const signedUrl = await voice.client.signedUrl()
+      const row = await store.createCall({ staff_id: req.staff.id, call_type: persona.call_type, difficulty: persona.difficulty, persona, status: 'started' })
+      res.json({ call_id: row.id, signed_url: signedUrl, dynamic_variables: persona })
+    } catch (err) { fail(res, err) }
+  })
+
+  router.post('/calls/:id/finish', async (req, res) => {
+    if (!voice) return res.status(503).json({ error: 'Practice calls are not set up yet' })
+    const { id } = req.params
+    const convId = String((req.body && req.body.conversation_id) || '')
+    if (!UUID_RE.test(id)) return res.status(400).json({ error: 'bad call id' })
+    if (!/^[\w-]{6,80}$/.test(convId)) return res.status(400).json({ error: 'conversation_id required' })
+    try {
+      const call = await store.getCall(id)
+      if (!call || call.staff_id !== req.staff.id) return res.status(404).json({ error: 'call not found' })
+      if (call.status === 'graded' || call.status === 'too_short') return res.json(callView(call))
+      if (call.conversation_id && call.conversation_id !== convId) return res.status(409).json({ error: 'call already has a conversation' })
+      const conv = await voice.client.conversation(convId)
+      if (!conv || conv.agent_id !== voice.client.agentId) return res.status(404).json({ error: 'conversation not found' })
+      // ElevenLabs finishes the transcript a few seconds after hang-up.
+      if (!['done', 'failed'].includes(conv.status)) {
+        if (!call.conversation_id) await store.updateCall(id, { conversation_id: convId, status: 'processing' })
+        return res.status(202).json({ id, status: 'processing' })
+      }
+      const transcript = transcriptText(conv.transcript)
+      const duration = Math.round(Number(conv.metadata && conv.metadata.call_duration_secs) || 0) || null
+      const repTurns = (conv.transcript || []).filter(t => t && t.role === 'user' && String(t.message || '').trim()).length
+      if (repTurns < 2 || transcript.length < 120) {
+        const done = await store.updateCall(id, { conversation_id: convId, transcript, duration_secs: duration, status: 'too_short', graded_at: new Date().toISOString() })
+        return res.json(callView(done))
+      }
+      const p = call.persona || {}
+      const g = await voice.grade({
+        transcript, callType: call.call_type, scenario: `Practice GHL lead (${p.lead_source || 'web'})`,
+        difficulty: call.difficulty, primaryObjection: p.primary_objection, leadSource: p.lead_source,
+      })
+      const grade = { overall_score: g.overall_score, stage_scores: g.stage_scores, strengths: g.strengths, improvements: g.improvements, model: g.model }
+      const done = await store.updateCall(id, { conversation_id: convId, transcript, duration_secs: duration, grade, status: 'graded', graded_at: new Date().toISOString() })
+      res.json(callView(done))
+    } catch (err) { fail(res, err) }
+  })
+
+  router.get('/calls', async (req, res) => {
+    try {
+      const rows = await store.listCalls(req.staff.id)
+      res.json({ calls: (rows || []).map(c => ({ ...callView(c), transcript: undefined })) })
+    } catch (err) { fail(res, err) }
+  })
+
   return router
 }
 
@@ -131,7 +212,12 @@ function defaultRouter() {
   const authenticate = require('../middleware/auth')
   const { requireTile } = require('../middleware/tile')
   const { store } = require('../services/training/store')
-  return createTrainingRouter({ store, guards: [authenticate, requireTile('training')] })
+  const { voiceConfig, createElevenLabs } = require('../services/training/voice')
+  const cfg = voiceConfig()
+  const voice = cfg.enabled
+    ? { client: createElevenLabs(cfg), grade: (args) => require('../services/university/grade').gradeTranscript(args) }
+    : null
+  return createTrainingRouter({ store, guards: [authenticate, requireTile('training')], voice })
 }
 
 module.exports = { createTrainingRouter, defaultRouter }
