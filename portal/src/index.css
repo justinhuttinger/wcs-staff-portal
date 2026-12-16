@@ -2697,3 +2697,7 @@ button.wins-row:hover .wins-line b { color: var(--b-red, #e10600); }
 [data-theme='wcs'] .has-shell main :is(.max-w-5xl, .max-w-6xl, .max-w-7xl, .max-w-\[1100px\], .max-w-\[1280px\], .max-w-\[1400px\], .max-w-\[1440px\], .max-w-\[1500px\], .max-w-\[1600px\], .max-w-\[1800px\]):not(.fixed *, [role="dialog"] *) { max-width: none; }
 [data-theme='wcs'] .has-shell .tg-page { max-width: none; padding-left: 40px; padding-right: 40px; }
 [data-theme='wcs'] .has-shell main.press-single { max-width: none; padding-left: 40px; padding-right: 40px; }
+
+/* Quick actions: every label on one line and icons on one row. */
+[data-theme='wcs'] .home-hero .hq--desk .hq-btn { justify-content: flex-start; }
+[data-theme='wcs'] .home-hero .hq--desk .hq-btn__l { white-space: nowrap; }

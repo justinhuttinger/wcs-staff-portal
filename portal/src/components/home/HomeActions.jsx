@@ -176,9 +176,10 @@ export default function HomeActions({ location, clubs = [], club = null, extra =
       ) : (
         <nav className={`hq hq--${variant}`} aria-label="Quick actions">
           {items.map(i => (
-            <button key={i.key} type="button" className="hq-btn" onClick={i.onClick}>
+            <button key={i.key} type="button" className="hq-btn" onClick={i.onClick} title={i.label} aria-label={i.label}>
               <span className="hq-btn__ic"><Glyph name={i.icon} /></span>
-              <span className="hq-btn__l">{i.label}</span>
+              {/* Short one-word labels keep every tile one line, so the icons line up. */}
+              <span className="hq-btn__l">{SHORT[i.key] || i.label}</span>
             </button>
           ))}
         </nav>
