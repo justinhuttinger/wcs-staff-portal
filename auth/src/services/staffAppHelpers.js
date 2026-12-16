@@ -82,8 +82,13 @@ function explainGroupError(status, body) {
   if (/external/i.test(msg) || /not allowed.*domain/i.test(msg)) {
     return { ok: false, reason: 'external_blocked', message: 'The Google Group does not allow members from outside the organization yet.' }
   }
+  if (/has not been used|is disabled|SERVICE_DISABLED|accessNotConfigured/i.test(msg)) {
+    return { ok: false, reason: 'api_disabled', message: 'The Admin SDK API is not turned on in the service account\'s Google Cloud project.' }
+  }
   if (status === 403 || /unauthorized_client|not authorized/i.test(msg)) {
-    return { ok: false, reason: 'not_authorized', message: 'The portal is not allowed to manage the Google Group yet (domain-wide delegation scope).' }
+    // Keep Google's own words: a 403 can be the delegation scope, an admin
+    // account without rights on the group, or something else entirely.
+    return { ok: false, reason: 'not_authorized', message: 'Google refused to add the member' + (msg ? ': ' + msg : ' (403).') }
   }
   if (status === 404) return { ok: false, reason: 'group_not_found', message: 'The Google Group was not found.' }
   if (status === 400) return { ok: false, reason: 'bad_email', message: 'Google did not accept that email address.' }
