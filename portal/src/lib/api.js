@@ -1,7 +1,7 @@
 import * as apiCache from './apiCache'
 import { clearSnapshots } from './homeSnapshot'
 import { downscaleImage } from './downscaleImage'
-import { saveNativeSession } from './nativeSession'
+import { saveNativeSession, isNativeApp } from './nativeSession'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001'
 // Where the owner's iPhone Shortcut posts texts (Admin > Hub shows it).
@@ -214,6 +214,8 @@ async function fetchWithAuthAndRetry(path, options) {
   }
   const impersonateId = getImpersonateId()
   if (impersonateId) headers['X-Impersonate-Staff-Id'] = impersonateId
+  // Admin › Activity shows "WCS Staff app" for requests from the native app.
+  if (isNativeApp()) headers['X-WCS-Client'] = 'app'
 
   // Drop our custom options before passing to fetch.
   const { cache: _cache, silent: _silent, ...restOptions } = options

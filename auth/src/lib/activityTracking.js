@@ -249,7 +249,7 @@ function isAutofill({ method, path, purpose, userAgent }) {
   return clientOf(userAgent) === 'launcher'
 }
 
-function buildEvent({ method, url, status, durationMs, body, query, viewingAsStaffId, ip, userAgent, purpose, extra }) {
+function buildEvent({ method, url, status, durationMs, body, query, viewingAsStaffId, ip, userAgent, clientHint, purpose, extra }) {
   const m = String(method || 'GET').toUpperCase()
   const { path, ids } = normalizePath(url)
   const { verb, area, label: baseLabel } = describe(m, path)
@@ -284,7 +284,8 @@ function buildEvent({ method, url, status, durationMs, body, query, viewingAsSta
     metadata.impersonating = true
     metadata.viewing_as_staff_id = viewingAsStaffId
   }
-  if (userAgent) metadata.client = clientOf(userAgent)
+  const client = clientOf(userAgent, clientHint)
+  if (client) metadata.client = client
   if (autofill) {
     metadata.autofill = true
     if (service) metadata.service = service
@@ -307,7 +308,9 @@ function buildEvent({ method, url, status, durationMs, body, query, viewingAsSta
   }
 }
 
-function clientOf(ua) {
+// `hint` is the X-WCS-Client header: the native WCS Staff app sends 'app'.
+function clientOf(ua, hint) {
+  if (String(hint || '').toLowerCase() === 'app') return 'app'
   const s = String(ua || '')
   if (/Electron/i.test(s)) return 'launcher'
   if (/iPad/i.test(s)) return 'ipad'

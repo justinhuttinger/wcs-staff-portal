@@ -49,6 +49,7 @@ function activityTracker({ record = audit.record, enabled = process.env.ACTIVITY
           viewingAsStaffId: req.impersonating ? staff.id : null,
           ip: req.ip,
           userAgent: req.headers['user-agent'],
+          clientHint: req.headers['x-wcs-client'],
           purpose: req.headers['x-wcs-purpose'],
           extra,
         })

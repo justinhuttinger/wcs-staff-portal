@@ -120,3 +120,11 @@ test('buildEvent: kiosk auto-fill lookups are labelled, not "Viewed Vault"', () 
   assert.strictEqual(odd.metadata.kind, 'autofill')
   assert.strictEqual(odd.metadata.nested, undefined)
 })
+
+test('the native app is recognised by its header, whatever the phone', () => {
+  assert.strictEqual(clientOf('Mozilla (iPhone) AppleWebKit', 'app'), 'app')
+  assert.strictEqual(clientOf('Mozilla (Linux; Android 14) Mobile', 'APP'), 'app')
+  assert.strictEqual(clientOf('Mozilla (iPhone) AppleWebKit'), 'phone')
+  const ev = buildEvent({ method: 'POST', url: '/memos', status: 200, userAgent: 'Mozilla (iPhone)', clientHint: 'app' })
+  assert.strictEqual(ev.metadata.client, 'app')
+})
