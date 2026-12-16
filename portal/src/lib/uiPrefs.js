@@ -97,7 +97,11 @@ export async function hydrateUiPrefs() {
       accent: settings?.appearance_default_accent,
       // Set from Admin -> Appearance -> Everyone's look. A theme key forces
       // that look on everyone; empty leaves each person's own choice.
-      force: THEMES_FORCEABLE.includes(settings?.appearance_default_force) ? settings.appearance_default_force : null,
+      // appearance_default_force_at (an ISO time) schedules the same switch:
+      // from that moment on, everyone gets the WCS look on their next load.
+      force: THEMES_FORCEABLE.includes(settings?.appearance_default_force)
+        ? settings.appearance_default_force
+        : (settings?.appearance_default_force_at && Date.now() >= Date.parse(settings.appearance_default_force_at) ? 'wcs' : null),
     }
     try {
       if (orgDefault.force) localStorage.setItem(THEME_LOCK_KEY, orgDefault.force)
