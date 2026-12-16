@@ -1,4 +1,5 @@
 import * as apiCache from './apiCache'
+import { clearSnapshots } from './homeSnapshot'
 import { downscaleImage } from './downscaleImage'
 import { saveNativeSession } from './nativeSession'
 
@@ -100,6 +101,7 @@ export function clearToken() {
   // Drop any cached responses from the previous session so the next user
   // doesn't see leftover data.
   apiCache.clear()
+  clearSnapshots()
 }
 
 // Listeners for auth expiry (refresh failed) so the UI can redirect to login
@@ -723,9 +725,9 @@ export async function getAppointments(params = {}) {
 }
 
 // Tours
-export async function getTours(params = {}) {
+export async function getTours(params = {}, options = {}) {
   const qs = new URLSearchParams(params).toString()
-  return api('/tours' + (qs ? '?' + qs : ''))
+  return api('/tours' + (qs ? '?' + qs : ''), options)
 }
 
 // Reports
@@ -1328,9 +1330,9 @@ export async function getInventoryComplianceActivity(params = {}) {
 }
 
 // Day One Tracker
-export async function getDayOneTrackerAppointments(params = {}) {
+export async function getDayOneTrackerAppointments(params = {}, options = {}) {
   const qs = new URLSearchParams(params).toString()
-  return api('/day-one-tracker/appointments' + (qs ? '?' + qs : ''))
+  return api('/day-one-tracker/appointments' + (qs ? '?' + qs : ''), options)
 }
 
 // submitDayOneResult and getDayOneFieldOptions are deliberately gone.
@@ -1651,8 +1653,8 @@ export async function getCalendarConnectUrl() {
   return api('/google-calendar/authorize-url', { method: 'POST' })
 }
 
-export async function getHomeToday(locationSlug) {
-  return api('/home/today?location_slug=' + encodeURIComponent(locationSlug))
+export async function getHomeToday(locationSlug, options = {}) {
+  return api('/home/today?location_slug=' + encodeURIComponent(locationSlug), options)
 }
 
 // Who is on shift today (Operandio) and, for managers up, trainers' sessions
@@ -1666,9 +1668,9 @@ export async function getHomeWins(locationSlug = '') {
   return api('/home/today/wins' + (locationSlug ? '?location_slug=' + encodeURIComponent(locationSlug) : ''))
 }
 
-export async function getLeaderboard(params = {}) {
+export async function getLeaderboard(params = {}, options = {}) {
   const qs = new URLSearchParams(params).toString()
-  return api('/reports/leaderboard' + (qs ? '?' + qs : ''))
+  return api('/reports/leaderboard' + (qs ? '?' + qs : ''), options)
 }
 
 // Meta Ads
