@@ -46,8 +46,9 @@ async function activeStaff(email) {
 
 router.post('/', async (req, res) => {
   try {
+    const problem = voice.keyProblem(req, process.env.PROJECTS_VOICE_KEYS)
+    if (problem) return fail(res, 401, problem)
     const email = voice.emailForKey(voice.bearer(req), voice.parseVoiceKeys(process.env.PROJECTS_VOICE_KEYS))
-    if (!email) return fail(res, 401, 'That key is not valid. Check the key in your Shortcut.')
 
     const staff = await activeStaff(email)
     if (!staff) return fail(res, 403, `No active portal account for ${email}.`)
