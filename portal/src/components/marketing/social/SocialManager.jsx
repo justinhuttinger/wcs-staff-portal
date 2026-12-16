@@ -34,9 +34,19 @@ function PostChip({ p, onOpen, draggable, onDragStart }) {
   )
 }
 
+const VIEWS = [{ key: 'day', label: 'Day' }, { key: 'week', label: 'Week' }, { key: 'month', label: 'Month' }]
+const isPhone = () => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x }
+
 function Calendar({ posts, onOpen, onNew, onMove }) {
-  const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
+  // Phones open on Week: a month grid is too small to read there.
+  const [view, setView] = useState(() => { try { return sessionStorage.getItem('wcs-social-view') || (isPhone() ? 'week' : 'month') } catch { return 'month' } })
+  useEffect(() => { try { sessionStorage.setItem('wcs-social-view', view) } catch { /* private mode */ } }, [view])
+  const [anchor, setAnchor] = useState(() => startOfDay(new Date()))
+  const month = useMemo(() => new Date(anchor.getFullYear(), anchor.getMonth(), 1), [anchor])
   const days = useMemo(() => monthGrid(month), [month])
+  const weekStart = useMemo(() => addDays(anchor, -anchor.getDay()), [anchor])
   const byDay = useMemo(() => {
     const m = {}
     for (const p of posts) {
@@ -49,46 +59,104 @@ function Calendar({ posts, onOpen, onNew, onMove }) {
   }, [posts])
   const today = dayKey(new Date())
   const [dragId, setDragId] = useState(null)
+
+  function step(dir) {
+    if (view === 'day') setAnchor(a => addDays(a, dir))
+    else if (view === 'week') setAnchor(a => addDays(a, 7 * dir))
+    else setAnchor(a => new Date(a.getFullYear(), a.getMonth() + dir, 1))
+  }
+  const title = view === 'month'
+    ? month.toLocaleDateString([], { month: 'long', year: 'numeric' })
+    : view === 'week'
+      ? `${weekStart.toLocaleDateString([], { month: 'short', day: 'numeric' })} – ${addDays(weekStart, 6).toLocaleDateString([], { month: 'short', day: 'numeric' })}`
+      : anchor.toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })
+
+  // Day and Week: each day a block with its posts, big enough to tap.
+  function dayBlock(d, big) {
+    const k = dayKey(d)
+    const list = byDay[k] || []
+    const past = k < today
+    return (
+      <section key={k} className={`border-b border-border last:border-b-0 ${big ? 'py-2' : 'py-2.5'}`}>
+        <div className="flex items-center justify-between gap-2 px-1">
+          <p className={`text-xs font-bold uppercase tracking-wide ${k === today ? 'text-wcs-red' : 'text-text-muted'}`}>
+            {k === today ? 'Today · ' : ''}{d.toLocaleDateString([], { weekday: big ? 'long' : 'short', month: 'short', day: 'numeric' })}
+          </p>
+          {!past && <button type="button" className="text-xs font-semibold text-wcs-red px-2 py-1" onClick={() => onNew(k)}>+ Post</button>}
+        </div>
+        {list.length === 0
+          ? <p className="text-xs text-text-muted px-1 py-1.5">{big ? 'Nothing planned for this day.' : 'Nothing planned.'}</p>
+          : <div className="mt-1 rounded-lg border border-border overflow-hidden">{list.map(p => <PostRow key={p.id} p={p} onOpen={onOpen} meta={null} compact />)}</div>}
+      </section>
+    )
+  }
+
   return (
     <div className={`${cardCls} p-3`}>
-      <div className="flex items-center justify-between mb-2">
-        <div className="flex items-center gap-2">
-          <button type="button" className={btnGhost} onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))} aria-label="Previous month">‹</button>
-          <h3 className="text-sm font-bold text-text-primary w-36 text-center">{month.toLocaleDateString([], { month: 'long', year: 'numeric' })}</h3>
-          <button type="button" className={btnGhost} onClick={() => setMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))} aria-label="Next month">›</button>
-          <button type="button" className={btnGhost} onClick={() => { const d = new Date(); setMonth(new Date(d.getFullYear(), d.getMonth(), 1)) }}>Today</button>
+      <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+        <div className="flex items-center gap-1.5">
+          <button type="button" className={btnGhost} onClick={() => step(-1)} aria-label={`Previous ${view}`}>‹</button>
+          <h3 className="text-sm font-bold text-text-primary min-w-[8.5rem] text-center">{title}</h3>
+          <button type="button" className={btnGhost} onClick={() => step(1)} aria-label={`Next ${view}`}>›</button>
+          <button type="button" className={btnGhost} onClick={() => setAnchor(startOfDay(new Date()))}>Today</button>
         </div>
-        <p className="text-[11px] text-text-muted hidden md:block">Click a day to plan a post. Drag a scheduled post to move it.</p>
+        <div className="inline-flex rounded-lg border border-border p-0.5 bg-bg" role="tablist" aria-label="Calendar view">
+          {VIEWS.map(v => (
+            <button key={v.key} type="button" role="tab" aria-selected={view === v.key} onClick={() => setView(v.key)}
+              className={`px-3 py-1 rounded-md text-xs font-semibold ${view === v.key ? 'bg-surface text-text-primary shadow-sm' : 'text-text-muted'}`}>{v.label}</button>
+          ))}
+        </div>
       </div>
-      <div className="grid grid-cols-7 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
-        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => <div key={d} className="px-1 py-1">{d}</div>)}
-      </div>
-      <div className="grid grid-cols-7 border-t border-l border-border">
-        {days.map(d => {
-          const k = dayKey(d)
-          const list = byDay[k] || []
-          const out = d.getMonth() !== month.getMonth()
-          const past = k < today
-          return (
-            <div key={k} onClick={e => { if (e.target === e.currentTarget && !past) onNew(k) }}
-              onDragOver={e => { if (dragId && !past) e.preventDefault() }}
-              onDrop={e => { e.preventDefault(); if (dragId && !past) onMove(dragId, k); setDragId(null) }}
-              className={`min-h-[104px] border-r border-b border-border p-1 space-y-1 ${out ? 'bg-bg/60' : 'bg-surface'} ${past ? '' : 'cursor-pointer hover:bg-bg'}`}>
-              <div className={`text-[11px] font-semibold pointer-events-none ${k === today ? 'inline-flex w-5 h-5 items-center justify-center rounded-full bg-wcs-red text-white' : out ? 'text-text-muted/60' : 'text-text-muted'}`}>{d.getDate()}</div>
-              {list.slice(0, 4).map(p => (
-                <PostChip key={p.id} p={p} onOpen={onOpen} draggable={p.status === 'scheduled' || p.status === 'draft'}
-                  onDragStart={e => { setDragId(p.id); e.dataTransfer.effectAllowed = 'move' }} />
-              ))}
-              {list.length > 4 && <button type="button" onClick={() => onOpen(list[4])} className="text-[10px] text-text-muted">+{list.length - 4} more</button>}
-            </div>
-          )
-        })}
-      </div>
+
+      {view === 'day' && dayBlock(anchor, true)}
+      {view === 'week' && <div>{Array.from({ length: 7 }, (_, i) => dayBlock(addDays(weekStart, i), false))}</div>}
+
+      {view === 'month' && (
+        <>
+          <p className="text-[11px] text-text-muted hidden md:block mb-1">Click a day to plan a post. Drag a scheduled post to move it.</p>
+          <div className="grid grid-cols-7 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(d => <div key={d} className="px-1 py-1">{d}</div>)}
+          </div>
+          <div className="grid grid-cols-7 border-t border-l border-border">
+            {days.map(d => {
+              const k = dayKey(d)
+              const list = byDay[k] || []
+              const out = d.getMonth() !== month.getMonth()
+              const past = k < today
+              return (
+                <div key={k} onClick={e => {
+                  if (e.target !== e.currentTarget) return
+                  // On a phone a tap opens that day; on a computer it plans a post.
+                  if (isPhone()) { setAnchor(startOfDay(d)); setView('day') } else if (!past) onNew(k)
+                }}
+                  onDragOver={e => { if (dragId && !past) e.preventDefault() }}
+                  onDrop={e => { e.preventDefault(); if (dragId && !past) onMove(dragId, k); setDragId(null) }}
+                  className={`min-h-[56px] md:min-h-[104px] border-r border-b border-border p-1 space-y-1 ${out ? 'bg-bg/60' : 'bg-surface'} ${past ? '' : 'cursor-pointer hover:bg-bg'}`}>
+                  <div className={`text-[11px] font-semibold pointer-events-none ${k === today ? 'inline-flex w-5 h-5 items-center justify-center rounded-full bg-wcs-red text-white' : out ? 'text-text-muted/60' : 'text-text-muted'}`}>{d.getDate()}</div>
+                  {/* Phones: a dot count per day instead of chips that can't fit. */}
+                  {list.length > 0 && (
+                    <button type="button" className="md:hidden flex items-center gap-1 text-[10px] font-semibold text-text-primary" onClick={() => { setAnchor(startOfDay(d)); setView('day') }}>
+                      <span className="w-1.5 h-1.5 rounded-full bg-wcs-red" />{list.length}
+                    </button>
+                  )}
+                  <div className="hidden md:block space-y-1">
+                    {list.slice(0, 4).map(p => (
+                      <PostChip key={p.id} p={p} onOpen={onOpen} draggable={p.status === 'scheduled' || p.status === 'draft'}
+                        onDragStart={e => { setDragId(p.id); e.dataTransfer.effectAllowed = 'move' }} />
+                    ))}
+                    {list.length > 4 && <button type="button" onClick={() => { setAnchor(startOfDay(d)); setView('day') }} className="text-[10px] text-text-muted">+{list.length - 4} more</button>}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </>
+      )}
     </div>
   )
 }
 
-function PostRow({ p, onOpen, meta, extra }) {
+function PostRow({ p, onOpen, meta, extra, compact }) {
   return (
     <button type="button" onClick={() => onOpen(p)} className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-bg border-b border-border last:border-b-0">
       <Thumb m={p.media?.[0]} className="w-12 h-12 shrink-0" />
@@ -96,7 +164,7 @@ function PostRow({ p, onOpen, meta, extra }) {
         <div className="flex items-center gap-2 text-xs text-text-muted">
           <PlatformIcons platforms={p.platforms} />
           <span>{TYPE_LABEL[p.post_type]}{p.media?.length > 1 ? ` · ${p.media.length} items` : ''}</span>
-          <span>· {p.page_name || clubName(meta, p.location_slug)}</span>
+          <span className="truncate">· {p.page_name || (meta ? clubName(meta, p.location_slug) : p.location_slug)}</span>
         </div>
         <p className="text-sm text-text-primary truncate">{p.caption || <span className="text-text-muted">No caption</span>}</p>
         {p.error && <p className="text-[11px] text-red-700 truncate">{p.error}</p>}
@@ -104,7 +172,7 @@ function PostRow({ p, onOpen, meta, extra }) {
       {extra}
       <div className="text-right shrink-0">
         <StatusPill status={p.status} />
-        <div className="text-[11px] text-text-muted mt-1">{p.scheduled_at ? `${fmtDay(p.scheduled_at)} ${timeOf(p.scheduled_at)}` : 'No date'}</div>
+        <div className="text-[11px] text-text-muted mt-1">{p.scheduled_at ? (compact ? timeOf(p.scheduled_at) : `${fmtDay(p.scheduled_at)} ${timeOf(p.scheduled_at)}`) : 'No date'}</div>
       </div>
     </button>
   )
@@ -306,7 +374,7 @@ function Assignments({ meta, onOpenPost, refreshKey }) {
 
 // ---------- Page ----------
 
-export default function SocialManager() {
+export default function SocialManager({ compact = false }) {
   const meta = useHubMeta()
   const [tab, setTab] = useState('calendar')
   const [accounts, setAccounts] = useState(null)
@@ -347,13 +415,23 @@ export default function SocialManager() {
 
   return (
     <div>
-      <PageHeader title="Social" sub="Plan, approve and post to Facebook and Instagram">
-        <select className={`${inputCls} w-auto`} value={club} onChange={e => setClub(e.target.value)} aria-label="Club">
+      {compact ? (
+        <div className="flex items-center gap-2 mb-3">
+        <select className={`${inputCls} flex-1 min-w-0`} value={club} onChange={e => setClub(e.target.value)} aria-label="Club">
           <option value="all">All clubs</option>
           {(meta?.clubs || []).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
         <button type="button" className={btnPrimary} disabled={!accounts?.pages?.length} onClick={() => setOpen({})}>+ New post</button>
-      </PageHeader>
+        </div>
+      ) : (
+      <PageHeader title="Social" sub="Plan, approve and post to Facebook and Instagram">
+          <select className={`${inputCls} w-auto`} value={club} onChange={e => setClub(e.target.value)} aria-label="Club">
+            <option value="all">All clubs</option>
+            {(meta?.clubs || []).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+          </select>
+          <button type="button" className={btnPrimary} disabled={!accounts?.pages?.length} onClick={() => setOpen({})}>+ New post</button>
+        </PageHeader>
+      )}
       <ErrorNote error={error} />
       {accounts && !accounts.connected && <p className="text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">{warnings[0] || 'Meta is not connected.'}</p>}
       {accounts?.connected && !accounts.pages.length && (
@@ -361,7 +439,7 @@ export default function SocialManager() {
           The Meta token can't see any Facebook Pages. Give its system user access to each club's Page in Business Settings.{warnings.length ? ` (Meta said: ${warnings.join(' ')})` : ''}
         </p>
       )}
-      <div className="mb-4"><Tabs tabs={tabs} value={tab} onChange={setTab} /></div>
+      <div className="mb-4 overflow-x-auto -mx-1 px-1"><Tabs tabs={tabs} value={tab} onChange={setTab} /></div>
       {tab === 'calendar' && <Calendar posts={posts} onOpen={p => setOpen({ post: p })} onNew={day => accounts?.pages?.length && setOpen({ day })} onMove={move} />}
       {tab === 'queue' && <Queue posts={posts} onOpen={p => setOpen({ post: p })} meta={meta} />}
       {tab === 'review' && <Review posts={posts} onOpen={p => setOpen({ post: p })} meta={meta} />}

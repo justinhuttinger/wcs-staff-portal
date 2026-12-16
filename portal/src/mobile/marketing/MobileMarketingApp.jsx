@@ -86,7 +86,7 @@ export default function MobileMarketingApp({ user, theme, onLogout }) {
         <Page title={PAGES[top]} onBack={() => navigate('home')}>
           {top === 'budget' && <BudgetView go={navigate} />}
           {top === 'email' && <EmailMarketing go={navigate} />}
-          {top === 'social' && <SocialManager />}
+          {top === 'social' && <SocialManager compact />}
           {top === 'copy' && <CopyGenerator />}
           {top === 'projects' && (user?.staff?.projects_member
             ? <div className="marketing-embed"><ProjectsView onBack={() => navigate('home')} /></div>
@@ -456,26 +456,50 @@ function AdsView() {
 
 // ---------- Reports ----------
 
+// Same look as the ops Reports tab: a search box and a two-column grid of
+// tiles, each with an icon, a name and one line on what it shows.
+const REPORT_TILE = {
+  leads: { icon: 'users', desc: 'Meta, website, walk-in' },
+  website: { icon: 'search', desc: 'Pages and campaigns' },
+  vip: { icon: 'ticket', desc: 'Passes, redeemed, joined' },
+  webjoins: { icon: 'star', desc: 'Joined online' },
+  clarity: { icon: 'analytics', desc: 'Sessions, scroll, clicks' },
+  spend: { icon: 'cash', desc: 'Spend and results' },
+  budget: { icon: 'reporting', desc: 'Plan vs actual' },
+  email: { icon: 'mail', desc: 'Opens, clicks, sends' },
+  social: { icon: 'share', desc: 'Reach, views, posts' },
+  meta: { icon: 'target', desc: 'Facebook & Instagram ads' },
+  google: { icon: 'mega', desc: 'Business Profile & Analytics' },
+}
+
 function ReportsList({ navigate }) {
+  const [search, setSearch] = useState('')
+  const term = search.trim().toLowerCase()
+  const groups = REPORT_GROUPS
+    .map(g => ({ ...g, reports: g.reports.filter(r => !term || r.label.toLowerCase().includes(term) || (REPORT_TILE[r.key]?.desc || '').toLowerCase().includes(term)) }))
+    .filter(g => g.reports.length)
   return (
     <div className="pt-2">
-      <div className="px-4"><MobileHeader title="Reports" subtitle="Select a report" /></div>
-      <div className="px-3 pt-3 pb-6 space-y-3">
-        {REPORT_GROUPS.map(g => (
-          <section key={g.title} className="bg-surface border border-border rounded-2xl overflow-hidden">
-            <p className="px-4 pt-3 pb-1 text-[11px] font-bold uppercase tracking-[0.8px] text-text-muted">{g.title}</p>
-            <ul>
+      <div className="px-4"><MobileHeader title="Reports" subtitle="Marketing" /></div>
+      <div className="rhub px-4 pt-3 pb-6">
+        <input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search reports" aria-label="Search reports"
+          className="rhub__search w-full px-3 py-2.5 rounded-xl text-base bg-surface border border-border text-text-primary placeholder:text-text-muted" />
+        {groups.map(g => (
+          <section key={g.title} className="rhub__sec mt-4">
+            <h2 className="rhub__h text-[11px] font-bold uppercase tracking-[0.8px] text-text-muted mb-2">{g.title}</h2>
+            <div className="grid grid-cols-2 gap-3">
               {g.reports.map(r => (
-                <li key={r.key}>
-                  <button type="button" onClick={() => navigate('reports/' + r.key)}
-                    className="w-full flex items-center justify-between px-4 py-3 border-t border-border first:border-t-0 text-left text-sm font-semibold text-text-primary active:bg-bg">
-                    {r.label}<span className="text-text-muted" aria-hidden="true">›</span>
-                  </button>
-                </li>
+                <button key={r.key} type="button" onClick={() => navigate('reports/' + r.key)}
+                  className="rpt-tile bg-surface rounded-2xl border border-border p-4 text-left active:scale-[0.97] transition-transform">
+                  <div className="text-wcs-red mb-2"><Icon name={REPORT_TILE[r.key]?.icon || 'reporting'} size={28} /></div>
+                  <p className="rpt-tile__l text-sm font-semibold text-text-primary">{r.label}</p>
+                  {REPORT_TILE[r.key]?.desc && <p className="text-xs text-text-muted mt-0.5">{REPORT_TILE[r.key].desc}</p>}
+                </button>
               ))}
-            </ul>
+            </div>
           </section>
         ))}
+        {groups.length === 0 && <p className="px-1 py-6 text-sm text-text-muted">No report matches “{search.trim()}”.</p>}
       </div>
     </div>
   )
@@ -486,8 +510,8 @@ function ReportPage({ report, navigate }) {
   return (
     <div className="pt-2">
       <div className="px-4"><MobileHeader title={label} onBack={() => navigate('reports')} /></div>
-      <div className="mm-report px-3 pt-3 pb-6 overflow-x-auto">
-        <MarketingReporting report={report} go={navigate} />
+      <div className="mm-report px-4 pt-2 pb-6 overflow-x-auto">
+        <MarketingReporting report={report} go={navigate} mobile />
       </div>
     </div>
   )

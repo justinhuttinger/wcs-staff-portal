@@ -69,7 +69,7 @@ function useFilters() {
   return [f, setF]
 }
 
-export default function MarketingReporting({ report, go }) {
+export default function MarketingReporting({ report, go, mobile = false }) {
   const meta = useHubMeta()
   const active = ALL.find(r => r.key === report) || ALL[0]
   const [f, setF] = useFilters()
@@ -78,8 +78,63 @@ export default function MarketingReporting({ report, go }) {
   const clubs = f.loc === 'all' ? null : f.loc.split(',').filter(Boolean)
   const props = { start: f.start, end: f.end, clubs: clubs || [] }
 
+  const header = mobile ? (
+    // Phones: the ops report header. Club picker, range chips, two date
+    // boxes. No title; the screen's own header already says it.
+    active.filters ? (
+      <div className="rpt-head bg-surface rounded-2xl border border-border p-3 space-y-2 mb-3">
+        {active.filters !== 'dates' && (
+          <LocationMultiSelect value={f.loc} onChange={(loc) => setF(p => ({ ...p, loc }))} options={options} />
+        )}
+        <div className="overflow-x-auto scrollbar-hide">
+          <div className="flex gap-2 min-w-max">
+            {QUICK_RANGES.map(r => (
+              <button key={r.key} type="button" onClick={() => setF(p => ({ ...p, quick: r.key, ...quickRange(r.key) }))}
+                className={`rpt-chip px-3 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${f.quick === r.key ? 'is-active bg-wcs-red text-white' : 'bg-surface border border-border text-text-secondary'}`}>
+                {r.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <input type="date" aria-label="From" value={f.start} max={f.end}
+            onChange={e => e.target.value && setF(p => ({ ...p, quick: null, start: e.target.value }))}
+            className="flex-1 min-w-0 bg-bg border border-border rounded-xl px-3 py-2 text-xs text-text-primary" />
+          <input type="date" aria-label="To" value={f.end} min={f.start}
+            onChange={e => e.target.value && setF(p => ({ ...p, quick: null, end: e.target.value }))}
+            className="flex-1 min-w-0 bg-bg border border-border rounded-xl px-3 py-2 text-xs text-text-primary" />
+        </div>
+      </div>
+    ) : null
+  ) : (
+    <>
+      {/* Small screens: the report list as a menu. */}
+      <select className="md:hidden mb-3 w-full px-3 py-2 rounded-lg border border-border bg-surface text-sm" value={active.key} onChange={e => go('reporting/' + e.target.value)} aria-label="Report">
+        {REPORT_GROUPS.map(g => <optgroup key={g.title} label={g.title}>{g.reports.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}</optgroup>)}
+      </select>
+      <div className="rpt-head relative z-20 bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-6">
+        <div className={`flex items-center gap-3 ${active.filters ? 'mb-4' : ''}`}>
+          <h2 className="text-xl font-bold text-text-primary">{active.label}</h2>
+          {active.filters && active.filters !== 'dates' && (
+            <div className="ml-auto flex-shrink-0">
+              <LocationMultiSelect value={f.loc} onChange={(loc) => setF(p => ({ ...p, loc }))} options={options} />
+            </div>
+          )}
+        </div>
+        {active.filters && (
+          <div className="rpt-dates flex items-center gap-3 flex-wrap">
+            <DateRangePicker start={f.start} end={f.end} quickRanges={QUICK_RANGES} activeQuick={f.quick}
+              onQuick={(k) => setF(p => ({ ...p, quick: k, ...quickRange(k) }))}
+              onRange={(a, b) => setF(p => ({ ...p, quick: null, start: a, end: b }))} />
+          </div>
+        )}
+      </div>
+    </>
+  )
+
   return (
-    <div className="rpt flex gap-6">
+    <div className={mobile ? '' : 'rpt flex gap-6'}>
+      {!mobile && (
       <aside className="rpt-side w-56 flex-shrink-0 hidden md:block">
         <div className="bg-surface rounded-xl border border-border p-2 sticky top-16 max-h-[calc(100vh_-_5rem)] overflow-y-auto">
           {REPORT_GROUPS.map(g => (
@@ -99,29 +154,10 @@ export default function MarketingReporting({ report, go }) {
           ))}
         </div>
       </aside>
+      )}
 
       <div className="flex-1 min-w-0">
-        {/* Small screens: the report list as a menu. */}
-        <select className="md:hidden mb-3 w-full px-3 py-2 rounded-lg border border-border bg-surface text-sm" value={active.key} onChange={e => go('reporting/' + e.target.value)} aria-label="Report">
-          {REPORT_GROUPS.map(g => <optgroup key={g.title} label={g.title}>{g.reports.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}</optgroup>)}
-        </select>
-        <div className="rpt-head relative z-20 bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-6">
-          <div className={`flex items-center gap-3 ${active.filters ? 'mb-4' : ''}`}>
-            <h2 className="text-xl font-bold text-text-primary">{active.label}</h2>
-            {active.filters && active.filters !== 'dates' && (
-              <div className="ml-auto flex-shrink-0">
-                <LocationMultiSelect value={f.loc} onChange={(loc) => setF(p => ({ ...p, loc }))} options={options} />
-              </div>
-            )}
-          </div>
-          {active.filters && (
-            <div className="rpt-dates flex items-center gap-3 flex-wrap">
-              <DateRangePicker start={f.start} end={f.end} quickRanges={QUICK_RANGES} activeQuick={f.quick}
-                onQuick={(k) => setF(p => ({ ...p, quick: k, ...quickRange(k) }))}
-                onRange={(a, b) => setF(p => ({ ...p, quick: null, start: a, end: b }))} />
-            </div>
-          )}
-        </div>
+        {header}
 
         {active.key === 'leads' && <LeadsReport {...props} />}
         {active.key === 'website' && <WebsiteLeadsReport {...props} />}
