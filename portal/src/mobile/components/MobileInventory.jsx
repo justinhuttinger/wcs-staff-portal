@@ -229,7 +229,7 @@ function AdjustSheet({ item, onClose, onSaved, lockedMode = null, onHistory = nu
   // Done screen — makes a successful restock unmistakable.
   if (done) {
     return createPortal(
-      <div className="minv-backdrop fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={onClose}>
+      <div className="minv-backdrop fixed inset-0 z-[60] bg-black/50 flex items-end kb-lift" onClick={onClose}>
         <div className="minv-sheet bg-surface w-full px-6 pt-3 text-center" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
           <div className="minv-grab" />
           <div className="mx-auto w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-4 mt-2">
@@ -247,7 +247,7 @@ function AdjustSheet({ item, onClose, onSaved, lockedMode = null, onHistory = nu
   }
 
   return createPortal(
-    <div className="minv-backdrop fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={onClose}>
+    <div className="minv-backdrop fixed inset-0 z-[60] bg-black/50 flex items-end kb-lift" onClick={onClose}>
       <div className="minv-sheet bg-surface w-full px-5 pt-3 max-h-[90dvh] overflow-y-auto" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
         <div className="minv-grab" />
         <div className="flex items-start justify-between gap-3">
@@ -352,7 +352,7 @@ function EditCostSheet({ item, onClose, onSaved }) {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] bg-black/50 flex items-end kb-lift" onClick={onClose}>
       <div className="bg-surface rounded-t-2xl w-full p-5" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
         <h3 className="text-base font-bold text-text-primary mb-3">{item.item_name}</h3>
 
@@ -456,7 +456,7 @@ function InvoiceCaptureSheet({ slug, onClose, onParsed }) {
   if (busy) return <FullScreenLoader title="Reading invoice…" subtitle="Pulling vendor, items, and costs from the photo." />
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] bg-black/50 flex items-end kb-lift" onClick={onClose}>
       <div className="bg-surface rounded-t-2xl w-full p-5 max-h-[85dvh] overflow-y-auto" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-1">
           <h3 className="text-base font-bold text-text-primary">Snap Invoice</h3>
@@ -722,7 +722,7 @@ function InvoiceReviewSheet({ slug, invoice, onClose }) {
   // Done screen with a clear Close action.
   if (result) {
     return createPortal(
-      <div className="fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={onClose}>
+      <div className="fixed inset-0 z-[60] bg-black/50 flex items-end kb-lift" onClick={onClose}>
         <div className="bg-surface rounded-t-2xl w-full p-6 text-center" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
           <div className="mx-auto w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-4">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-8 h-8 text-emerald-600"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
@@ -739,7 +739,7 @@ function InvoiceReviewSheet({ slug, invoice, onClose }) {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] bg-black/50 flex items-end kb-lift" onClick={onClose}>
       <div className="bg-surface rounded-t-2xl w-full p-5 max-h-[85dvh] overflow-y-auto" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
 
         {/* Header */}
@@ -936,7 +936,7 @@ function InvoiceReviewSheet({ slug, invoice, onClose }) {
 
       {/* Match method popup: scan with the camera, or search by name/UPC */}
       {matchChooseLine && (
-        <div className="fixed inset-0 z-[70] bg-black/50 flex items-end" onClick={e => { e.stopPropagation(); setMatchChooseLine(null) }}>
+        <div className="fixed inset-0 z-[70] bg-black/50 flex items-end kb-lift" onClick={e => { e.stopPropagation(); setMatchChooseLine(null) }}>
           <div className="bg-surface rounded-t-2xl w-full p-5" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
             <h3 className="text-base font-bold text-text-primary mb-1">Match this item</h3>
             <p className="text-xs text-text-muted mb-4">Find it in the catalog, or mark it as a new item to skip for now.</p>
@@ -1325,7 +1325,7 @@ export default function MobileInventory({ user }) {
       )}
 
       {history && createPortal(
-        <div className="minv-backdrop fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={() => setHistory(null)}>
+        <div className="minv-backdrop fixed inset-0 z-[60] bg-black/50 flex items-end kb-lift" onClick={() => setHistory(null)}>
           <div className="minv-sheet bg-surface w-full px-5 pt-3 max-h-[75dvh] overflow-y-auto" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
             <div className="minv-grab" />
             <p className="text-[17px] font-bold text-text-primary">{history.item.item_name}</p>

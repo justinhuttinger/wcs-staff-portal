@@ -13,6 +13,26 @@ import { restoreNativeSession } from '../lib/nativeSession'
 // or fires THEME_EVENT and cannot race hydrateUiPrefs's later pull.
 applyPrefs(getPrefs())
 
+// On-screen keyboard: iOS lays the keyboard over the page rather than
+// shrinking it, so bottom sheets (an item's count, a quantity) ended up under
+// it. --kb holds the keyboard's height; overlays marked .kb-lift sit on top of
+// it, and the field being typed in is scrolled into view inside its sheet.
+if (typeof window !== 'undefined' && window.visualViewport) {
+  const vv = window.visualViewport
+  const setKb = () => {
+    const kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop))
+    document.documentElement.style.setProperty('--kb', kb > 80 ? kb + 'px' : '0px')
+  }
+  vv.addEventListener('resize', setKb)
+  vv.addEventListener('scroll', setKb)
+  setKb()
+  document.addEventListener('focusin', (e) => {
+    const el = e.target
+    if (!el || !el.matches?.('input, textarea, select') || !el.closest('.kb-lift')) return
+    setTimeout(() => { setKb(); el.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, 300)
+  })
+}
+
 // Renders straight away so the WCS welcome is the first thing on screen; the
 // app loads underneath it. The club list still has to be loaded before the app
 // is imported: many components build their club lists at import time (see

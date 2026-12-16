@@ -154,3 +154,7 @@
 @media (prefers-reduced-motion: reduce) {
   .minv-sheet, .minv-backdrop { animation: none; }
 }
+
+/* Sheets ride above the on-screen keyboard (--kb is set in mobile/main.jsx). */
+.kb-lift.kb-lift { bottom: var(--kb, 0px); transition: bottom .18s ease; }
+.kb-lift.kb-lift > * { max-height: min(90dvh, calc(100% - 12px)); }
