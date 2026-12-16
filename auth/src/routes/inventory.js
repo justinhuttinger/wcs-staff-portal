@@ -142,6 +142,41 @@ async function fetchAllRows(makeQuery, pageSize = 1000, parallel = 4) {
   }
 }
 
+// Sale lines inside a date window, fetched in two quick steps instead of one
+// joined query. The joined form (lines !inner transactions, filtered on the
+// transaction's date and paged by line id) made Postgres walk every sale line
+// ever recorded for each page and hit the statement timeout. Here: (1) the
+// window's transactions, found by date through their own index, then (2) the
+// lines for those transactions by transaction_pk, a few hundred ids at a time.
+// Each line comes back with `inventory_transactions: { transaction_at,
+// is_return }` attached, the same shape the joined query returned.
+async function fetchSaleLines({ cols, clubs, fromIso, toIso, filter }) {
+  const makeTxQuery = () => {
+    let q = supabaseAdmin.from('inventory_transactions').select('id, transaction_at, is_return').order('id')
+    if (clubs) q = q.in('club_number', clubs)
+    if (fromIso) q = q.gte('transaction_at', fromIso)
+    if (toIso) q = q.lte('transaction_at', toIso)
+    return q
+  }
+  const txs = await fetchAllRows(makeTxQuery)
+  if (txs.length === 0) return []
+  const byId = new Map(txs.map(t => [t.id, { transaction_at: t.transaction_at, is_return: t.is_return }]))
+  const ids = [...byId.keys()]
+  const CHUNK = 150
+  const chunks = []
+  for (let i = 0; i < ids.length; i += CHUNK) chunks.push(ids.slice(i, i + CHUNK))
+  const out = []
+  const PARALLEL = 6
+  for (let i = 0; i < chunks.length; i += PARALLEL) {
+    const batch = await Promise.all(chunks.slice(i, i + PARALLEL).map(chunk => fetchAllRows(() => {
+      let q = supabaseAdmin.from('inventory_transaction_items').select(cols + ', transaction_pk').in('transaction_pk', chunk).order('id')
+      return filter ? filter(q) : q
+    }, 1000, 1)))
+    for (const rows of batch) for (const r of rows) out.push({ ...r, inventory_transactions: byId.get(r.transaction_pk) })
+  }
+  return out
+}
+
 // Returns a Set of all UPC variants across all non-archived catalog items.
 async function catalogUpcVariantSet() {
   const items = await fetchAllRows(() => supabaseAdmin.from('inventory_items').select('upc').eq('archived', false))
@@ -178,18 +213,13 @@ router.get('/items', async (req, res) => {
     // Units sold per item over the requested window.
     const soldByItem = new Map()
     if (req.query.from || req.query.to) {
-      const makeSalesQuery = () => {
-        let sq = supabaseAdmin
-          .from('inventory_transaction_items')
-          .select('item_id, quantity, inventory_transactions!inner(transaction_at, is_return)')
-          .not('item_id', 'is', null)
-          .order('id')
-        if (clubs) sq = sq.in('club_number', clubs)
-        if (req.query.from) sq = sq.gte('inventory_transactions.transaction_at', `${req.query.from}T00:00:00Z`)
-        if (req.query.to) sq = sq.lte('inventory_transactions.transaction_at', `${req.query.to}T23:59:59Z`)
-        return sq
-      }
-      const sales = await fetchAllRows(makeSalesQuery)
+      const sales = await fetchSaleLines({
+        cols: 'item_id, quantity',
+        clubs,
+        fromIso: req.query.from ? `${req.query.from}T00:00:00Z` : null,
+        toIso: req.query.to ? `${req.query.to}T23:59:59Z` : null,
+        filter: q => q.not('item_id', 'is', null),
+      })
       for (const row of sales || []) {
         const sign = row.inventory_transactions?.is_return ? -1 : 1
         soldByItem.set(row.item_id, (soldByItem.get(row.item_id) || 0) + (num(row.quantity) || 0) * sign)
@@ -762,7 +792,17 @@ router.get('/summary', requireReportAccess('manager', ['pos-sales']), async (req
       if (req.query.to) q = q.lte('inventory_transactions.transaction_at', `${req.query.to}T23:59:59Z`)
       return q
     }
-    const data = await fetchAllRows(makeSummaryQuery)
+    // With a date window, the two-step fetch (see fetchSaleLines) avoids the
+    // statement timeout; without one, the joined query is all there is.
+    const data = (req.query.from || req.query.to)
+      ? await fetchSaleLines({
+          cols: 'item_id, name, upc, quantity, unit_price, subtotal, unit_cost_at_sale, club_number',
+          clubs,
+          fromIso: req.query.from ? `${req.query.from}T00:00:00Z` : null,
+          toIso: req.query.to ? `${req.query.to}T23:59:59Z` : null,
+          filter: q => q.in('profit_center', SELLABLE_PROFIT_CENTERS),
+        })
+      : await fetchAllRows(makeSummaryQuery)
 
     // Current cost per item, used as a FALLBACK when a sale line has no frozen
     // cost-at-sale (e.g. it sold before the item had any cost). The stamped
@@ -1287,17 +1327,12 @@ router.get('/audit', requireTile('inventory-audit'), async (req, res) => {
     const items = (await fetchAllRows(makeAuditItemsQuery)).filter(isSellableItem) // sellable retail goods only
 
     const fromIso = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString()
-    const makeAuditSalesQuery = () => {
-      let sq = supabaseAdmin
-        .from('inventory_transaction_items')
-        .select('item_id, quantity, unit_price, subtotal, inventory_transactions!inner(transaction_at, is_return)')
-        .not('item_id', 'is', null)
-        .gte('inventory_transactions.transaction_at', fromIso)
-        .order('id')
-      if (clubs) sq = sq.in('club_number', clubs)
-      return sq
-    }
-    const sales = await fetchAllRows(makeAuditSalesQuery)
+    const sales = await fetchSaleLines({
+      cols: 'item_id, quantity, unit_price, subtotal',
+      clubs,
+      fromIso,
+      filter: q => q.not('item_id', 'is', null),
+    })
 
     // Per-item sold units + quantity-weighted average actual sold price.
     const salesByItem = new Map()

@@ -34,7 +34,7 @@ import ReportDetailView from './reports/ReportDetailView'
 import { roleAtLeast } from '../lib/roles'
 import { getReportInfo } from '../lib/reportInfo'
 import { hasReportDetail } from '../lib/reportDetail'
-import { getChallengeSettings } from '../lib/api'
+import { getChallengeSettings, lastKnownChallengeOn } from '../lib/api'
 
 // SVG path data for each reporting tile (outline style, matches main page tiles via ToolButton)
 const REPORT_ICONS = {
@@ -226,7 +226,7 @@ export default function ReportingView({ user, onBack, location, isAdmin, onAnaly
   const userRole = user?.staff?.role || 'team_member'
   // Seasonal Challenge report. Unknown (null) counts as on so a link straight to
   // it still lands there; it drops out of the list once the setting says off.
-  const [challengeEnabled, setChallengeEnabled] = useState(null)
+  const [challengeEnabled, setChallengeEnabled] = useState(lastKnownChallengeOn)
   useEffect(() => {
     let alive = true
     getChallengeSettings()

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { getChallengeSettings } from '../../../lib/api'
+import { getChallengeSettings, lastKnownChallengeOn } from '../../../lib/api'
 import { ANALYTICS_REPORTS, CORE_REPORTS } from '../../../components/AnalyticsView'
 import { useReportVisibility, useCanSee } from '../analytics/MobileAnalytics'
 import MobileEmptyState from '../MobileEmptyState'
@@ -337,7 +337,7 @@ function ReportsHub({ user, role, onNavigate, onOpenAnalytics }) {
   const [search, setSearch] = useState('')
   // Seasonal Challenge report: same on/off switch as desktop (Admin ->
   // Challenge Report). Hidden until we know it is on.
-  const [challengeOn, setChallengeOn] = useState(false)
+  const [challengeOn, setChallengeOn] = useState(() => lastKnownChallengeOn() === true)
   useEffect(() => {
     let alive = true
     getChallengeSettings().then(({ settings }) => alive && setChallengeOn(!!settings?.enabled)).catch(() => {})

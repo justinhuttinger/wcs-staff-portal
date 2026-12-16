@@ -1189,10 +1189,24 @@ export async function setTillFloat(location_slug, standard_float) {
 
 // Transformation Challenge report (seasonal; on/off in Admin -> Challenge Report).
 export async function getChallengeSettings() {
-  return api('/reports/challenge/settings')
+  const res = await api('/reports/challenge/settings')
+  try { localStorage.setItem(CHALLENGE_ON_KEY, res?.settings?.enabled ? '1' : '0') } catch { /* ignore */ }
+  return res
+}
+
+// Whether the Challenge report was on last time this device checked, so the
+// report list can draw with or without it straight away instead of shifting
+// once the setting arrives. null = never checked here.
+const CHALLENGE_ON_KEY = 'wcs-challenge-on'
+export function lastKnownChallengeOn() {
+  try {
+    const v = localStorage.getItem(CHALLENGE_ON_KEY)
+    return v === '1' ? true : v === '0' ? false : null
+  } catch { return null }
 }
 
 export async function saveChallengeSettings(settings) {
+  try { if (settings && 'enabled' in settings) localStorage.setItem(CHALLENGE_ON_KEY, settings.enabled ? '1' : '0') } catch { /* ignore */ }
   return api('/reports/challenge/settings', { method: 'PUT', body: JSON.stringify(settings) })
 }
 
