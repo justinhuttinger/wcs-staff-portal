@@ -274,7 +274,14 @@ export default function MobileApp({ onReady }) {
 
   // A bottom-tab tap always lands on that section's first screen, scrolled to
   // the top, even when you were already inside that tab further down.
+  // Tapping the tab you're already on glides back to the top instead of jumping.
   function selectTab(key) {
+    const main = document.querySelector('.b-main')
+    if (route === key) {
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      main?.scrollTo?.({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+      return
+    }
     navigate(key)
     const top = () => {
       document.querySelector('.b-main')?.scrollTo?.({ top: 0, behavior: 'auto' })
