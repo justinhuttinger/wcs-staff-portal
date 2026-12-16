@@ -617,7 +617,12 @@ function updateClubHomeButtons() {
     return
   }
   const card = doc.querySelector('[data-abc-id="announcements-widget"]')
-  if (!card || card.querySelector(':scope > [data-wcs-club-home]')) return
+  if (!card) return
+  const placed = card.querySelector(':scope > [data-wcs-club-home]')
+  if (placed) {
+    fitClubHomeCard(card, placed)
+    return
+  }
 
   ensureDisplayFont(doc)
   if (doc.defaultView.getComputedStyle(card).position === 'static') card.style.position = 'relative'
@@ -627,7 +632,7 @@ function updateClubHomeButtons() {
   const root = host.attachShadow({ mode: 'closed' })
   root.innerHTML = '<style>' +
     ':host{font-family:' + DISPLAY_FONT + '}' +
-    '.panel{box-sizing:border-box;height:100%;background:#fff;border-radius:inherit;padding:20px 24px;display:flex;flex-direction:column;gap:14px;font-family:' + DISPLAY_FONT + ';}' +
+    '.panel{box-sizing:border-box;height:100%;overflow-y:auto;background:#fff;border-radius:inherit;padding:20px 24px;display:flex;flex-direction:column;gap:14px;font-family:' + DISPLAY_FONT + ';}' +
     '.title{margin:0;font-size:24px;font-weight:400;letter-spacing:.04em;color:#1a1a2e;}' +
     '.grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:78px;gap:12px;align-content:start;}' +
     // Pure red (#FF0000), per Justin: "as red as it can be".
@@ -660,7 +665,23 @@ function updateClubHomeButtons() {
     }
     grid.appendChild(btn)
   }
+  host._panel = root.querySelector('.panel')
+  host._grid = grid
   card.appendChild(host)
+  fitClubHomeCard(card, host)
+}
+
+// The buttons sit over ABC's announcements card, so the card's own height
+// (set by whatever announcement text is under it) used to decide how much
+// showed: a short announcement cut off the second row (2026-12-16). Grow the
+// card to fit every button; checked every tick, as ABC can re-render it.
+function fitClubHomeCard(card, host) {
+  const panel = host._panel
+  const grid = host._grid
+  if (!panel || !grid) return
+  const pad = parseFloat(card.ownerDocument.defaultView.getComputedStyle(panel).paddingBottom) || 0
+  const need = Math.ceil(grid.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + pad)
+  if (need > 0 && Math.abs((parseFloat(card.style.minHeight) || 0) - need) > 1) card.style.minHeight = need + 'px'
 }
 
 // --- Club Home memo card (WCS ABC) ---------------------------------------------
