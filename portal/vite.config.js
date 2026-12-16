@@ -16,6 +16,7 @@ export default defineConfig({
         childcare: resolve(__dirname, 'childcare.html'),
         help: resolve(__dirname, 'help.html'),
         upload: resolve(__dirname, 'upload.html'),
+        socialUpload: resolve(__dirname, 'social-upload.html'),
         share: resolve(__dirname, 'share.html'),
         training: resolve(__dirname, 'training.html'),
       },

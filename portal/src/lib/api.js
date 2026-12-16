@@ -2971,3 +2971,24 @@ export const marketingHub = {
   emailAction: (id, action) => api('/marketing-hub/email/sends/' + id + '/' + action, { method: 'POST' }),
   syncEmailStats: (id) => api('/marketing-hub/email/sends/' + id + '/sync-stats', { method: 'POST' }),
 }
+
+// Marketing → Social (Facebook + Instagram posting). See auth/src/routes/marketingSocial.js.
+export const marketingSocial = {
+  accounts: (fresh) => api('/marketing-hub/social/accounts' + mhQs({ fresh: fresh ? 1 : undefined })),
+  posts: (params) => api('/marketing-hub/social/posts' + mhQs(params)),
+  signMedia: (files) => api('/marketing-hub/social/media/sign', mhJson('POST', { files })),
+  createPost: (body) => api('/marketing-hub/social/posts', mhJson('POST', body)),
+  updatePost: (id, body) => api(`/marketing-hub/social/posts/${id}`, mhJson('PATCH', body)),
+  schedulePost: (id, body) => api(`/marketing-hub/social/posts/${id}/schedule`, mhJson('POST', body)),
+  unschedulePost: (id) => api(`/marketing-hub/social/posts/${id}/unschedule`, { method: 'POST' }),
+  declinePost: (id, note) => api(`/marketing-hub/social/posts/${id}/decline`, mhJson('POST', { note })),
+  retryPost: (id) => api(`/marketing-hub/social/posts/${id}/retry`, { method: 'POST' }),
+  postStats: (id) => api(`/marketing-hub/social/posts/${id}/stats`, { method: 'POST' }),
+  duplicatePost: (id) => api(`/marketing-hub/social/posts/${id}/duplicate`, { method: 'POST' }),
+  deletePost: (id) => api(`/marketing-hub/social/posts/${id}`, { method: 'DELETE' }),
+  assignments: () => api('/marketing-hub/social/assignments'),
+  createAssignment: (body) => api('/marketing-hub/social/assignments', mhJson('POST', body)),
+  updateAssignment: (id, body) => api(`/marketing-hub/social/assignments/${id}`, mhJson('PATCH', body)),
+  newAssignmentLink: (id) => api(`/marketing-hub/social/assignments/${id}/new-link`, { method: 'POST' }),
+  deleteAssignment: (id) => api(`/marketing-hub/social/assignments/${id}`, { method: 'DELETE' }),
+}

@@ -18,6 +18,7 @@ import Icon from '../../components/shell/icons'
 import MarketingReporting, { REPORT_GROUPS } from '../../components/marketing/MarketingReporting'
 import BudgetView from '../../components/marketing/BudgetView'
 import EmailMarketing from '../../components/marketing/EmailMarketing'
+import SocialManager from '../../components/marketing/social/SocialManager'
 import CopyGenerator from '../../components/marketing/CopyGenerator'
 import ProjectsView from '../../components/projects/ProjectsView'
 import MarketingNeeds from '../../components/MarketingNeeds'
@@ -28,6 +29,7 @@ const TAB_ROUTES = ['home', 'ads', 'reports', 'calendar']
 const PAGES = {
   budget: 'Budget',
   email: 'Email',
+  social: 'Social',
   copy: 'Copy Generator',
   projects: 'Projects',
   needs: 'Needs List',
@@ -84,6 +86,7 @@ export default function MobileMarketingApp({ user, theme, onLogout }) {
         <Page title={PAGES[top]} onBack={() => navigate('home')}>
           {top === 'budget' && <BudgetView go={navigate} />}
           {top === 'email' && <EmailMarketing go={navigate} />}
+          {top === 'social' && <SocialManager />}
           {top === 'copy' && <CopyGenerator />}
           {top === 'projects' && (user?.staff?.projects_member
             ? <div className="marketing-embed"><ProjectsView onBack={() => navigate('home')} /></div>
@@ -208,6 +211,7 @@ const TOOLS = [
   { route: 'ads', label: 'Ads Manager', icon: 'target', desc: 'Meta campaigns, on and off' },
   { route: 'reports', label: 'Reports', icon: 'reporting', desc: 'Leads, spend, email' },
   { route: 'budget', label: 'Budget', icon: 'cash', desc: 'Plan, spend, log a payment' },
+  { route: 'social', label: 'Social', icon: 'share', desc: 'Post, approve, assign' },
   { route: 'email', label: 'Email', icon: 'mail', desc: 'Write and send' },
   { route: 'copy', label: 'Copy', icon: 'pen', desc: 'Claude, in our voice' },
   { route: 'calendar', label: 'Calendar', icon: 'calendar', desc: 'Everything coming up' },
