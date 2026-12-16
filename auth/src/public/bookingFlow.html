@@ -395,6 +395,28 @@
     body.compact .app { padding-top: 0; }
     body.compact .top { border-radius: 0; }
   }
+  /* ---- staff pop-up (WCS ABC / launcher Book Day One, Book Tour) ---------
+     The pop-up is a wide desktop window with its own title, member chips and
+     Done button. The phone layout (a 560px column under a dark banner) left
+     blank sides and a second title, so in staff embeds: use the width, drop
+     the member-facing banner and keep only the step tracker, on white. */
+  body.compact.staff { background: #fff; }
+  body.compact.staff .app { max-width: 920px; }
+  body.compact.staff .top { background: #fff; color: var(--ink); padding: 12px 24px 14px; border-bottom: 1px solid var(--line); }
+  body.compact.staff .top::after { display: none; }
+  body.compact.staff .title, body.compact.staff .facts { display: none; }
+  body.compact.staff .top:has(#progress-wrap.hide) { display: none; }
+  body.compact.staff .progress { margin-top: 0; }
+  body.compact.staff .progress i { background: rgba(0,0,0,.1); }
+  body.compact.staff .progress-lbl { color: var(--muted); }
+  body.compact.staff .progress-lbl b { color: var(--ink); }
+  body.compact.staff .body { padding: 18px 24px 0; }
+  body.compact.staff .bar-in { max-width: 872px; }
+  @media (min-width: 760px) {
+    body.compact.staff .daygrid { grid-template-columns: repeat(7, 1fr); }
+    body.compact.staff .tgrid { grid-template-columns: repeat(6, 1fr); }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
     .tick { stroke-dashoffset: 0; }
@@ -439,6 +461,8 @@
   var qp = new URLSearchParams(location.search)
   var COMPACT = qp.get('embed') === '1' || (qp.get('embed') !== '0' && window.parent !== window)
   if (COMPACT) document.body.classList.add('compact')
+  // Staff pop-up layout (see "staff pop-up" in the styles).
+  if (COMPACT && STAFF) document.body.classList.add('staff')
   var LINK_ID = (qp.get('c') || '').trim()
 
   var $ = function (id) { return document.getElementById(id) }
