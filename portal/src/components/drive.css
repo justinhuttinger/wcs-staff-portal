@@ -1,0 +1,75 @@
+/* Shared Drive (DriveHub / DriveView / MediaLibraryView) — layout on top of the
+   shared tp- ToolPage classes in index.css. Everything here is drv- prefixed. */
+
+/* Breadcrumb eyebrow */
+.drv-crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.drv-crumbs button { font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+.drv-crumbs button:hover { color: var(--color-wcs-red); }
+.drv-crumbs b { color: var(--color-text-primary); font-weight: 800; }
+.drv-crumbs__sep { opacity: .6; }
+
+/* Search box in the header actions */
+.drv-search { position: relative; }
+.drv-search .tp-input { width: 280px; padding-left: 34px; padding-right: 30px; }
+.drv-search__ic { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--color-text-muted); pointer-events: none; }
+.drv-search__spin { position: absolute; left: 11px; top: 50%; margin-top: -8px; width: 16px; height: 16px; border: 2px solid var(--color-wcs-red); border-top-color: transparent; border-radius: 50%; animation: drv-spin .8s linear infinite; pointer-events: none; }
+.drv-search__x { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--color-text-muted); }
+.drv-search__x:hover { color: var(--color-text-primary); }
+@keyframes drv-spin { to { transform: rotate(360deg); } }
+@media (max-width: 767px) { .drv-search .tp-input { width: 100%; } .drv-search { flex: 1 1 100%; } }
+
+/* Two-column body: folder column + main */
+.drv-layout { display: flex; gap: 16px; align-items: flex-start; }
+.drv-main { flex: 1; min-width: 0; }
+.drv-tree { width: 220px; flex: none; padding: 10px; display: flex; flex-direction: column; gap: 2px; position: sticky; top: 12px; max-height: calc(100vh - 120px); overflow-y: auto; }
+.drv-tree .tp-lab { padding: 4px 8px 8px; }
+.drv-tree__it { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 8px; font-size: 13px; color: var(--color-text-primary); text-align: left; width: 100%; min-width: 0; }
+.drv-tree__it span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drv-tree__it svg { width: 16px; height: 16px; flex: none; color: #f59e0b; }
+.drv-tree__it:hover { background: color-mix(in srgb, var(--color-text-muted) 7%, transparent); }
+.drv-tree__it.is-on { background: color-mix(in srgb, var(--color-wcs-red) 7%, transparent); font-weight: 700; }
+@media (max-width: 900px) { .drv-layout { flex-direction: column; } .drv-tree { width: 100%; position: static; max-height: none; } }
+
+/* File-type badge */
+.drv-badge { width: 30px; height: 30px; border-radius: 7px; flex: none; display: grid; place-items: center; color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .3px; }
+.drv-badge--folder { background: transparent; color: #f59e0b; }
+.drv-badge--folder svg { width: 26px; height: 26px; }
+.drv-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.drv-name b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drv-sub { color: var(--color-text-muted); font-size: 12px; }
+.drv-table th.is-sort { cursor: pointer; user-select: none; }
+.drv-table th.is-sort:hover { color: var(--color-text-primary); }
+.drv-table th .drv-arrow { color: var(--color-wcs-red); }
+.drv-table td.m { color: var(--color-text-muted); white-space: nowrap; }
+
+/* Recent tiles + grid tiles */
+.drv-recent { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 8px 0 16px; }
+@media (max-width: 900px) { .drv-recent { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.drv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.drv-tile { display: flex; flex-direction: column; gap: 4px; padding: 10px; text-align: left; overflow: hidden; transition: transform .15s, box-shadow .15s; min-width: 0; }
+.drv-tile:hover { transform: translateY(-1px); box-shadow: 0 8px 28px rgba(0,0,0,.1); }
+.drv-tile__th { aspect-ratio: 16 / 10; border-radius: 10px; background: color-mix(in srgb, var(--color-text-muted) 9%, transparent); display: grid; place-items: center; overflow: hidden; margin-bottom: 6px; }
+.drv-tile--sq .drv-tile__th { aspect-ratio: 1; }
+.drv-tile__th img { width: 100%; height: 100%; object-fit: cover; }
+.drv-tile__th .drv-badge { transform: scale(1.6); }
+.drv-tile b { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.drv-tile b > span { overflow: hidden; text-overflow: ellipsis; }
+
+.drv-err { padding: 16px; font-size: 13px; color: #b91c1c; background: #fdecec; border-color: #fecaca; }
+.drv-err code { background: #fff; padding: 0 4px; border-radius: 4px; }
+
+/* File preview */
+.drv--preview .tp-title { font-family: inherit; text-transform: none; font-weight: 800; font-size: 26px; line-height: 1.15; max-width: 60vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 10px; }
+.drv-frame { position: relative; height: calc(100vh - 230px); min-height: 420px; overflow: hidden; background: #fff; }
+.drv-frame iframe.is-main { width: 100%; height: 100%; border: 0; }
+.drv-frame__load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(255,255,255,.95); z-index: 1; pointer-events: none; font-size: 12px; color: var(--color-text-muted); }
+.drv-frame__load i { width: 32px; height: 32px; border: 2px solid var(--color-wcs-red); border-top-color: transparent; border-radius: 50%; animation: drv-spin .8s linear infinite; }
+
+/* Photos & videos tab */
+.drv-media-form { padding: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.drv-media-form .tp-input.is-grow { flex: 1; min-width: 220px; }
+.drv-media-hint { width: 100%; font-size: 12px; color: var(--color-text-muted); margin-top: 2px; }
+.drv-media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.drv-media-it { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 14px; }
+.drv-media-it img { width: 100%; height: 100%; object-fit: cover; }
+.drv-media-tag { position: absolute; font-size: 10px; font-weight: 700; color: #fff; background: rgba(0,0,0,.65); padding: 2px 7px; border-radius: 6px; }

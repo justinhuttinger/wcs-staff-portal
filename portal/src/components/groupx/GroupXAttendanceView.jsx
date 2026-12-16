@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { api } from '../../lib/api'
 import { fmtTime12, parseLocalTimestamp, displayClassName } from '../../lib/weekGrid'
 import AttendanceModal from './AttendanceModal'
+import ToolPage from '../shell/ToolPage'
+import { ClubPicker } from './CalendarControls'
 
 // Group X Attendance: log how many people actually came, and look back at what
 // was logged.
@@ -144,7 +146,15 @@ export function ClassRow({ c, onClick }) {
 //
 // The cross-club history report used to be a tab here. It is admin-only and
 // now lives in Admin -> Group X, with the boards and the badges.
-export default function GroupXAttendanceView({ canRecord = false }) {
+//
+// `frame` wraps the screen in its page chrome, as in GroupXView. GroupXHub
+// passes one that adds the tabs. `onPendingCount` reports how many finished
+// classes still need a count, so the hub can badge the Attendance tab.
+function defaultFrame({ eyebrow, actions, children }) {
+  return <ToolPage eyebrow={eyebrow} title="Group X" actions={actions}>{children}</ToolPage>
+}
+
+export default function GroupXAttendanceView({ canRecord = false, frame = defaultFrame, onPendingCount }) {
   const [clubs, setClubs] = useState([])
   const [loadedClubs, setLoadedClubs] = useState(false)
   const [club, setClub] = useState(null)
@@ -192,55 +202,36 @@ export default function GroupXAttendanceView({ canRecord = false }) {
   const pending = past.filter(c => c.headcount == null)
   const logged = past.filter(c => c.headcount != null)
 
+  const pendingCount = loading ? null : pending.length
+  useEffect(() => {
+    if (onPendingCount && pendingCount != null) onPendingCount(pendingCount)
+  }, [onPendingCount, pendingCount])
+
   if (!club) {
-    return (
-      <div className="bg-surface rounded-xl border border-border p-6 text-sm text-text-muted">
-        {error ? `Could not load clubs: ${error}`
-          : loadedClubs && !clubs.length ? 'Group X is not set up at your club. An admin can turn it on in Admin - Group X - Clubs.'
-          : 'Loading...'}
-      </div>
-    )
+    return frame({
+      eyebrow: 'Class attendance',
+      children: (
+        <div className="tp-card tp-empty">
+          {error ? `Could not load clubs: ${error}`
+            : loadedClubs && !clubs.length ? 'Group X is not set up at your club. An admin can turn it on in Admin - Group X - Clubs.'
+            : 'Loading...'}
+        </div>
+      ),
+    })
   }
 
-  return (
+  // The number of outstanding counts is the reason to be on this screen, so it
+  // leads the header rather than being left to be counted off the list.
+  const eyebrow = loading
+    ? `Class attendance · last ${LOOKBACK_DAYS} days`
+    : `${pending.length > 0 ? `${pending.length} of ${past.length} still need a count` : `All ${past.length} logged`} · last ${LOOKBACK_DAYS} days`
+
+  return frame({
+    eyebrow,
+    actions: <ClubPicker clubs={clubs} club={club} onChange={c => c && setClub(c)} />,
+    children: (
     <div className="space-y-4">
       {(<>
-        {/* Club picker and the count of outstanding work, on one line. The
-            number is the reason to be on this screen, so it is stated up front
-            rather than left to be counted off the list. */}
-        <div className="bg-surface rounded-xl border border-border px-3 py-2.5 flex flex-wrap items-center gap-3">
-          {/* One assigned club is a label, not a choice -- same as the
-              scheduler's toolbar. */}
-          {clubs.length === 1 ? (
-            <span className="text-sm font-semibold text-text-primary">{club.name}</span>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {clubs.map(c => (
-                <button
-                  key={c.slug}
-                  type="button"
-                  onClick={() => setClub(c)}
-                  className={`px-3 py-1.5 text-sm rounded-lg border transition ${
-                    club.slug === c.slug
-                      ? 'bg-wcs-red text-white border-wcs-red font-medium'
-                      : 'border-border text-text-primary hover:bg-bg'
-                  }`}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </div>
-          )}
-          {!loading && (
-            <span className="ml-auto text-sm text-text-muted">
-              {pending.length > 0
-                ? `${pending.length} of ${past.length} still need a count`
-                : `All ${past.length} logged`}
-              <span className="text-text-muted"> · last {LOOKBACK_DAYS} days</span>
-            </span>
-          )}
-        </div>
-
         {error && <Card tone="error">{error}</Card>}
         {loading && <Card>Loading classes…</Card>}
 
@@ -278,5 +269,6 @@ export default function GroupXAttendanceView({ canRecord = false }) {
         />
       )}
     </div>
-  )
+    ),
+  })
 }

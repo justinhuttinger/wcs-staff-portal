@@ -1,0 +1,67 @@
+/* Week calendar (Group X + Courts & Pools). Shared by WeekGrid.jsx and the
+   header controls in CalendarControls.jsx. Everything is prefixed wg-. */
+
+/* ── Header controls ─────────────────────────────────────────── */
+.wg-nav { display: inline-flex; align-items: center; gap: 2px; height: 36px; padding: 0 4px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); }
+.wg-nav__btn { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; color: var(--color-text-muted); font-size: 18px; line-height: 1; }
+.wg-nav__btn:hover { background: color-mix(in srgb, var(--color-text-muted) 10%, transparent); color: var(--color-text-primary); }
+.wg-nav__lbl { font-size: 13px; font-weight: 700; padding: 0 8px; color: var(--color-text-primary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.wg-club { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); color: var(--color-text-primary); font-weight: 600; font-size: 13px; white-space: nowrap; }
+.wg-club__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-wcs-red); flex: none; }
+.wg-club select { appearance: none; -webkit-appearance: none; background: transparent; border: 0; font: inherit; color: inherit; padding-right: 16px; cursor: pointer; outline: none; }
+.wg-club__caret { position: absolute; right: 10px; pointer-events: none; font-size: 10px; color: var(--color-text-muted); }
+
+.wg-status--free { color: #16a34a; }
+.wg-status--busy { color: var(--color-wcs-red); }
+
+.wg-note { font-size: 12px; color: var(--color-text-muted); margin: -4px 0 10px; }
+.wg-error { border: 1px solid #fca5a5; background: #fef2f2; color: #7f1d1d; border-radius: 12px; padding: 12px 14px; font-size: 13px; margin-bottom: 12px; }
+
+/* ── Grid ────────────────────────────────────────────────────── */
+.wg { overflow: hidden; position: relative; }
+.wg-scroll { overflow-x: auto; }
+.wg-inner { min-width: 760px; }
+.wg-row { display: grid; grid-template-columns: 56px repeat(7, minmax(0, 1fr)); }
+
+.wg-head { border-bottom: 1px solid var(--color-border); }
+.wg-corner { display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; }
+.wg-loading { font-size: 10px; font-weight: 700; color: var(--color-text-muted); }
+.wg-day { text-align: center; padding: 10px 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--color-text-muted); }
+.wg-day__n { display: block; font-family: var(--wcs-display-face); font-weight: 400; font-size: 24px; line-height: 1; color: var(--color-text-primary); letter-spacing: 0; margin-top: 2px; }
+.wg-day.is-today { color: var(--color-wcs-red); }
+.wg-day.is-today .wg-day__n { color: #fff; background: var(--color-wcs-red); border-radius: 50%; width: 32px; height: 32px; line-height: 34px; margin: 2px auto 0; }
+
+.wg-gutter { position: relative; }
+.wg-hour { position: absolute; right: 8px; font-size: 10.5px; color: var(--color-text-muted); transform: translateY(-50%); white-space: nowrap; }
+.wg-hour:first-child { transform: none; }
+
+.wg-col { position: relative; border-left: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); }
+.wg-col.is-today { background: color-mix(in srgb, var(--color-wcs-red) 3%, transparent); }
+.wg-col.is-click { cursor: copy; }
+.wg-line { position: absolute; left: 0; right: 0; border-top: 1px solid color-mix(in srgb, var(--color-border) 55%, transparent); pointer-events: none; }
+.wg-line--half { border-top-style: dashed; opacity: .5; }
+
+/* Event block: soft tint + 3px coloured left border. --wg-c is set per colour. */
+.wg-ev { position: absolute; text-align: left; overflow: hidden; border-radius: 8px; padding: 4px 7px; font-size: 11px; line-height: 1.25; border-left: 3px solid var(--wg-c); background: color-mix(in srgb, var(--wg-c) 13%, var(--color-surface)); color: var(--color-text-primary); transition: background .15s, box-shadow .15s; }
+.wg-ev:hover { background: color-mix(in srgb, var(--wg-c) 22%, var(--color-surface)); box-shadow: 0 2px 8px rgba(0,0,0,.08); z-index: 2; }
+.wg-ev__t { display: flex; align-items: center; min-width: 0; font-weight: 700; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 14px; color: color-mix(in srgb, var(--wg-c) 55%, var(--color-text-primary)); }
+.wg-ev__s { display: block; color: var(--color-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; }
+.wg-ev__len { margin-left: 4px; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--wg-c) 22%, transparent); font-size: 9px; font-weight: 700; vertical-align: 1px; }
+.wg-ev__hc { position: absolute; top: 3px; right: 4px; font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; background: color-mix(in srgb, var(--wg-c) 25%, transparent); border-radius: 4px; padding: 0 4px; }
+.wg-ev__new { display: inline-block; margin-top: 2px; padding: 1px 4px; border-radius: 4px; background: var(--color-wcs-red); color: #fff; font-size: 8px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; line-height: 1.2; }
+.wg-ev__due { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 1.5px var(--color-surface); }
+
+.wg-c0 { --wg-c: #0284c7; } /* sky */
+.wg-c1 { --wg-c: #059669; } /* emerald */
+.wg-c2 { --wg-c: #7c3aed; } /* violet */
+.wg-c3 { --wg-c: #d97706; } /* amber */
+.wg-c4 { --wg-c: #4f46e5; } /* indigo */
+.wg-c5 { --wg-c: #0d9488; } /* teal */
+
+/* Current time across today's column. */
+.wg-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--color-wcs-red); pointer-events: none; z-index: 3; }
+.wg-now::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-wcs-red); }
+
+.wg-ev__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wg-ev__len { flex: none; }

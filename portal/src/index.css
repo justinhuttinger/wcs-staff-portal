@@ -2701,3 +2701,58 @@ button.wins-row:hover .wins-line b { color: var(--b-red, #e10600); }
 /* Quick actions: every label on one line and icons on one row. */
 [data-theme='wcs'] .home-hero .hq--desk .hq-btn { justify-content: flex-start; }
 [data-theme='wcs'] .home-hero .hq--desk .hq-btn__l { white-space: nowrap; }
+
+/* ── ToolPage: shared full-width tool layout (components/shell/ToolPage.jsx) ── */
+.tp { width: 100%; padding: 8px 32px 48px; }
+@media (max-width: 767px) { .tp { padding: 4px 16px 32px; } }
+.tp-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.tp-head__l { min-width: 0; }
+.tp-back { font-size: 13px; color: var(--color-text-muted); margin-bottom: 6px; display: block; }
+.tp-back:hover { color: var(--color-text-primary); }
+.tp-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: var(--color-text-muted); }
+.tp-title { font-family: var(--wcs-display-face); font-weight: 400; text-transform: uppercase; font-size: 44px; line-height: .95; margin: 2px 0 0; letter-spacing: .01em; color: var(--color-text-primary); }
+@media (max-width: 767px) { .tp-title { font-size: 34px; } }
+.tp-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tp-btn { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text-primary); font-weight: 600; font-size: 13px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s; }
+.tp-btn:hover { border-color: var(--color-text-muted); }
+.tp-btn:disabled { opacity: .5; cursor: default; }
+.tp-btn--red { background: var(--color-wcs-red); border-color: var(--color-wcs-red); color: #fff; }
+.tp-btn--red:hover { filter: brightness(.94); border-color: var(--color-wcs-red); }
+.tp-btn--dark { background: #111; border-color: #111; color: #fff; }
+.tp-btn--lg { height: 46px; font-size: 14px; border-radius: 12px; }
+.tp-tabs { display: flex; gap: 22px; align-items: flex-end; border-bottom: 1px solid var(--color-border); margin-bottom: 14px; overflow-x: auto; }
+.tp-tab { padding: 10px 0; font-weight: 600; font-size: 14px; color: var(--color-text-muted); border-bottom: 2.5px solid transparent; margin-bottom: -1px; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.tp-tab:hover { color: var(--color-text-primary); }
+.tp-tab.is-on { color: var(--color-text-primary); border-color: var(--color-wcs-red); }
+.tp-tab__n { font-size: 11px; background: color-mix(in srgb, var(--color-text-muted) 14%, transparent); border-radius: 999px; padding: 1px 7px; color: var(--color-text-primary); }
+.tp-tab.is-on .tp-tab__n { background: var(--color-wcs-red); color: #fff; }
+.tp-tabs__r { margin-left: auto; display: flex; gap: 8px; align-items: center; padding-bottom: 6px; }
+.tp-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px; }
+.tp-input { height: 36px; border: 1px solid var(--color-border); border-radius: 10px; padding: 0 12px; background: var(--color-surface); color: var(--color-text-primary); font-size: 13px; }
+.tp-input:focus { outline: none; border-color: var(--color-text-muted); }
+.tp-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.tp-chip--red { background: #fdecec; color: #b91c1c; } .tp-chip--amber { background: #fef3c7; color: #92400e; }
+.tp-chip--green { background: #dcfce7; color: #166534; } .tp-chip--blue { background: #dbeafe; color: #1e40af; }
+.tp-chip--orange { background: #ffedd5; color: #9a3412; } .tp-chip--grey { background: color-mix(in srgb, var(--color-text-muted) 12%, transparent); color: var(--color-text-muted); }
+.tp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.tp-kpi { padding: 14px 16px; }
+.tp-kpi__l { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--color-text-muted); }
+.tp-kpi__v { display: block; font-family: var(--wcs-display-face); font-size: 36px; line-height: 1; margin-top: 6px; color: var(--color-text-primary); }
+.tp-kpi__s { font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
+.tp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tp-table th { text-align: left; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--color-text-muted); font-weight: 700; padding: 10px 14px; border-bottom: 1px solid var(--color-border); background: color-mix(in srgb, var(--color-text-muted) 5%, var(--color-surface)); }
+.tp-table td { padding: 11px 14px; border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent); color: var(--color-text-primary); }
+.tp-table tr:last-child td { border-bottom: 0; }
+.tp-table .n { text-align: right; font-variant-numeric: tabular-nums; }
+.tp-table tbody tr.is-click { cursor: pointer; } .tp-table tbody tr.is-click:hover td { background: color-mix(in srgb, var(--color-text-muted) 5%, transparent); }
+.tp-table tbody tr.is-sel td { background: color-mix(in srgb, var(--color-wcs-red) 5%, transparent); }
+.tp-av { width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--color-wcs-red) 10%, transparent); color: var(--color-wcs-red); display: grid; place-items: center; font-weight: 800; font-size: 12px; flex: none; }
+.tp-lab { font-size: 11px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; color: var(--color-text-muted); }
+.tp-seg { display: inline-flex; background: color-mix(in srgb, var(--color-text-muted) 12%, transparent); border-radius: 9px; padding: 2px; }
+.tp-seg > button { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 7px; color: var(--color-text-muted); }
+.tp-seg > button.is-on { background: #111; color: #fff; }
+.tp-empty { text-align: center; padding: 36px 16px; color: var(--color-text-muted); font-size: 14px; }
+@media (min-width: 768px) {
+  /* ToolPage header: stays put while the page scrolls, on the page colour. */
+  [data-theme='wcs'] .wcs-view > .tp > .tp-head { background: var(--b-bg, #f6f6f4); box-shadow: 0 0 0 10px var(--b-bg, #f6f6f4); padding: 10px 0 8px; margin-bottom: 8px; }
+}

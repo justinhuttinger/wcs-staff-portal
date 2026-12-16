@@ -11,6 +11,8 @@ import {
 import { LOCATION_OPTIONS } from '../config/locations'
 import { exportCSV } from '../lib/export'
 import { ListsBrowser, ListEditor } from './InventoryShoppingLists'
+import ToolPage from './shell/ToolPage'
+import './inventory.css'
 
 // --- helpers ---
 function fmtMoney(v) {
@@ -39,13 +41,6 @@ function invoiceLineSummary(inv) {
   else if (matched > 0 && received >= matched) status = 'Received'
   else if (received > 0) status = 'Partial'
   return { total: lines.length, matched, received, status }
-}
-const RESTOCK_STATUS_CLS = {
-  Received: 'text-emerald-700 bg-emerald-50 border-emerald-200',
-  Partial: 'text-amber-700 bg-amber-50 border-amber-200',
-  Pending: 'text-text-muted bg-bg border-border',
-  'No items': 'text-text-muted bg-bg border-border',
-  'Read failed': 'text-red-700 bg-red-50 border-red-200',
 }
 function toLocalDateStr(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -99,9 +94,40 @@ const AUDIT_ISSUES = {
 // Vendors we buy inventory from. "Other" covers anything one-off.
 const VENDOR_OPTIONS = ['SportLife', 'Coke', 'Other']
 
-const inputCls ='px-3 py-2 rounded-lg border border-border bg-bg text-sm text-text-primary focus:outline-none focus:border-wcs-red w-full'
-const btnPrimary = 'px-3 py-1.5 rounded-lg bg-wcs-red text-white text-xs font-semibold hover:bg-wcs-red/90 transition-colors disabled:opacity-50'
-const btnGhost = 'px-3 py-1.5 rounded-lg border border-border bg-surface text-xs font-semibold text-text-muted hover:text-text-primary hover:border-text-muted transition-colors disabled:opacity-50'
+const inputCls ='px-3 py-2 rounded-[10px] border border-border bg-surface text-sm text-text-primary focus:outline-none focus:border-text-muted w-full'
+const btnPrimary = 'tp-btn tp-btn--red'
+const btnGhost = 'tp-btn'
+
+// "3:02 AM today" / "Dec 14, 3:02 AM" for the page eyebrow.
+function fmtSyncTime(d) {
+  if (!d) return ''
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
+  const today = new Date()
+  if (d.toDateString() === today.toDateString()) return `${time} today`
+  return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${time}`
+}
+
+// Status chip for an Inventory-tab row: worst problem wins. `par` is the
+// reorder point in effect (null = category not reorder-tracked).
+function itemStatus(r, par, showMoney) {
+  const qty = Number(r.qty_on_hand) || 0
+  if (r._oversold) return { tone: 'red', label: 'Oversold' }
+  if (showMoney && r.margin_pct != null && Number(r.margin_pct) < 0) return { tone: 'red', label: 'Losing money' }
+  if (par != null && qty < par) return qty <= 0 ? { tone: 'red', label: 'Out' } : { tone: 'red', label: 'Order now' }
+  if (qty <= 0) return { tone: 'grey', label: 'Out of stock' }
+  if (r.abc_unit_price == null) return { tone: 'amber', label: 'No price' }
+  if (r.unit_cost == null) return { tone: 'amber', label: 'No cost' }
+  if (par != null && qty < par * 2) return { tone: 'amber', label: 'Low' }
+  if (!r.upc) return { tone: 'grey', label: 'No UPC' }
+  return { tone: 'green', label: 'Good' }
+}
+// Audit issue → shared tp-chip tone.
+const AUDIT_TONE = {
+  negative_margin: 'red', selling_below_price: 'red', negative_stock: 'red',
+  low_margin: 'amber', no_cost: 'amber', no_price: 'amber', no_category: 'amber',
+  missing_upc: 'grey',
+}
+const RESTOCK_STATUS_TONE = { Received: 'green', Partial: 'amber', Pending: 'grey', 'No items': 'grey', 'Read failed': 'red' }
 
 function Modal({ title, onClose, children, wide }) {
   return (
@@ -274,27 +300,27 @@ function HistoryModal({ item, onClose }) {
       {movements && shown.length === 0 && <p className="text-sm text-text-muted">No {filter === 'all' ? 'sales or stock movements' : filter} yet.</p>}
       {shown.length > 0 && (
         <div className="max-h-[60vh] overflow-y-auto">
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 bg-surface">
-              <tr className="text-left text-[10px] uppercase tracking-wider text-text-muted border-b border-border">
-                <th className="py-2 pr-3">When</th><th className="py-2 pr-3">Type</th><th className="py-2 pr-3">Club</th>
-                <th className="py-2 pr-3 text-right">Change</th><th className="py-2 pr-3 text-right">Price</th>
-                <th className="py-2 pr-3 text-right">Cost</th><th className="py-2 pr-3">Person</th><th className="py-2 pr-3">Note</th>
+          <table className="tp-table">
+            <thead className="sticky top-0">
+              <tr>
+                <th>When</th><th>Type</th><th>Club</th>
+                <th className="n">Change</th><th className="n">Price</th>
+                <th className="n">Cost</th><th>Person</th><th>Note</th>
               </tr>
             </thead>
             <tbody>
               {shown.map(m => (
-                <tr key={m.id} className="border-b border-border/50">
-                  <td className="py-2 pr-3 whitespace-nowrap">{fmtDateTime(m.occurred_at)}</td>
-                  <td className="py-2 pr-3">{MOVEMENT_LABELS[m.kind] || m.kind}</td>
-                  <td className="py-2 pr-3 capitalize text-text-muted">{m.location_slug || '—'}</td>
-                  <td className={`py-2 pr-3 text-right font-semibold ${Number(m.qty_delta) < 0 ? 'text-wcs-red' : 'text-emerald-600'}`}>
+                <tr key={m.id}>
+                  <td className="whitespace-nowrap">{fmtDateTime(m.occurred_at)}</td>
+                  <td>{MOVEMENT_LABELS[m.kind] || m.kind}</td>
+                  <td className="capitalize inv-m">{m.location_slug || '—'}</td>
+                  <td className={`n font-semibold ${Number(m.qty_delta) < 0 ? 'inv-red' : 'inv-green'}`}>
                     {Number(m.qty_delta) > 0 ? '+' : ''}{fmtQty(m.qty_delta)}
                   </td>
-                  <td className="py-2 pr-3 text-right">{fmtMoney(m.unit_price)}</td>
-                  <td className="py-2 pr-3 text-right">{fmtMoney(m.unit_cost)}</td>
-                  <td className="py-2 pr-3 text-text-primary">{personOf(m)}</td>
-                  <td className="py-2 pr-3 text-text-muted text-xs">{m.note || '—'}</td>
+                  <td className="n">{fmtMoney(m.unit_price)}</td>
+                  <td className="n">{fmtMoney(m.unit_cost)}</td>
+                  <td>{personOf(m)}</td>
+                  <td className="inv-m text-xs">{m.note || '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -674,10 +700,10 @@ function InvoiceDetail({ invoice, onClose, onChanged }) {
 function SortHeader({ label, col, sort, onSort, align = 'right' }) {
   const active = sort?.col === col
   return (
-    <th className={`py-2.5 px-2 text-${align}`}>
+    <th className={align === 'right' ? 'n' : ''}>
       <button
         onClick={() => onSort(col)}
-        className={`inline-flex items-center gap-1 uppercase text-[10px] tracking-wider font-semibold transition-colors ${active ? 'text-wcs-red' : 'text-text-muted hover:text-text-primary'}`}
+        className={`inv-sort${active ? ' is-on' : ''}`}
       >
         {label}
         <span className="w-2.5 inline-block">
@@ -936,7 +962,8 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
         location_slug: rep.location_slug,
         abc_unit_price: rep.abc_unit_price,
         unit_cost: rep.unit_cost,
-        margin_pct: Number.isFinite(price) && Number.isFinite(cost) && price > 0
+        margin_pct: rep.unit_cost == null || rep.unit_cost === '' ? null
+          : Number.isFinite(price) && Number.isFinite(cost) && price > 0
           ? +(((price - cost) / price) * 100).toFixed(1)
           : (members.length === 1 ? rep.margin_pct : null),
         qty_on_hand: qty,
@@ -1033,6 +1060,40 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
     const ts = rows.filter(r => r.kind === 'pos' && r.last_synced_at).map(r => new Date(r.last_synced_at).getTime())
     return ts.length ? new Date(Math.max(...ts)) : null
   }, [syncStatus])
+
+  // Reorder point for a table row: per-club for a single item, summed across
+  // clubs for a consolidated row. Null if any member's category isn't tracked.
+  const rowPar = useCallback((r) => {
+    let total = 0
+    for (const m of r._members || [r]) {
+      const t = reorderLevelFor(m.location_slug, m.category)
+      if (t == null) return null
+      total += t
+    }
+    return total
+  }, [reorderLevelFor])
+
+  // Headline numbers — all derived from the catalog already loaded for the
+  // Inventory tab (no extra requests).
+  const kpis = useMemo(() => {
+    let below = 0, out = 0, value = 0, noCost = 0
+    for (const i of items) {
+      const q = Number(i.qty_on_hand) || 0
+      const t = reorderLevelFor(i.location_slug, i.category)
+      if (t != null && q < t) below++
+      if (q === 0) out++
+      if (q > 0) {
+        const c = Number(i.unit_cost)
+        if (i.unit_cost == null || !Number.isFinite(c)) noCost++
+        else value += q * c
+      }
+    }
+    return {
+      inStock: itemRows.filter(r => Number(r.qty_on_hand) > 0).length,
+      categories: new Set(itemRows.map(r => r.category).filter(Boolean)).size,
+      below, out, value, noCost,
+    }
+  }, [items, itemRows, reorderLevelFor])
 
   // Restock tab: one date-ordered activity feed combining invoice uploads and
   // manual stock adjustments, filtered to the chosen club. Person is its own
@@ -1162,6 +1223,23 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
     getInventoryMovements().then(res => setMovements(res.movements || [])).catch(() => {})
   }
 
+  // Inventory-tab CSV export (the rows currently shown).
+  function exportItems() {
+    const header = ['item', 'upc', 'category', slug === 'all' ? 'clubs' : 'club', 'on_hand', 'reorder_point', 'price',
+      ...(canSeeFinancials ? ['cost', 'margin_pct'] : []), 'status']
+    const rows = [header]
+    for (const r of filteredItems) {
+      const par = rowPar(r)
+      rows.push([
+        r.item_name, r.upc || '', r.category || '', r._consolidated ? `${r._clubCount} clubs` : (r.location_slug || ''),
+        r.qty_on_hand, par ?? '', r.abc_unit_price ?? '',
+        ...(canSeeFinancials ? [r.unit_cost ?? '', r.margin_pct ?? ''] : []),
+        itemStatus(r, par, canSeeFinancials).label,
+      ])
+    }
+    exportCSV(rows, `inventory-${slug}-${toLocalDateStr(new Date())}`)
+  }
+
   // Full-screen list editor — its own screen (like the form builder), replacing
   // the inventory chrome while creating or editing a shopping list.
   if (listScreen) {
@@ -1175,171 +1253,157 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
   }
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-8 py-6">
-      {/* Header card */}
-      <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-5">
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3">
-            <h2 className="text-xl font-bold text-text-primary">Inventory</h2>
-            {isAdmin && lastSync && <span className="text-[11px] text-text-muted">POS synced {fmtDateTime(lastSync.toISOString())}</span>}
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex gap-1 bg-bg rounded-lg p-1">
-              {[
-                { key: 'items', label: 'Inventory' },
-                { key: 'order', label: 'To Order' },
-                { key: 'restock', label: 'Restock' },
-                ...(canSeeFinancials ? [{ key: 'received', label: 'Received' }] : []),
-                ...(canAudit ? [{ key: 'audit', label: 'Audit' }] : []),
-              ].map(m => (
-                <button key={m.key} onClick={() => setTab(m.key)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${tab === m.key ? 'bg-white text-text-primary shadow-sm' : 'text-text-muted hover:text-text-primary'}`}>
-                  {m.label}
-                </button>
-              ))}
-            </div>
-            {isAdmin && <button onClick={syncNow} disabled={syncBusy} className={btnGhost}>{syncBusy ? 'Starting...' : 'Sync from ABC'}</button>}
-          </div>
-        </div>
-
-        {/* Filters */}
-        <div className="flex items-end gap-3 mt-4 flex-wrap">
-          <div>
-            <span className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1.5">Club</span>
-            <select value={slug} onChange={e => setSlug(e.target.value)} className={inputCls + ' w-44'}>
-              {clubOptions.map(o => <option key={o.slug} value={o.slug}>{o.label}</option>)}
+    <ToolPage
+      className="inv"
+      eyebrow={isAdmin && lastSync
+        ? `Synced from ABC · ${fmtSyncTime(lastSync)}`
+        : `${clubOptions.find(o => o.slug === slug)?.label || 'All clubs'} · Retail stock`}
+      title="Inventory"
+      actions={<>
+        <select value={slug} onChange={e => setSlug(e.target.value)} className="tp-input inv-club" aria-label="Club">
+          {clubOptions.map(o => <option key={o.slug} value={o.slug}>{o.label}</option>)}
+        </select>
+        <button onClick={exportItems} disabled={itemsLoading || filteredItems.length === 0} className="tp-btn" title="Export the Inventory list as CSV">Export</button>
+        {isAdmin && <button onClick={syncNow} disabled={syncBusy} className="tp-btn">{syncBusy ? 'Starting...' : 'Sync now'}</button>}
+        <button onClick={() => setModal({ newInvoice: true })} className="tp-btn tp-btn--red">+ Receive stock</button>
+      </>}
+      tabs={[
+        { key: 'items', label: 'Inventory', count: itemsLoading ? null : itemRows.length },
+        { key: 'order', label: 'To order', count: orderItems.length ? toOrderRows.length : null },
+        { key: 'restock', label: 'Restock' },
+        ...(canSeeFinancials ? [{ key: 'received', label: 'Received' }] : []),
+        ...(canAudit ? [{ key: 'audit', label: 'Audit', count: audit ? auditRows.filter(i => i.issues?.length > 0).length : null }] : []),
+      ]}
+      tab={tab}
+      onTab={setTab}
+      tabsRight={(tab === 'items' || (tab === 'order' && orderView === 'all')) && (
+        <>
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search items or UPC" className="tp-input inv-search" aria-label="Search items" />
+          {tab === 'items' && categories.length > 0 && (
+            <select value={category} onChange={e => setCategory(e.target.value)} className="tp-input" aria-label="Category">
+              <option value="">All categories</option>
+              {categories.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
-          </div>
-          {(tab === 'items' || (tab === 'order' && orderView === 'all')) && (
-            <div className="flex-1 min-w-[200px]">
-              <span className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1.5">Search</span>
-              <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Name or UPC..." className={inputCls} />
-            </div>
           )}
-          {tab === 'received' && (
-            <>
-              <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1.5">From</span>
-                <input type="date" value={receivedFrom} onChange={e => setReceivedFrom(e.target.value)} className={inputCls + ' w-40'} />
-              </div>
-              <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1.5">To</span>
-                <input type="date" value={receivedTo} onChange={e => setReceivedTo(e.target.value)} className={inputCls + ' w-40'} />
-              </div>
-              <div>
-                <span className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1.5">Source</span>
-                <select value={receivedSource} onChange={e => setReceivedSource(e.target.value)} className={inputCls + ' w-44'}>
-                  <option value="">All stock in</option>
-                  <option value="invoice">Invoices only</option>
-                  <option value="manual">Hand-added only</option>
-                </select>
-              </div>
-              <div className="flex gap-2">
-                {[
-                  { label: 'This month', from: monthStartStr(), to: toLocalDateStr(new Date()) },
-                  { label: 'Last month', from: monthStartStr(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)), to: toLocalDateStr(new Date(new Date().getFullYear(), new Date().getMonth(), 0)) },
-                  { label: 'Last 90 days', from: daysAgoStr(90), to: toLocalDateStr(new Date()) },
-                ].map(p => (
-                  <button key={p.label} onClick={() => { setReceivedFrom(p.from); setReceivedTo(p.to) }}
-                    className={`${btnGhost} ${receivedFrom === p.from && receivedTo === p.to ? 'border-wcs-red text-wcs-red' : ''}`}>
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+        </>
+      )}
+    >
+      {/* Headline numbers — from the loaded catalog for the selected club. */}
+      <div className="tp-kpis">
+        <div className="tp-card tp-kpi">
+          <div className="tp-kpi__l">Items in stock</div>
+          <b className="tp-kpi__v">{itemsLoading ? '—' : kpis.inStock.toLocaleString()}</b>
+          <div className="tp-kpi__s">{itemsLoading ? '' : `across ${kpis.categories} ${kpis.categories === 1 ? 'category' : 'categories'}`}</div>
         </div>
-
-        {/* Oversold filter — only sellable retail items are in the module, so a
-            negative on-hand here means a real oversell. */}
-        {tab === 'items' && oversoldCount > 0 && (
-          <div className="mt-3">
-            <button
-              onClick={() => setOversoldOnly(v => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${oversoldOnly ? 'bg-wcs-red text-white border-wcs-red' : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'}`}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="w-3.5 h-3.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-              </svg>
-              {oversoldOnly ? `Showing ${oversoldCount} oversold` : `${oversoldCount} oversold — show`}
-            </button>
+        <div className={`tp-card tp-kpi${kpis.below > 0 ? ' inv-kpi--red' : ''}`}>
+          <div className="tp-kpi__l">Need ordering</div>
+          <b className="tp-kpi__v">{itemsLoading ? '—' : kpis.below.toLocaleString()}</b>
+          <div className="tp-kpi__s">below reorder point{slug === 'all' ? ' (per club)' : ''}</div>
+        </div>
+        {canSeeFinancials ? (
+          <div className="tp-card tp-kpi">
+            <div className="tp-kpi__l">Stock value</div>
+            <b className="tp-kpi__v">{itemsLoading ? '—' : kpis.value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}</b>
+            <div className="tp-kpi__s">at cost{kpis.noCost > 0 ? ` · ${kpis.noCost} in stock without cost` : ''}</div>
+          </div>
+        ) : (
+          <div className="tp-card tp-kpi">
+            <div className="tp-kpi__l">Out of stock</div>
+            <b className="tp-kpi__v">{itemsLoading ? '—' : kpis.out.toLocaleString()}</b>
+            <div className="tp-kpi__s">on hand is 0</div>
           </div>
         )}
-
-        {/* Category filter chips */}
-        {tab === 'items' && categories.length > 0 && (
-          <div className="flex items-center gap-1.5 mt-3 flex-wrap">
-            <button
-              onClick={() => setCategory('')}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${!category ? 'bg-wcs-red text-white border-wcs-red' : 'bg-bg text-text-muted border-border hover:text-text-primary'}`}
-            >All Categories</button>
-            {categories.map(c => (
-              <button key={c}
-                onClick={() => setCategory(cat => cat === c ? '' : c)}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${category === c ? 'bg-wcs-red text-white border-wcs-red' : 'bg-bg text-text-muted border-border hover:text-text-primary'}`}
-              >{c}</button>
-            ))}
-          </div>
-        )}
+        <div className={`tp-card tp-kpi${oversoldCount > 0 ? ' inv-kpi--red' : ''}`}>
+          <div className="tp-kpi__l">Oversold</div>
+          <b className="tp-kpi__v">{itemsLoading ? '—' : oversoldCount.toLocaleString()}</b>
+          <div className="tp-kpi__s">sold more than on record</div>
+        </div>
       </div>
 
-      {error && <p className="text-sm text-wcs-red mb-4 bg-surface border border-border rounded-lg px-3 py-2">{error}</p>}
+      {error && <p className="inv-error">{error}</p>}
 
       {/* === Items tab === */}
       {tab === 'items' && (
-        <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border overflow-hidden">
-          {itemsLoading ? (
-            <p className="text-sm text-text-muted p-6 text-center">Loading items...</p>
-          ) : filteredItems.length === 0 ? (
-            <div className="p-8 text-center">
-              <p className="text-sm text-text-muted mb-2">No items yet{items.length === 0 ? ' — the ABC catalog hasn’t been synced.' : ' for this filter.'}</p>
-              {items.length === 0 && isAdmin && <button onClick={syncNow} disabled={syncBusy} className={btnPrimary}>Run first sync from ABC</button>}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-left text-[10px] uppercase tracking-wider text-text-muted border-b border-border bg-bg/50">
-                    <th className="py-2.5 px-4">Item</th>
-                    <th className="py-2.5 px-2">Category</th>
-                    <th className="py-2.5 px-2">UPC</th>
-                    <SortHeader label={slug === 'all' ? 'On Hand (all)' : 'On Hand'} col="on_hand" sort={sort} onSort={cycleSort} />
-                    <th className="py-2.5 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredItems.map(i => (
-                    <tr key={i.id} className="border-b border-border/50 hover:bg-bg/40">
-                      <td className="py-2 px-4 font-medium text-text-primary">
-                        {i.item_name}
-                        {i._consolidated && i._clubCount > 1 && (
-                          <span className="ml-2 text-[10px] font-semibold text-text-muted">· {i._clubCount} clubs</span>
-                        )}
-                      </td>
-                      <td className="py-2 px-2 text-text-muted">{i.category || '—'}</td>
-                      <td className="py-2 px-2 text-text-muted font-mono text-xs">{i.upc || '—'}</td>
-                      <td className="py-2 px-2 text-right">
-                        {i._oversold ? (
-                          <span className="inline-flex items-center gap-1.5">
-                            <span className="text-[9px] font-bold uppercase tracking-wide text-red-700 bg-red-50 border border-red-200 rounded-full px-1.5 py-0.5">Oversold</span>
-                            <span className={`font-bold ${Number(i.qty_on_hand) < 0 ? 'text-wcs-red' : 'text-text-primary'}`}>{fmtQty(i.qty_on_hand)}</span>
-                          </span>
-                        ) : (
-                          <span className={`font-bold ${Number(i.qty_on_hand) === 0 ? 'text-text-muted' : 'text-text-primary'}`}>{fmtQty(i.qty_on_hand)}</span>
-                        )}
-                      </td>
-                      <td className="py-2 px-4 text-right whitespace-nowrap">
-                        {!i._consolidated && (
-                          <button onClick={() => setModal({ history: i._members[0] })} className="text-xs font-semibold text-text-muted hover:text-text-primary hover:underline">History</button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <>
+          {/* Oversold filter — only sellable retail items are in the module, so a
+              negative on-hand here means a real oversell. */}
+          {oversoldCount > 0 && (
+            <div className="inv-toolbar">
+              <button
+                onClick={() => setOversoldOnly(v => !v)}
+                className={`tp-chip inv-chipbtn ${oversoldOnly ? 'is-on' : 'tp-chip--red'}`}
+              >
+                {oversoldOnly ? `Showing ${oversoldCount} oversold · show all` : `${oversoldCount} oversold — show only these`}
+              </button>
             </div>
           )}
-        </div>
+          <div className="tp-card inv-tablecard">
+            {itemsLoading ? (
+              <p className="tp-empty">Loading items...</p>
+            ) : filteredItems.length === 0 ? (
+              <div className="tp-empty">
+                <p className="mb-2">No items yet{items.length === 0 ? ' — the ABC catalog hasn’t been synced.' : ' for this filter.'}</p>
+                {items.length === 0 && isAdmin && <button onClick={syncNow} disabled={syncBusy} className={btnPrimary}>Run first sync from ABC</button>}
+              </div>
+            ) : (
+              <div className="inv-scroll">
+                <table className="tp-table">
+                  <thead>
+                    <tr>
+                      <th>Item</th>
+                      <th>Category</th>
+                      <SortHeader label={slug === 'all' ? 'On hand (all) / reorder' : 'On hand / reorder'} col="on_hand" sort={sort} onSort={cycleSort} />
+                      <th className="n">Price</th>
+                      {canSeeFinancials && <th className="n">Cost</th>}
+                      {canSeeFinancials && <th className="n">Margin</th>}
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredItems.map(i => {
+                      const qty = Number(i.qty_on_hand) || 0
+                      const par = rowPar(i)
+                      const st = itemStatus(i, par, canSeeFinancials)
+                      const barTone = par == null ? null : qty < par ? 'red' : qty < par * 2 ? 'amber' : 'green'
+                      const barW = par == null || par <= 0 ? 0 : Math.max(0, Math.min(100, (qty / (par * 2)) * 100))
+                      // Row click opens the item's movement history (per-club rows only).
+                      const clickable = !i._consolidated
+                      return (
+                        <tr key={i.id} className={clickable ? 'is-click' : ''}
+                          onClick={clickable ? () => setModal({ history: i._members[0] }) : undefined}
+                          title={clickable ? 'View history' : undefined}>
+                          <td>
+                            <b>{i.item_name}</b>
+                            <span className="inv-sub">
+                              {i.upc ? `UPC ${i.upc}` : 'No UPC'}
+                              {i._consolidated && i._clubCount > 1 && ` · ${i._clubCount} clubs`}
+                            </span>
+                          </td>
+                          <td className="inv-m">{i.category || '—'}</td>
+                          <td className="n">
+                            <span className="inv-stock">
+                              {barTone && <span className="inv-stock__bar"><i className={`inv-tone--${barTone}`} style={{ width: `${barW}%` }} /></span>}
+                              <b className={qty < 0 ? 'inv-red' : qty === 0 ? 'inv-mute' : ''}>{fmtQty(i.qty_on_hand)}</b>
+                              <span className="inv-par">/ {par == null ? '—' : fmtQty(par)}</span>
+                            </span>
+                          </td>
+                          <td className="n">{fmtMoney(i.abc_unit_price)}</td>
+                          {canSeeFinancials && <td className={`n${i.unit_cost == null ? ' inv-m' : ''}`}>{fmtMoney(i.unit_cost)}</td>}
+                          {canSeeFinancials && (
+                            <td className={`n${i.margin_pct == null ? ' inv-m' : Number(i.margin_pct) < 0 ? ' inv-red' : ''}`}>
+                              {i.margin_pct != null ? `${i.margin_pct}%` : '—'}
+                            </td>
+                          )}
+                          <td><span className={`tp-chip tp-chip--${st.tone}`}>{st.label}</span></td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
       )}
 
       {/* === To Order tab === */}
@@ -1347,12 +1411,12 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
         <>
           {/* All (computed reorder list) vs Lists (saved shopping lists) toggle,
               with per-category filter pills inline on the All view. */}
-          <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+          <div className="inv-toolbar inv-toolbar--split">
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex gap-1 bg-bg rounded-lg p-1">
+              <div className="tp-seg">
                 {[{ key: 'all', label: 'All' }, { key: 'lists', label: 'Lists' }].map(v => (
                   <button key={v.key} onClick={() => setOrderView(v.key)}
-                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${orderView === v.key ? 'bg-white text-text-primary shadow-sm' : 'text-text-muted hover:text-text-primary'}`}>
+                    className={orderView === v.key ? 'is-on' : ''}>
                     {v.label}
                   </button>
                 ))}
@@ -1367,7 +1431,7 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                       next.has(cat) ? next.delete(cat) : next.add(cat)
                       return next
                     })}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${on ? 'bg-wcs-red text-white border-wcs-red' : 'bg-bg text-text-muted border-border hover:text-text-primary'}`}
+                    className={`tp-chip inv-chipbtn ${on ? 'is-on' : 'tp-chip--grey'}`}
                   >
                     {cat}
                   </button>
@@ -1394,54 +1458,57 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
               onCreate={() => setListScreen({ new: true })}
             />
           ) : (
-        <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border overflow-hidden">
-          <div className="px-4 py-3 border-b border-border bg-bg/40 flex items-center justify-between gap-3">
+        <div className="tp-card inv-tablecard">
+          <div className="inv-cardhead">
             <p className="text-xs text-text-muted">
               An item lands here when on-hand drops below its category's reorder point. Items at 0 show only if they sold in the last {REORDER_SOLD_WINDOW_DAYS} days.
               {slug === 'all' && ' Reorder points are set per club.'}
             </p>
           </div>
           {loading ? (
-            <p className="text-sm text-text-muted p-6 text-center">Building order list...</p>
+            <p className="tp-empty">Building order list...</p>
           ) : displayedOrderRows.length === 0 ? (
-            <p className="text-sm text-text-muted p-8 text-center">
+            <p className="tp-empty">
               {orderItems.length === 0 ? 'No items yet — sync the ABC catalog first.'
                 : toOrderRows.length > 0 ? 'No items to order in the selected categories.'
                 : 'Nothing to order — every tracked item is above its reorder point.'}
             </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+            <div className="inv-scroll">
+              <table className="tp-table">
                 <thead>
-                  <tr className="text-left text-[10px] uppercase tracking-wider text-text-muted border-b border-border bg-bg/50">
-                    <th className="py-2.5 px-4">Item</th>
-                    {slug === 'all' && <th className="py-2.5 px-2">Club</th>}
-                    <th className="py-2.5 px-2">Category</th>
-                    <th className="py-2.5 px-2 text-right">On Hand</th>
-                    <th className="py-2.5 px-2 text-right">Sold {REORDER_SOLD_WINDOW_DAYS}d</th>
-                    <th className="py-2.5 px-2 text-right">Reorder Below</th>
+                  <tr>
+                    <th>Item</th>
+                    {slug === 'all' && <th>Club</th>}
+                    <th>Category</th>
+                    <th className="n">On Hand</th>
+                    <th className="n">Sold {REORDER_SOLD_WINDOW_DAYS}d</th>
+                    <th className="n">Reorder Below</th>
                   </tr>
                 </thead>
                 <tbody>
                   {displayedOrderRows.map(i => {
                     const qty = Number(i.qty_on_hand) || 0
                     return (
-                      <tr key={i.id} className="border-b border-border/50 hover:bg-bg/40">
-                        <td className="py-2 px-4 font-medium text-text-primary">{i.item_name}</td>
-                        {slug === 'all' && <td className="py-2 px-2 capitalize text-text-muted">{i.location_slug || '—'}</td>}
-                        <td className="py-2 px-2 text-text-muted">{i.category || '—'}</td>
-                        <td className="py-2 px-2 text-right">
+                      <tr key={i.id}>
+                        <td>
+                          <b>{i.item_name}</b>
+                          {i.upc && <span className="inv-sub">UPC {i.upc}</span>}
+                        </td>
+                        {slug === 'all' && <td className="capitalize inv-m">{i.location_slug || '—'}</td>}
+                        <td className="inv-m">{i.category || '—'}</td>
+                        <td className="n">
                           {qty <= 0 ? (
                             <span className="inline-flex items-center gap-1.5 justify-end">
-                              <span className="text-[9px] font-bold uppercase tracking-wide text-red-700 bg-red-50 border border-red-200 rounded-full px-1.5 py-0.5">{qty < 0 ? 'Oversold' : 'Out'}</span>
+                              <span className="tp-chip tp-chip--red">{qty < 0 ? 'Oversold' : 'Out'}</span>
                               <span className={`font-bold ${qty < 0 ? 'text-wcs-red' : 'text-text-primary'}`}>{fmtQty(qty)}</span>
                             </span>
                           ) : (
                             <span className="font-bold text-amber-600">{fmtQty(qty)}</span>
                           )}
                         </td>
-                        <td className="py-2 px-2 text-right text-text-muted">{fmtQty(i.sold_in_range)}</td>
-                        <td className="py-2 px-2 text-right text-text-muted">{fmtQty(reorderLevelFor(i.location_slug, i.category))}</td>
+                        <td className="n inv-m">{fmtQty(i.sold_in_range)}</td>
+                        <td className="n inv-m">{fmtQty(reorderLevelFor(i.location_slug, i.category))}</td>
                       </tr>
                     )
                   })}
@@ -1457,11 +1524,11 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
       {/* === Audit tab (inventory-audit permission) === */}
       {tab === 'audit' && canAudit && (
         <div className="space-y-4">
-          {loading && <p className="text-sm text-text-muted bg-surface rounded-xl border border-border p-6 text-center">Auditing items...</p>}
+          {loading && <p className="tp-card tp-empty">Auditing items...</p>}
           {!loading && audit && (
             <>
               {/* Issue summary chips (click to filter) */}
-              <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-4">
+              <div className="tp-card inv-pad">
                 <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
                   <p className="text-sm text-text-primary">
                     <span className="font-bold">{filteredAuditRows.length}</span> {slug === 'all' ? 'products' : 'items'}
@@ -1480,11 +1547,11 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <button
                     onClick={() => setAuditIssueFilter('all_items')}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${auditIssueFilter === 'all_items' ? 'bg-wcs-red text-white border-wcs-red' : 'bg-bg text-text-muted border-border hover:text-text-primary'}`}
+                    className={`tp-chip inv-chipbtn ${auditIssueFilter === 'all_items' ? 'is-on' : 'tp-chip--grey'}`}
                   >All Items · {auditRows.length}</button>
                   <button
                     onClick={() => setAuditIssueFilter('issues')}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${auditIssueFilter === 'issues' ? 'bg-wcs-red text-white border-wcs-red' : 'bg-bg text-text-muted border-border hover:text-text-primary'}`}
+                    className={`tp-chip inv-chipbtn ${auditIssueFilter === 'issues' ? 'is-on' : 'tp-chip--grey'}`}
                   >All Issues · {auditRows.filter(i => i.issues?.length > 0).length}</button>
                   {Object.entries(AUDIT_ISSUES).map(([key, meta]) => {
                     const count = auditRows.filter(i => i.issues.includes(key)).length
@@ -1492,67 +1559,69 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                     return (
                       <button key={key} title={meta.desc}
                         onClick={() => setAuditIssueFilter(f => f === key ? 'all_items' : key)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${auditIssueFilter === key ? 'bg-wcs-red text-white border-wcs-red' : meta.cls + ' hover:opacity-80'}`}
+                        className={`tp-chip inv-chipbtn ${auditIssueFilter === key ? 'is-on' : `tp-chip--${AUDIT_TONE[key] || 'grey'}`}`}
                       >{meta.label} · {count}</button>
                     )
                   })}
                 </div>
                 <div className="mt-3">
-                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1.5">Search</span>
-                  <input value={auditSearch} onChange={e => setAuditSearch(e.target.value)} placeholder="Item name or UPC..." className={inputCls} />
+                  <input value={auditSearch} onChange={e => setAuditSearch(e.target.value)} placeholder="Search item name or UPC" className="tp-input inv-search" aria-label="Search audit items" />
                 </div>
               </div>
 
-              <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border overflow-hidden">
+              <div className="tp-card inv-tablecard">
                 {filteredAuditRows.length === 0 ? (
-                  <p className="text-sm text-text-muted p-8 text-center">{auditSearch.trim() ? `No items match “${auditSearch.trim()}”.` : auditIssueFilter === 'all_items' ? 'No items yet — sync the ABC catalog first.' : 'Nothing here for this filter.'}</p>
+                  <p className="tp-empty">{auditSearch.trim() ? `No items match “${auditSearch.trim()}”.` : auditIssueFilter === 'all_items' ? 'No items yet — sync the ABC catalog first.' : 'Nothing here for this filter.'}</p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                  <div className="inv-scroll">
+                    <table className="tp-table">
                       <thead>
-                        <tr className="text-left text-[10px] uppercase tracking-wider text-text-muted border-b border-border bg-bg/50">
-                          <th className="py-2.5 px-4">Item</th>
-                          {slug === 'all' && <th className="py-2.5 px-2">Club</th>}
-                          <th className="py-2.5 px-2">Issues</th>
-                          <th className="py-2.5 px-2 text-right">Price</th>
-                          <th className="py-2.5 px-2 text-right">Cost</th>
-                          <th className="py-2.5 px-2 text-right">Margin</th>
-                          <th className="py-2.5 px-2 text-right">Avg Sold At</th>
-                          <th className="py-2.5 px-2 text-right">Sold {audit.days}d</th>
-                          <th className="py-2.5 px-2 text-right">On Hand</th>
-                          <th className="py-2.5 px-4 text-right">Actions</th>
+                        <tr>
+                          <th>Item</th>
+                          {slug === 'all' && <th>Club</th>}
+                          <th>Issues</th>
+                          <th className="n">Price</th>
+                          <th className="n">Cost</th>
+                          <th className="n">Margin</th>
+                          <th className="n">Avg Sold At</th>
+                          <th className="n">Sold {audit.days}d</th>
+                          <th className="n">On Hand</th>
+                          <th className="n">Actions</th>
                         </tr>
                       </thead>
                       <tbody>
                         {filteredAuditRows
                           .map(i => (
-                            <tr key={i.id} className="border-b border-border/50 hover:bg-bg/40">
-                              <td className="py-2 px-4 font-medium text-text-primary">{i.item_name}</td>
-                              {slug === 'all' && <td className="py-2 px-2 capitalize text-text-muted">{i._consolidated ? `${i._clubCount} clubs` : i.location_slug}</td>}
-                              <td className="py-2 px-2">
+                            <tr key={i.id}>
+                              <td>
+                                <b>{i.item_name}</b>
+                                <span className="inv-sub">{i.upc ? `UPC ${i.upc}` : 'No UPC'}{i.category ? ` · ${i.category}` : ''}</span>
+                              </td>
+                              {slug === 'all' && <td className="capitalize inv-m">{i._consolidated ? `${i._clubCount} clubs` : i.location_slug}</td>}
+                              <td>
                                 <div className="flex gap-1 flex-wrap">
-                                  {i.issues.length === 0 && <span className="text-[11px] text-emerald-600 font-semibold">OK</span>}
+                                  {i.issues.length === 0 && <span className="tp-chip tp-chip--green">OK</span>}
                                   {i.issues.map(key => (
                                     <span key={key} title={AUDIT_ISSUES[key]?.desc}
-                                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${AUDIT_ISSUES[key]?.cls || 'bg-bg text-text-muted border-border'}`}>
+                                      className={`tp-chip tp-chip--${AUDIT_TONE[key] || 'grey'}`}>
                                       {AUDIT_ISSUES[key]?.label || key}
                                     </span>
                                   ))}
                                 </div>
                               </td>
-                              <td className="py-2 px-2 text-right">{fmtMoney(i.abc_unit_price)}</td>
-                              <td className="py-2 px-2 text-right">{fmtMoney(i.unit_cost)}</td>
-                              <td className="py-2 px-2 text-right">
+                              <td className="n">{fmtMoney(i.abc_unit_price)}</td>
+                              <td className="n">{fmtMoney(i.unit_cost)}</td>
+                              <td className="n">
                                 {i.margin_pct != null
                                   ? <span className={i.margin_pct < 0 ? 'text-wcs-red font-semibold' : i.margin_pct < (audit.min_margin || 15) ? 'text-amber-600 font-semibold' : 'text-emerald-600 font-semibold'}>{i.margin_pct}%</span>
                                   : '—'}
                               </td>
-                              <td className="py-2 px-2 text-right">{fmtMoney(i.avg_sold_price)}</td>
-                              <td className="py-2 px-2 text-right">{fmtQty(i.sold_units)}</td>
-                              <td className={`py-2 px-2 text-right font-bold ${Number(i.qty_on_hand) < 0 ? 'text-wcs-red' : 'text-text-primary'}`}>{fmtQty(i.qty_on_hand)}</td>
-                              <td className="py-2 px-4 text-right whitespace-nowrap">
-                                <button onClick={() => setModal({ edit: i._members[0], allClubs: true })} className="text-xs font-semibold text-wcs-red hover:underline mr-3">Edit Cost</button>
-                                <button onClick={() => setModal({ history: i._members[0] })} className="text-xs font-semibold text-text-muted hover:text-text-primary hover:underline">History</button>
+                              <td className="n">{fmtMoney(i.avg_sold_price)}</td>
+                              <td className="n">{fmtQty(i.sold_units)}</td>
+                              <td className={`n font-bold${Number(i.qty_on_hand) < 0 ? ' inv-red' : ''}`}>{fmtQty(i.qty_on_hand)}</td>
+                              <td className="n whitespace-nowrap">
+                                <button onClick={() => setModal({ edit: i._members[0], allClubs: true })} className="inv-link inv-link--red">Edit cost</button>
+                                <button onClick={() => setModal({ history: i._members[0] })} className="inv-link">History</button>
                               </td>
                             </tr>
                           ))}
@@ -1570,28 +1639,52 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
           at what we paid (cost) and what it will ring up for (retail). */}
       {tab === 'received' && canSeeFinancials && (
         <div className="space-y-4">
+          {/* Date range + source filters */}
+          <div className="inv-toolbar inv-toolbar--wrap">
+            <label className="inv-field"><span className="tp-lab">From</span>
+              <input type="date" value={receivedFrom} onChange={e => setReceivedFrom(e.target.value)} className="tp-input" />
+            </label>
+            <label className="inv-field"><span className="tp-lab">To</span>
+              <input type="date" value={receivedTo} onChange={e => setReceivedTo(e.target.value)} className="tp-input" />
+            </label>
+            <label className="inv-field"><span className="tp-lab">Source</span>
+              <select value={receivedSource} onChange={e => setReceivedSource(e.target.value)} className="tp-input">
+                <option value="">All stock in</option>
+                <option value="invoice">Invoices only</option>
+                <option value="manual">Hand-added only</option>
+              </select>
+            </label>
+            <div className="tp-seg inv-seg">
+              {[
+                { label: 'This month', from: monthStartStr(), to: toLocalDateStr(new Date()) },
+                { label: 'Last month', from: monthStartStr(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)), to: toLocalDateStr(new Date(new Date().getFullYear(), new Date().getMonth(), 0)) },
+                { label: 'Last 90 days', from: daysAgoStr(90), to: toLocalDateStr(new Date()) },
+              ].map(p => (
+                <button key={p.label} onClick={() => { setReceivedFrom(p.from); setReceivedTo(p.to) }}
+                  className={receivedFrom === p.from && receivedTo === p.to ? 'is-on' : ''}>
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
           {loading ? (
-            <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-8 text-center">
-              <p className="text-sm text-text-muted">Loading received stock...</p>
-            </div>
+            <div className="tp-card tp-empty">Loading received stock...</div>
           ) : !received || (received.by_category || []).length === 0 ? (
-            <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-8 text-center">
-              <p className="text-sm text-text-muted">No stock was received in this range.</p>
-            </div>
+            <div className="tp-card tp-empty">No stock was received in this range.</div>
           ) : (
             <>
               {/* Headline numbers */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="tp-kpis inv-kpis--flush">
                 {[
                   { label: 'Cost value', value: fmtMoney(received.totals.cost_value), hint: 'What we paid' },
                   { label: 'Retail value', value: fmtMoney(received.totals.retail_value), hint: 'At sale price' },
                   { label: 'Built-in markup', value: fmtMoney(received.totals.markup_value), hint: received.totals.margin_pct != null ? `${received.totals.margin_pct}% margin` : '' },
                   { label: 'Units received', value: fmtQty(received.totals.units), hint: `${received.totals.receipts} receipt${received.totals.receipts === 1 ? '' : 's'}` },
                 ].map(t => (
-                  <div key={t.label} className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">{t.label}</p>
-                    <p className="text-2xl font-bold text-text-primary mt-1">{t.value}</p>
-                    {t.hint && <p className="text-[11px] text-text-muted mt-0.5">{t.hint}</p>}
+                  <div key={t.label} className="tp-card tp-kpi">
+                    <div className="tp-kpi__l">{t.label}</div>
+                    <b className="tp-kpi__v">{t.value}</b>
+                    {t.hint && <div className="tp-kpi__s">{t.hint}</div>}
                   </div>
                 ))}
               </div>
@@ -1599,7 +1692,7 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
               {/* Coverage caveat — never let an unknown cost/price quietly
                   understate a total. */}
               {(received.totals.units_no_cost > 0 || received.totals.units_no_price > 0) && (
-                <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5 text-xs text-amber-800">
+                <div className="inv-note inv-note--amber">
                   {received.totals.units_no_cost > 0 && <span>{fmtQty(received.totals.units_no_cost)} units have no cost on file (not in the cost value). </span>}
                   {received.totals.units_no_price > 0 && <span>{fmtQty(received.totals.units_no_price)} units have no ABC sale price (not in the retail value).</span>}
                 </div>
@@ -1607,21 +1700,21 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
 
               {/* Per-category rollup — the headline answer. Click a row to see
                   which items made it up. */}
-              <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border overflow-hidden">
-                <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-                  <h3 className="text-sm font-bold text-text-primary">By category</h3>
+              <div className="tp-card inv-tablecard">
+                <div className="inv-cardhead">
+                  <h3 className="tp-lab">By category</h3>
                   <button onClick={exportReceived} className={btnGhost}>Export CSV</button>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                <div className="inv-scroll">
+                  <table className="tp-table">
                     <thead>
-                      <tr className="text-left text-[10px] uppercase tracking-wider text-text-muted border-b border-border bg-bg/50">
-                        <th className="py-2.5 px-4">Category</th>
-                        <th className="py-2.5 px-2 text-right">Units</th>
-                        <th className="py-2.5 px-2 text-right">Cost Value</th>
-                        <th className="py-2.5 px-2 text-right">Retail Value</th>
-                        <th className="py-2.5 px-2 text-right">Markup</th>
-                        <th className="py-2.5 px-4 text-right">Margin</th>
+                      <tr>
+                        <th>Category</th>
+                        <th className="n">Units</th>
+                        <th className="n">Cost Value</th>
+                        <th className="n">Retail Value</th>
+                        <th className="n">Markup</th>
+                        <th className="n">Margin</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1631,39 +1724,39 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                         return (
                           <Fragment key={c.category}>
                             <tr onClick={() => setReceivedOpenCat(open ? '' : c.category)}
-                              className="border-b border-border/50 hover:bg-bg/40 cursor-pointer">
-                              <td className="py-2.5 px-4 font-semibold text-text-primary">
+                              className="is-click">
+                              <td className="font-semibold">
                                 <span className="inline-block w-3 text-text-muted">{open ? '▾' : '▸'}</span> {c.category}
                               </td>
-                              <td className="py-2.5 px-2 text-right text-text-muted">{fmtQty(c.units)}</td>
-                              <td className="py-2.5 px-2 text-right font-bold text-text-primary">{fmtMoney(c.cost_value)}</td>
-                              <td className="py-2.5 px-2 text-right font-semibold text-text-primary">{fmtMoney(c.retail_value)}</td>
-                              <td className="py-2.5 px-2 text-right text-emerald-700 font-semibold">{fmtMoney(c.markup_value)}</td>
-                              <td className="py-2.5 px-4 text-right text-text-muted">{c.margin_pct != null ? `${c.margin_pct}%` : '—'}</td>
+                              <td className="n inv-m">{fmtQty(c.units)}</td>
+                              <td className="n font-bold">{fmtMoney(c.cost_value)}</td>
+                              <td className="n font-semibold">{fmtMoney(c.retail_value)}</td>
+                              <td className="n inv-green font-semibold">{fmtMoney(c.markup_value)}</td>
+                              <td className="n inv-m">{c.margin_pct != null ? `${c.margin_pct}%` : '—'}</td>
                             </tr>
                             {open && catItems.map(i => (
-                              <tr key={`${c.category}-${i.item_id || i.item_name}`} className="border-b border-border/50 bg-bg/30">
-                                <td className="py-1.5 px-4 pl-10 text-xs text-text-primary">
+                              <tr key={`${c.category}-${i.item_id || i.item_name}`} className="inv-subrow">
+                                <td className="text-xs">
                                   {i.item_name || '—'}
                                   {slug === 'all' && i.location_slug && <span className="ml-2 text-[10px] text-text-muted capitalize">· {i.location_slug}</span>}
                                 </td>
-                                <td className="py-1.5 px-2 text-right text-xs text-text-muted">{fmtQty(i.units)}</td>
-                                <td className="py-1.5 px-2 text-right text-xs font-semibold text-text-primary">{fmtMoney(i.cost_value)}</td>
-                                <td className="py-1.5 px-2 text-right text-xs text-text-primary">{fmtMoney(i.retail_value)}</td>
-                                <td className="py-1.5 px-2 text-right text-xs text-emerald-700">{fmtMoney(i.markup_value)}</td>
-                                <td className="py-1.5 px-4 text-right text-xs text-text-muted">{i.margin_pct != null ? `${i.margin_pct}%` : '—'}</td>
+                                <td className="n text-xs inv-m">{fmtQty(i.units)}</td>
+                                <td className="n text-xs font-semibold">{fmtMoney(i.cost_value)}</td>
+                                <td className="n text-xs">{fmtMoney(i.retail_value)}</td>
+                                <td className="n text-xs inv-green">{fmtMoney(i.markup_value)}</td>
+                                <td className="n text-xs inv-m">{i.margin_pct != null ? `${i.margin_pct}%` : '—'}</td>
                               </tr>
                             ))}
                           </Fragment>
                         )
                       })}
-                      <tr className="bg-bg/60">
-                        <td className="py-2.5 px-4 font-bold text-text-primary">Total</td>
-                        <td className="py-2.5 px-2 text-right font-bold text-text-primary">{fmtQty(received.totals.units)}</td>
-                        <td className="py-2.5 px-2 text-right font-bold text-text-primary">{fmtMoney(received.totals.cost_value)}</td>
-                        <td className="py-2.5 px-2 text-right font-bold text-text-primary">{fmtMoney(received.totals.retail_value)}</td>
-                        <td className="py-2.5 px-2 text-right font-bold text-emerald-700">{fmtMoney(received.totals.markup_value)}</td>
-                        <td className="py-2.5 px-4 text-right font-bold text-text-muted">{received.totals.margin_pct != null ? `${received.totals.margin_pct}%` : '—'}</td>
+                      <tr className="inv-total">
+                        <td className="font-bold">Total</td>
+                        <td className="n font-bold">{fmtQty(received.totals.units)}</td>
+                        <td className="n font-bold">{fmtMoney(received.totals.cost_value)}</td>
+                        <td className="n font-bold">{fmtMoney(received.totals.retail_value)}</td>
+                        <td className="n font-bold inv-green">{fmtMoney(received.totals.markup_value)}</td>
+                        <td className="n font-bold inv-m">{received.totals.margin_pct != null ? `${received.totals.margin_pct}%` : '—'}</td>
                       </tr>
                     </tbody>
                   </table>
@@ -1672,25 +1765,25 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
 
               {/* Per-club split, only useful when looking at more than one club. */}
               {slug === 'all' && (received.by_location || []).length > 1 && (
-                <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border overflow-hidden">
-                  <h3 className="text-sm font-bold text-text-primary px-4 py-3 border-b border-border">By club</h3>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                <div className="tp-card inv-tablecard">
+                  <div className="inv-cardhead"><h3 className="tp-lab">By club</h3></div>
+                  <div className="inv-scroll">
+                    <table className="tp-table">
                       <thead>
-                        <tr className="text-left text-[10px] uppercase tracking-wider text-text-muted border-b border-border bg-bg/50">
-                          <th className="py-2.5 px-4">Club</th>
-                          <th className="py-2.5 px-2 text-right">Units</th>
-                          <th className="py-2.5 px-2 text-right">Cost Value</th>
-                          <th className="py-2.5 px-4 text-right">Retail Value</th>
+                        <tr>
+                          <th>Club</th>
+                          <th className="n">Units</th>
+                          <th className="n">Cost Value</th>
+                          <th className="n">Retail Value</th>
                         </tr>
                       </thead>
                       <tbody>
                         {received.by_location.map(l => (
-                          <tr key={l.location_slug} className="border-b border-border/50 hover:bg-bg/40">
-                            <td className="py-2 px-4 font-medium text-text-primary capitalize">{l.location_slug}</td>
-                            <td className="py-2 px-2 text-right text-text-muted">{fmtQty(l.units)}</td>
-                            <td className="py-2 px-2 text-right font-semibold text-text-primary">{fmtMoney(l.cost_value)}</td>
-                            <td className="py-2 px-4 text-right text-text-primary">{fmtMoney(l.retail_value)}</td>
+                          <tr key={l.location_slug}>
+                            <td className="font-medium capitalize">{l.location_slug}</td>
+                            <td className="n inv-m">{fmtQty(l.units)}</td>
+                            <td className="n font-semibold">{fmtMoney(l.cost_value)}</td>
+                            <td className="n">{fmtMoney(l.retail_value)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1709,13 +1802,13 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
           {/* Mode banner — Restock (received a shipment) vs Count (set exact
               on-hand). Mirrors the mobile front-door chooser; gates the invoice
               option and the picker's adjust action. */}
-          <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-2 flex gap-2">
+          <div className="tp-card p-2 flex gap-2">
             {[
               { key: 'restock', label: 'Restock', desc: 'Received a shipment' },
               { key: 'count', label: 'Count Inventory', desc: 'Set exact on-hand counts' },
             ].map(m => (
               <button key={m.key} onClick={() => { setRestockMode(m.key); setRestockSearch('') }}
-                className={`flex-1 text-left px-4 py-3 rounded-lg border transition-colors ${restockMode === m.key ? 'bg-wcs-red/5 border-wcs-red' : 'bg-bg border-border hover:border-text-muted'}`}>
+                className={`flex-1 text-left px-4 py-3 rounded-xl border transition-colors ${restockMode === m.key ? 'bg-wcs-red/5 border-wcs-red' : 'bg-bg border-border hover:border-text-muted'}`}>
                 <span className={`block text-sm font-bold ${restockMode === m.key ? 'text-wcs-red' : 'text-text-primary'}`}>{m.label}</span>
                 <span className="block text-xs text-text-muted mt-0.5">{m.desc}</span>
               </button>
@@ -1724,7 +1817,7 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
 
           {/* Picker — find an item, then add stock / set its count. Invoice
               capture lives here too, but only when restocking. */}
-          <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-4 space-y-3">
+          <div className="tp-card p-4 space-y-3">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
                 <p className="text-sm font-semibold text-text-primary">{restockMode === 'count' ? 'Count inventory' : 'Add received stock'}</p>
@@ -1734,18 +1827,18 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                 </p>
               </div>
               {restockMode === 'restock' && (
-                <button onClick={() => setModal({ newInvoice: true })} className={btnPrimary}>+ New / Snap Invoice</button>
+                <button onClick={() => setModal({ newInvoice: true })} className={btnPrimary}>+ New / Snap invoice</button>
               )}
             </div>
             <input
               value={restockSearch} onChange={e => setRestockSearch(e.target.value)}
-              placeholder="Search item name or UPC..." className={inputCls}
+              placeholder="Search item name or UPC..." className="tp-input w-full"
             />
             {restockSearch.trim().length >= 2 && (
               restockPickerItems.length === 0 ? (
                 <p className="text-xs text-text-muted px-1 py-1">No items match “{restockSearch.trim()}”{slug !== 'all' ? ' at this club' : ''}.</p>
               ) : (
-                <div className="border border-border rounded-lg divide-y divide-border/60 overflow-hidden">
+                <div className="border border-border rounded-xl divide-y divide-border/60 overflow-hidden">
                   {restockPickerItems.map(i => (
                     <div key={i.id} className="flex items-center justify-between gap-3 px-3 py-2 hover:bg-bg/40">
                       <div className="min-w-0">
@@ -1758,7 +1851,7 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                         <span className={`text-sm font-bold ${Number(i.qty_on_hand) < 0 ? 'text-wcs-red' : Number(i.qty_on_hand) === 0 ? 'text-text-muted' : 'text-text-primary'}`}>{fmtQty(i.qty_on_hand)}</span>
                         <button
                           onClick={() => setModal({ adjust: i, adjustMode: restockMode === 'count' ? 'count' : 'delta' })}
-                          className="text-xs font-semibold text-white bg-wcs-red rounded-md px-3 py-1.5">
+                          className="tp-btn tp-btn--red">
                           {restockMode === 'count' ? 'Set count' : 'Add stock'}
                         </button>
                       </div>
@@ -1771,7 +1864,7 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
 
           {/* Restock History — collapsed by default; click to expand the feed of
               invoice uploads and manual stock adjustments. */}
-          <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border overflow-hidden">
+          <div className="tp-card overflow-hidden">
             <button
               onClick={() => setRestockHistoryOpen(o => !o)}
               className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-bg/40 transition-colors"
@@ -1787,24 +1880,24 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
 
             {restockHistoryOpen && (
               <div className="border-t border-border">
-                {loading && <p className="text-sm text-text-muted p-6 text-center">Loading restocks...</p>}
+                {loading && <p className="tp-empty">Loading restocks...</p>}
                 {!loading && restockFeed.length === 0 && (
-                  <p className="text-sm text-text-muted p-8 text-center">
-                    No restock activity yet{slug !== 'all' ? ' for this club' : ''}. Tap “New / Snap Invoice” to add one.
+                  <p className="tp-empty">
+                    No restock activity yet{slug !== 'all' ? ' for this club' : ''}. Use “New / Snap invoice” to add one.
                   </p>
                 )}
                 {!loading && restockFeed.length > 0 && (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+                  <div className="inv-scroll">
+                    <table className="tp-table">
                   <thead>
-                    <tr className="text-left text-[10px] uppercase tracking-wider text-text-muted border-b border-border bg-bg/30">
-                      <th className="py-2.5 px-4">Date</th>
-                      <th className="py-2.5 px-2">Person</th>
-                      <th className="py-2.5 px-2">Club</th>
-                      <th className="py-2.5 px-2">Type</th>
-                      <th className="py-2.5 px-2">Details</th>
-                      <th className="py-2.5 px-2 text-right">Amount</th>
-                      <th className="py-2.5 px-4">Status</th>
+                    <tr>
+                      <th>Date</th>
+                      <th>Person</th>
+                      <th>Club</th>
+                      <th>Type</th>
+                      <th>Details</th>
+                      <th className="n">Amount</th>
+                      <th>Status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1818,18 +1911,18 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                         const total = (inv.items || []).reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.unit_cost) || 0), 0)
                         return (
                           <tr key={entry.id} onClick={() => setModal({ invoice: inv })}
-                            className="border-b border-border/50 hover:bg-bg/40 cursor-pointer">
-                            <td className="py-2 px-4 whitespace-nowrap text-text-muted">{fmtDateTime(entry.at)}</td>
-                            <td className="py-2 px-2 text-text-primary">{entry.person}</td>
-                            <td className="py-2 px-2 capitalize">{clubName}</td>
-                            <td className="py-2 px-2"><span className="text-[10px] font-bold uppercase text-wcs-red bg-wcs-red/5 border border-wcs-red/20 rounded-full px-1.5 py-0.5">Invoice</span></td>
-                            <td className="py-2 px-2 font-medium text-text-primary">
+                            className="is-click">
+                            <td className="whitespace-nowrap inv-m">{fmtDateTime(entry.at)}</td>
+                            <td>{entry.person}</td>
+                            <td className="capitalize">{clubName}</td>
+                            <td><span className="tp-chip tp-chip--blue">Invoice</span></td>
+                            <td className="font-medium">
                               {inv.vendor}{inv.invoice_number ? <span className="text-text-muted font-normal"> #{inv.invoice_number}</span> : ''}
                               <span className="text-xs text-text-muted ml-2">{sum.matched}/{sum.total} items</span>
                             </td>
-                            <td className="py-2 px-2 text-right whitespace-nowrap">{total > 0 ? fmtMoney(total) : '—'}</td>
-                            <td className="py-2 px-4">
-                              <span className={`text-[10px] font-bold uppercase rounded-full px-1.5 py-0.5 border ${RESTOCK_STATUS_CLS[sum.status] || RESTOCK_STATUS_CLS.Pending}`}>
+                            <td className="n whitespace-nowrap">{total > 0 ? fmtMoney(total) : '—'}</td>
+                            <td>
+                              <span className={`tp-chip tp-chip--${RESTOCK_STATUS_TONE[sum.status] || 'grey'}`}>
                                 {sum.status}
                               </span>
                             </td>
@@ -1838,19 +1931,19 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                       }
                       const m = entry.movement
                       return (
-                        <tr key={entry.id} className="border-b border-border/50">
-                          <td className="py-2 px-4 whitespace-nowrap text-text-muted">{fmtDateTime(entry.at)}</td>
-                          <td className="py-2 px-2 text-text-primary">{entry.person}</td>
-                          <td className="py-2 px-2 capitalize">{clubName}</td>
-                          <td className="py-2 px-2"><span className="text-[10px] font-bold uppercase text-text-muted bg-bg border border-border rounded-full px-1.5 py-0.5">{MOVEMENT_LABELS[m.kind] || m.kind}</span></td>
-                          <td className="py-2 px-2 text-text-primary">
+                        <tr key={entry.id}>
+                          <td className="whitespace-nowrap inv-m">{fmtDateTime(entry.at)}</td>
+                          <td>{entry.person}</td>
+                          <td className="capitalize">{clubName}</td>
+                          <td><span className="tp-chip tp-chip--grey">{MOVEMENT_LABELS[m.kind] || m.kind}</span></td>
+                          <td>
                             {m.item_name || '—'}
                             {m.note && <span className="text-xs text-text-muted ml-2">{m.note}</span>}
                           </td>
-                          <td className={`py-2 px-2 text-right font-semibold whitespace-nowrap ${Number(m.qty_delta) < 0 ? 'text-wcs-red' : 'text-emerald-600'}`}>
+                          <td className={`n font-semibold whitespace-nowrap ${Number(m.qty_delta) < 0 ? 'inv-red' : 'inv-green'}`}>
                             {Number(m.qty_delta) > 0 ? '+' : ''}{fmtQty(m.qty_delta)}
                           </td>
-                          <td className="py-2 px-4 text-xs text-text-muted">{m.source === 'mobile' ? 'Mobile' : 'Desktop'}</td>
+                          <td className="text-xs inv-m">{m.source === 'mobile' ? 'Mobile' : 'Desktop'}</td>
                         </tr>
                       )
                     })}
@@ -1928,6 +2021,6 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
           </div>
         </Modal>
       )}
-    </div>
+    </ToolPage>
   )
 }

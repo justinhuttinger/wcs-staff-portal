@@ -8,6 +8,7 @@ import {
 } from '../../lib/api'
 import { LOCATION_OPTIONS } from '../../config/locations'
 import WcsLoadingMark from '../../components/WcsLoadingMark'
+import './mobileInventory.css'
 
 function fmtMoney(v) {
   if (v === null || v === undefined) return '—'
@@ -175,7 +176,7 @@ function FullScreenLoader({ title, subtitle }) {
   )
 }
 
-function AdjustSheet({ item, onClose, onSaved, lockedMode = null }) {
+function AdjustSheet({ item, onClose, onSaved, lockedMode = null, onHistory = null, onEditCost = null, showFinancials = false }) {
   // Two-step flow: first pick the action (restock vs set count), then the amount.
   // When opened from a mode-specific flow (Restock / Count), lockedMode fixes the
   // action up front so we skip the chooser and the "Change action" link.
@@ -201,21 +202,41 @@ function AdjustSheet({ item, onClose, onSaved, lockedMode = null }) {
     } catch (err) { setError(err.message); setSaving(false) }
   }
 
+  // Live difference line under the big number.
+  const onRecord = Number(item.qty_on_hand)
+  const entered = parseFloat(value)
+  let diff = null
+  if (value !== '' && Number.isFinite(entered) && Number.isFinite(onRecord)) {
+    if (mode === 'count') {
+      const d = +(entered - onRecord).toFixed(2)
+      diff = d === 0
+        ? { text: 'Matches the record', cls: 'text-emerald-600' }
+        : d < 0
+          ? { text: `${fmtQty(-d)} fewer than on record`, cls: 'text-wcs-red' }
+          : { text: `${fmtQty(d)} more than on record`, cls: 'text-emerald-600' }
+    } else if (mode === 'delta' && entered > 0) {
+      diff = { text: `+${fmtQty(entered)} · new total ${fmtQty(onRecord + entered)}`, cls: 'text-emerald-600' }
+    }
+  }
+  const subline = [item.upc ? `UPC ${item.upc}` : null, item.category].filter(Boolean).join(' · ')
+
   // Obvious full-screen loader while the restock saves (mirrors the invoice flow).
   if (saving) return <FullScreenLoader title="Updating stock…" subtitle={mode === 'count' ? 'Setting the exact count.' : 'Adding to on-hand stock.'} />
 
   // Done screen — makes a successful restock unmistakable.
   if (done) {
     return createPortal(
-      <div className="fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={onClose}>
-        <div className="bg-surface rounded-t-2xl w-full p-6 text-center" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
-          <div className="mx-auto w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-4">
+      <div className="minv-backdrop fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={onClose}>
+        <div className="minv-sheet bg-surface w-full px-6 pt-3 text-center" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
+          <div className="minv-grab" />
+          <div className="mx-auto w-16 h-16 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center mb-4 mt-2">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-8 h-8 text-emerald-600"><path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
           </div>
-          <h3 className="text-lg font-bold text-text-primary">Stock updated</h3>
+          <h3 className="text-lg font-bold text-text-primary">{mode === 'count' ? 'Count saved' : 'Stock updated'}</h3>
           <p className="text-sm text-text-muted mt-1">{done.item_name}</p>
-          <p className="text-sm text-text-muted mt-1">On hand: <span className="font-bold text-text-primary">{fmtQty(done.qty_on_hand)}</span></p>
-          <button onClick={onClose} className="w-full py-3 rounded-xl bg-wcs-red text-white text-sm font-semibold mt-5">Done</button>
+          <p className="text-sm text-text-muted mt-3">On record now</p>
+          <p className="minv-display text-5xl text-text-primary mt-1">{fmtQty(done.qty_on_hand)}</p>
+          <button onClick={onClose} className="w-full h-12 rounded-xl bg-wcs-red text-white text-sm font-semibold mt-6">Done</button>
         </div>
       </div>,
       document.body
@@ -223,49 +244,80 @@ function AdjustSheet({ item, onClose, onSaved, lockedMode = null }) {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={onClose}>
-      <div className="bg-surface rounded-t-2xl w-full p-5 max-h-[85dvh] overflow-y-auto" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
-        <h3 className="text-base font-bold text-text-primary mb-1">{item.item_name}</h3>
-        <p className="text-xs text-text-muted mb-4">On hand: <span className="font-bold text-text-primary">{fmtQty(item.qty_on_hand)}</span></p>
+    <div className="minv-backdrop fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={onClose}>
+      <div className="minv-sheet bg-surface w-full px-5 pt-3 max-h-[90dvh] overflow-y-auto" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
+        <div className="minv-grab" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[17px] font-bold text-text-primary leading-snug">{item.item_name}</p>
+            {subline && <p className="text-xs text-text-muted mt-0.5 break-all">{subline}</p>}
+          </div>
+          {onHistory && (
+            <button onClick={onHistory} className="shrink-0 text-xs font-semibold text-wcs-red px-2 py-1 -mr-2">History</button>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between mt-4 py-2.5 border-y border-border text-sm">
+          <span className="text-text-muted">On record</span>
+          <span className="flex items-center gap-2">
+            {onRecord < 0 && <span className="minv-chip minv-chip--red">Oversold</span>}
+            <b className={`text-base ${onRecord < 0 ? 'text-wcs-red' : 'text-text-primary'}`}>{fmtQty(item.qty_on_hand)}</b>
+          </span>
+        </div>
+        {(item.abc_unit_price != null || item.unit_cost != null) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-text-muted">
+            <span>Price {fmtMoney(item.abc_unit_price)}</span>
+            {item.unit_cost != null && <span>Cost {fmtMoney(item.unit_cost)}</span>}
+            {showFinancials && item.margin_pct != null && <span className={item.margin_pct < 0 ? 'text-wcs-red font-semibold' : 'text-emerald-600 font-semibold'}>{item.margin_pct}% margin</span>}
+            {onEditCost && <button onClick={onEditCost} className="font-semibold text-wcs-red">Edit cost</button>}
+          </div>
+        )}
 
         {mode === null ? (
           /* Step 1 — choose the action */
-          <>
+          <div className="mt-4">
             <p className="text-xs text-text-muted mb-2">What do you want to do?</p>
             <button onClick={() => { setMode('delta'); setValue(''); setError('') }}
-              className="w-full py-3 rounded-xl bg-wcs-red text-white text-sm font-semibold mb-2">
+              className="w-full h-12 rounded-xl bg-wcs-red text-white text-sm font-semibold mb-2">
               Restock (add stock)
             </button>
             <button onClick={() => { setMode('count'); setValue(''); setError('') }}
-              className="w-full py-3 rounded-xl border border-border text-text-primary text-sm font-semibold mb-2">
+              className="w-full h-12 rounded-xl border border-border text-text-primary text-sm font-semibold mb-2">
               Set exact count
             </button>
             <button onClick={onClose} className="w-full py-2.5 text-text-muted text-sm font-semibold">Cancel</button>
-          </>
+          </div>
         ) : (
           /* Step 2 — enter the amount for the chosen action */
-          <>
+          <form className="mt-4" onSubmit={e => { e.preventDefault(); save() }}>
             {!lockedMode && (
-              <button onClick={() => { setMode(null); setError('') }} className="text-xs font-semibold text-wcs-red mb-3">
+              <button type="button" onClick={() => { setMode(null); setError('') }} className="text-xs font-semibold text-wcs-red mb-3">
                 ← Change action
               </button>
             )}
+            <label htmlFor="minv-qty" className="block minv-label mb-2">
+              {mode === 'count' ? 'How many are on the shelf?' : 'How many arrived?'}
+            </label>
             <input
+              id="minv-qty"
               type="number" step="any" min="0" inputMode="decimal" autoFocus value={value} onChange={e => setValue(e.target.value)}
-              placeholder={mode === 'count' ? 'Counted quantity' : 'Amount to add (e.g. 12)'}
-              className="w-full px-3 py-3 rounded-xl border border-border bg-bg text-base text-text-primary mb-3"
+              placeholder="0"
+              className="minv-qty"
             />
+            <p className={`text-[13px] font-semibold mt-2 min-h-[1.25rem] ${diff ? diff.cls : 'text-text-muted'}`}>
+              {diff ? diff.text : (mode === 'count' ? 'Enter the exact number you counted' : 'Enter how many came in')}
+            </p>
             <input value={note} onChange={e => setNote(e.target.value)} placeholder="Note (optional)"
-              className="w-full px-3 py-3 rounded-xl border border-border bg-bg text-sm text-text-primary mb-3" />
-            <p className="text-[11px] text-text-muted mb-3">Removals aren't done here. Sales and write-offs go through ABC POS.</p>
-            {error && <p className="text-xs text-wcs-red mb-3">{error}</p>}
-            <div className="flex gap-2">
-              <button onClick={onClose} className="flex-1 py-3 rounded-xl border border-border text-sm font-semibold text-text-muted">Cancel</button>
-              <button onClick={save} className="flex-1 py-3 rounded-xl bg-wcs-red text-white text-sm font-semibold">
-                {mode === 'count' ? 'Save count' : 'Add stock'}
+              className="w-full px-3 h-11 rounded-xl border border-border bg-bg text-sm text-text-primary mt-3" />
+            <p className="text-[11px] text-text-muted mt-2">Removals aren't done here. Sales and write-offs go through ABC POS.</p>
+            {error && <p className="text-xs text-wcs-red mt-2">{error}</p>}
+            <div className="flex gap-2 mt-4">
+              <button type="button" onClick={onClose} className="flex-1 h-12 rounded-xl border border-border text-sm font-semibold text-text-muted">Cancel</button>
+              <button type="submit" className="flex-[2] h-12 rounded-xl bg-wcs-red text-white text-sm font-semibold">
+                {mode === 'count' ? 'Save count' : 'Add to stock'}
               </button>
             </div>
-          </>
+          </form>
         )}
       </div>
     </div>,
@@ -921,7 +973,32 @@ function InvoiceReviewSheet({ slug, invoice, onClose }) {
   )
 }
 
+// One tappable list row. Deliberately no +/- here: stock only changes from the
+// item sheet, so nobody adjusts a count by accident while scrolling.
+function ItemRow({ item, counted, onOpen }) {
+  const qty = Number(item.qty_on_hand)
+  return (
+    <button type="button" onClick={() => onOpen(item)} className="minv-row">
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-bold text-text-primary truncate">{item.item_name}</span>
+        <span className="block text-xs text-text-muted mt-0.5">
+          On record: <span className={qty < 0 ? 'text-wcs-red font-semibold' : ''}>{fmtQty(item.qty_on_hand)}</span>
+          {item.category ? ` · ${item.category}` : ''}
+        </span>
+      </span>
+      {counted
+        ? <span className="minv-chip minv-chip--green">Counted ✓</span>
+        : qty < 0
+          ? <span className="minv-chip minv-chip--red">Oversold</span>
+          : null}
+      <span className="minv-chev" aria-hidden="true">›</span>
+    </button>
+  )
+}
+
 const ROLE_LVL = { team_member: 0, front_desk: 0, personal_trainer: 0, lead: 1, custom: 1, manager: 2, director: 3, corporate: 3, marketing: 3, admin: 4 }
+
+const DISPLAY = { fontFamily: 'var(--wcs-display-face)' }
 
 export default function MobileInventory({ user }) {
   const isAdmin = user?.staff?.role === 'admin'
@@ -956,7 +1033,21 @@ export default function MobileInventory({ user }) {
   const [capturing, setCapturing] = useState(false)
   const [reviewInvoice, setReviewInvoice] = useState(null)
   const [view, setView] = useState('choose') // 'choose' | 'restock' (received shipment) | 'count' (counting all items)
+  // The club's full item list (same /inventory/items call as search, without a
+  // term). Powers "Needs attention", the Count list and its progress line.
+  const [allItems, setAllItems] = useState(null) // null = not loaded / unavailable
+  // Items whose count was saved in this session (local only, per club).
+  const [counted, setCounted] = useState(() => new Set())
   const searchRef = useRef(null)
+
+  useEffect(() => {
+    let cancelled = false
+    setAllItems(null)
+    getInventoryItems({ location_slug: slug })
+      .then(res => { if (!cancelled) setAllItems(res.items || []) })
+      .catch(() => { if (!cancelled) setAllItems(null) })
+    return () => { cancelled = true }
+  }, [slug])
 
   async function lookup(code) {
     if (!code) return
@@ -1004,174 +1095,216 @@ export default function MobileInventory({ user }) {
   const onSaved = (updated) => {
     setResults(list => list.map(i => i.id === updated.id ? updated : i))
     setBrowse(list => list.map(i => i.id === updated.id ? updated : i))
+    setAllItems(list => list ? list.map(i => i.id === updated.id ? { ...i, ...updated } : i) : list)
+  }
+  const onAdjustSaved = (updated) => {
+    onSaved(updated)
+    if (view === 'count') setCounted(prev => new Set(prev).add(updated.id))
   }
 
-  function ItemCard({ item }) {
-    return (
-      <div className="bg-surface border border-border rounded-2xl p-4 mb-3">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="font-bold text-text-primary text-sm">{item.item_name}</p>
-            <p className="text-xs text-text-muted mt-0.5">
-              {[item.category, item.upc].filter(Boolean).join(' · ') || '—'}
-            </p>
-          </div>
-          <div className="text-right">
-            <span className={`text-lg font-black ${Number(item.qty_on_hand) < 0 ? 'text-wcs-red' : Number(item.qty_on_hand) === 0 ? 'text-text-muted' : 'text-text-primary'}`}>
-              {fmtQty(item.qty_on_hand)}
-            </span>
-            {Number(item.qty_on_hand) < 0 && (
-              <p className="text-[9px] font-bold uppercase tracking-wide text-red-700">Oversold</p>
-            )}
-          </div>
-        </div>
-        <div className="flex items-center gap-3 mt-2 text-xs text-text-muted">
-          <span>Price {fmtMoney(item.abc_unit_price)}</span>
-          {item.unit_cost != null && <span>Cost {fmtMoney(item.unit_cost)}</span>}
-          {canSeeFinancials && item.margin_pct != null && <span className={item.margin_pct < 0 ? 'text-wcs-red font-semibold' : 'text-emerald-600 font-semibold'}>{item.margin_pct}% margin</span>}
-        </div>
-        <div className="flex gap-2 mt-3">
-          <button onClick={() => setAdjusting(item)} className="flex-1 py-2 rounded-xl bg-wcs-red text-white text-xs font-semibold">{view === 'count' ? 'Set count' : 'Add stock'}</button>
-          {isAdmin && view === 'restock' && <button onClick={() => setEditing(item)} className="flex-1 py-2 rounded-xl border border-border text-xs font-semibold text-text-muted">Edit Cost</button>}
-          <button onClick={() => openHistory(item)} className="flex-1 py-2 rounded-xl border border-border text-xs font-semibold text-text-muted">History</button>
-        </div>
-      </div>
-    )
+  function goTo(next) {
+    setView(next); setResults([]); setLookupError(''); setManualCode('')
   }
+
+  // Search box: a typed barcode (digits only) goes through the UPC lookup, which
+  // also tries leading-zero variants; names filter live via the browse search.
+  function submitSearch(e) {
+    e.preventDefault()
+    const term = browseQ.trim()
+    if (/^\d{6,}$/.test(term)) { setManualCode(term); lookup(term) }
+    searchRef.current?.blur()
+  }
+
+  const needsAttention = useMemo(() => {
+    if (!allItems) return []
+    return allItems
+      .filter(i => Number(i.qty_on_hand) <= 0)
+      .sort((a, b) => Number(a.qty_on_hand) - Number(b.qty_on_hand))
+  }, [allItems])
+
+  const totalItems = allItems ? allItems.length : null
+  const doneCount = allItems ? allItems.filter(i => counted.has(i.id)).length : counted.size
+  const clubLabel = clubOptions.find(o => o.slug === slug)?.label || slug
+  const searching = browseQ.trim().length >= 2
+  const listItems = searching ? browse : (view === 'count' && allItems ? allItems : [])
+
+  const title = view === 'restock' ? 'Restock' : view === 'count' ? 'Count' : 'Inventory'
+  const subtitle = view === 'count' && totalItems != null
+    ? `${clubLabel} · ${doneCount} of ${totalItems} done`
+    : clubLabel
 
   return (
     <div className="pt-4 px-4 pb-24">
-      <MobileHeader title="Inventory" />
+      <MobileHeader title={title} subtitle={subtitle} onBack={view !== 'choose' ? () => goTo('choose') : undefined} />
 
       {/* Club selector */}
       <select
-        value={slug} onChange={e => { setSlug(e.target.value); setResults([]); setLookupError('') }}
+        value={slug} onChange={e => { setSlug(e.target.value); setResults([]); setLookupError(''); setCounted(new Set()) }}
         className="w-full mt-3 mb-4 px-3 py-3 rounded-xl border border-border bg-surface text-sm text-text-primary"
       >
         {clubOptions.map(o => <option key={o.slug} value={o.slug}>{o.label}</option>)}
       </select>
 
-      {/* Mode chooser — the new front door: pick what you're here to do */}
+      {/* Start — pick what you're here to do */}
       {view === 'choose' && (
-        <div className="mt-2 space-y-4">
-          <button
-            onClick={() => { setView('restock'); setResults([]); setLookupError(''); setManualCode('') }}
-            className="w-full p-7 rounded-3xl border border-border bg-surface text-text-primary flex items-center gap-5 text-left active:scale-[0.99] transition-transform"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="w-12 h-12 shrink-0 text-wcs-red">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
-            </svg>
-            <span>
-              <span className="block text-xl font-bold">Restock</span>
-              <span className="block text-sm text-text-muted mt-0.5">Received a shipment</span>
-            </span>
-          </button>
-          <button
-            onClick={() => { setView('count'); setResults([]); setLookupError(''); setManualCode('') }}
-            className="w-full p-7 rounded-3xl border border-border bg-surface text-text-primary flex items-center gap-5 text-left active:scale-[0.99] transition-transform"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="w-12 h-12 shrink-0 text-wcs-red">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25Z" />
-            </svg>
-            <span>
-              <span className="block text-xl font-bold">Count Inventory</span>
-              <span className="block text-sm text-text-muted mt-0.5">Counting all items</span>
-            </span>
-          </button>
-        </div>
+        <>
+          <div className="flex flex-col gap-3">
+            <button onClick={() => goTo('restock')} className="minv-mode">
+              <span className="minv-mode__icon bg-wcs-red">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-6 h-6">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                </svg>
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block minv-display minv-mode__title" style={DISPLAY}>Restock</span>
+                <span className="block text-[13px] text-text-muted mt-1">A shipment came in · snap the invoice</span>
+              </span>
+              <span className="minv-chev" aria-hidden="true">›</span>
+            </button>
+            <button onClick={() => goTo('count')} className="minv-mode">
+              <span className="minv-mode__icon bg-black">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-6 h-6">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M5.25 8.25h15m-16.5 7.5h15m-1.8-13.5-3.9 19.5m-2.1-19.5-3.9 19.5" />
+                </svg>
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block minv-display minv-mode__title" style={DISPLAY}>Count</span>
+                <span className="block text-[13px] text-text-muted mt-1">Count everything on the shelf</span>
+              </span>
+              <span className="minv-chev" aria-hidden="true">›</span>
+            </button>
+          </div>
+
+          {needsAttention.length > 0 && (
+            <div className="mt-6">
+              <p className="minv-label mb-2 px-1">Needs attention</p>
+              <div className="flex flex-col gap-2">
+                {needsAttention.slice(0, 6).map(item => {
+                  const qty = Number(item.qty_on_hand)
+                  return (
+                    <button key={item.id} type="button" onClick={() => { goTo('count'); setAdjusting(item) }} className="minv-row">
+                      <span className="flex-1 min-w-0">
+                        <span className="block text-sm font-bold text-text-primary truncate">{item.item_name}</span>
+                        <span className="block text-xs text-text-muted mt-0.5">
+                          {fmtQty(item.qty_on_hand)} on hand{qty < 0 ? ' · recount' : ''}
+                        </span>
+                      </span>
+                      {qty < 0
+                        ? <span className="minv-chip minv-chip--red">Oversold</span>
+                        : <span className="minv-chip minv-chip--amber">Out</span>}
+                    </button>
+                  )
+                })}
+              </div>
+              {needsAttention.length > 6 && (
+                <p className="text-xs text-text-muted mt-2 px-1">+{needsAttention.length - 6} more at zero or below</p>
+              )}
+            </div>
+          )}
+        </>
       )}
 
       {view !== 'choose' && (
       <>
-      {/* Back to the mode chooser */}
-      <button
-        onClick={() => { setView('choose'); setResults([]); setLookupError(''); setManualCode('') }}
-        className="inline-flex items-center gap-1.5 text-sm font-bold text-text-primary bg-surface border border-border rounded-xl px-3.5 py-2.5 mb-4"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className="w-4 h-4">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-        </svg>
-        Inventory
-      </button>
-
-      {/* Action buttons — tight, uniform group so there's no odd gap between them.
-          Snap Invoice (Restock only) sits above Scan / Search. All white. */}
-      <div className="flex flex-col gap-2 mb-4">
-        {view === 'restock' && (
-          <button
-            onClick={() => setCapturing(true)}
-            className="w-full py-4 rounded-2xl border border-border bg-surface text-text-primary font-bold text-sm flex items-center justify-center gap-2"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-6 h-6 text-wcs-red">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+      {/* Snap Invoice (Restock only) */}
+      {view === 'restock' && (
+        <button
+          onClick={() => setCapturing(true)}
+          className="minv-mode mb-3"
+          style={{ padding: '0.875rem 1rem' }}
+        >
+          <span className="minv-mode__icon bg-wcs-red" style={{ width: '2.75rem', height: '2.75rem', borderRadius: '0.75rem' }}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-5 h-5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z" />
             </svg>
-            Snap Invoice
-          </button>
-        )}
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            onClick={() => setScanning(true)}
-            className="py-4 rounded-2xl border border-border bg-surface text-text-primary font-semibold text-xs flex flex-col items-center justify-center gap-1.5"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-6 h-6 text-wcs-red">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 13.5h1.5v1.5h-1.5zM16.5 13.5H18v1.5h-1.5zM19.5 13.5H21v1.5h-1.5zM13.5 16.5h1.5V18h-1.5zM16.5 16.5H18V18h-1.5zM19.5 16.5H21V18h-1.5zM13.5 19.5h1.5V21h-1.5zM16.5 19.5H18V21h-1.5zM19.5 19.5H21V21h-1.5z" />
-            </svg>
-            Scan UPC
-          </button>
-          <button
-            onClick={() => { searchRef.current?.focus(); searchRef.current?.scrollIntoView({ block: 'center' }) }}
-            className="py-4 rounded-2xl border border-border bg-surface text-text-primary font-semibold text-xs flex flex-col items-center justify-center gap-1.5"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-6 h-6 text-wcs-red">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.2-5.2m0 0A7.5 7.5 0 1 0 5.2 5.2a7.5 7.5 0 0 0 10.6 10.6Z" />
-            </svg>
-            Search
-          </button>
-        </div>
-      </div>
-
-      {/* Manual entry */}
-      <form
-        onSubmit={e => { e.preventDefault(); lookup(manualCode) }}
-        className="flex gap-2 mb-4"
-      >
-        <input
-          value={manualCode} onChange={e => setManualCode(e.target.value)}
-          placeholder="Or type a UPC..." inputMode="numeric"
-          className="flex-1 px-3 py-3 rounded-xl border border-border bg-surface text-sm text-text-primary"
-        />
-        <button type="submit" disabled={lookupLoading || !manualCode.trim()}
-          className="px-4 rounded-xl border border-border bg-surface text-sm font-semibold text-text-primary disabled:opacity-50">
-          {lookupLoading ? '...' : 'Look up'}
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-bold">Snap invoice</span>
+            <span className="block text-xs text-text-muted mt-0.5">Read the items and costs from a photo</span>
+          </span>
+          <span className="minv-chev" aria-hidden="true">›</span>
         </button>
-      </form>
-
-      {lookupError && (
-        <p className="text-sm text-wcs-red bg-surface border border-border rounded-xl px-3 py-3 mb-4">{lookupError}</p>
       )}
-      {results.map(item => <ItemCard key={item.id} item={item} />)}
 
-      {/* Name search fallback — on a surface card so the label stays
-          readable over the dark location-photo background */}
-      <div className="mt-2 bg-surface border border-border rounded-2xl p-3">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-text-muted mb-1.5">Search by name</p>
+      {/* Count progress */}
+      {view === 'count' && totalItems != null && totalItems > 0 && (
+        <div className="mb-3">
+          <div className="flex items-baseline justify-between mb-1.5 px-0.5">
+            <span className="text-xs font-semibold text-text-primary">{doneCount} of {totalItems} done</span>
+            <span className="text-xs text-text-muted">{Math.round((doneCount / totalItems) * 100)}%</span>
+          </div>
+          <div className="minv-progress"><i className="bg-wcs-red" style={{ width: `${Math.min(100, (doneCount / totalItems) * 100)}%` }} /></div>
+        </div>
+      )}
+
+      {/* Search + scan */}
+      <form onSubmit={submitSearch} className="minv-search mb-3">
         <input
           ref={searchRef}
           value={browseQ} onChange={e => setBrowseQ(e.target.value)}
-          placeholder="Item name..."
-          className="w-full px-3 py-3 rounded-xl border border-border bg-bg text-sm text-text-primary"
+          placeholder="Search items or type a UPC"
+          enterKeyHint="search"
+          aria-label="Search items"
         />
-        {browseLoading && <p className="text-xs text-text-muted mt-2">Searching...</p>}
-      </div>
-      <div className="mt-3">
-        {browse.map(item => <ItemCard key={item.id} item={item} />)}
-      </div>
+        <button type="button" onClick={() => setScanning(true)} className="minv-scan bg-wcs-red" aria-label="Scan barcode">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-6 h-6">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 7.5V5.25A1.5 1.5 0 0 1 5.25 3.75H7.5m9 0h2.25a1.5 1.5 0 0 1 1.5 1.5V7.5m0 9v2.25a1.5 1.5 0 0 1-1.5 1.5H16.5m-9 0H5.25a1.5 1.5 0 0 1-1.5-1.5V16.5M7.5 8.25v7.5M10.5 8.25v7.5M13.5 8.25v7.5M16.5 8.25v7.5" />
+          </svg>
+        </button>
+      </form>
+
+      {lookupLoading && <p className="text-xs text-text-muted mb-3 px-1">Looking up UPC {manualCode}…</p>}
+      {lookupError && (
+        <p className="text-sm text-wcs-red bg-surface border border-border rounded-xl px-3 py-3 mb-3">{lookupError}</p>
+      )}
+
+      {/* Scanned / UPC results */}
+      {results.length > 0 && (
+        <div className="mb-4">
+          <div className="flex items-center justify-between mb-2 px-1">
+            <p className="minv-label">Scanned{manualCode ? ` · ${manualCode}` : ''}</p>
+            <button type="button" onClick={() => { setResults([]); setManualCode('') }} className="text-xs font-semibold text-text-muted">Clear</button>
+          </div>
+          <div className="flex flex-col gap-2">
+            {results.map(item => <ItemRow key={item.id} item={item} counted={view === 'count' && counted.has(item.id)} onOpen={setAdjusting} />)}
+          </div>
+        </div>
+      )}
+
+      {/* Search results, or the whole club list while counting */}
+      {browseLoading && <p className="text-xs text-text-muted mb-2 px-1">Searching…</p>}
+      {searching && !browseLoading && browse.length === 0 && (
+        <p className="text-sm text-text-muted bg-surface border border-border rounded-xl px-3 py-3">No items match “{browseQ.trim()}”.</p>
+      )}
+      {!searching && results.length === 0 && view === 'restock' && (
+        <p className="text-sm text-text-muted text-center px-6 py-6">Scan a barcode or search by name, then tap the item to add what arrived.</p>
+      )}
+      {!searching && view === 'count' && allItems === null && (
+        <div className="flex justify-center py-8"><WcsLoadingMark size={36} className="text-wcs-red" /></div>
+      )}
+      {listItems.length > 0 && (
+        <div className="flex flex-col gap-2">
+          {!searching && view === 'count' && <p className="minv-label mb-0.5 px-1">All items</p>}
+          {listItems.map(item => <ItemRow key={item.id} item={item} counted={view === 'count' && counted.has(item.id)} onOpen={setAdjusting} />)}
+        </div>
+      )}
       </>
       )}
 
       {scanning && <Scanner onDetected={onScanDetected} onClose={() => setScanning(false)} />}
-      {adjusting && <AdjustSheet item={adjusting} lockedMode={view === 'count' ? 'count' : 'delta'} onClose={() => setAdjusting(null)} onSaved={onSaved} />}
+      {adjusting && (
+        <AdjustSheet
+          key={adjusting.id}
+          item={adjusting}
+          lockedMode={view === 'count' ? 'count' : 'delta'}
+          showFinancials={canSeeFinancials}
+          onHistory={() => { const it = adjusting; setAdjusting(null); openHistory(it) }}
+          onEditCost={isAdmin && view === 'restock' ? () => { const it = adjusting; setAdjusting(null); setEditing(it) } : null}
+          onClose={() => setAdjusting(null)}
+          onSaved={onAdjustSaved}
+        />
+      )}
       {editing && <EditCostSheet item={editing} onClose={() => setEditing(null)} onSaved={onSaved} />}
       {capturing && (
         <InvoiceCaptureSheet
@@ -1189,12 +1322,14 @@ export default function MobileInventory({ user }) {
       )}
 
       {history && createPortal(
-        <div className="fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={() => setHistory(null)}>
-          <div className="bg-surface rounded-t-2xl w-full p-5 max-h-[75dvh] overflow-y-auto" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
-            <h3 className="text-base font-bold text-text-primary mb-3">{history.item.item_name} — History</h3>
+        <div className="minv-backdrop fixed inset-0 z-[60] bg-black/50 flex items-end" onClick={() => setHistory(null)}>
+          <div className="minv-sheet bg-surface w-full px-5 pt-3 max-h-[75dvh] overflow-y-auto" style={SHEET_PAD} onClick={e => e.stopPropagation()}>
+            <div className="minv-grab" />
+            <p className="text-[17px] font-bold text-text-primary">{history.item.item_name}</p>
+            <p className="minv-label mt-1 mb-3">History</p>
             {history.movements.length === 0 && <p className="text-sm text-text-muted">No stock movements yet.</p>}
             {history.movements.map(m => (
-              <div key={m.id} className="flex items-center justify-between py-2 border-b border-border/50 text-sm">
+              <div key={m.id} className="flex items-center justify-between py-2.5 border-b border-border/50 text-sm">
                 <div>
                   <p className="text-text-primary font-medium">{MOVEMENT_LABELS[m.kind] || m.kind}</p>
                   <p className="text-xs text-text-muted">{fmtDateTime(m.occurred_at)}{(m.created_by_name || m.employee_name) ? ` · ${m.created_by_name || m.employee_name}` : m.source === 'abc_pos' ? ' · ABC POS' : ''}</p>
@@ -1204,6 +1339,7 @@ export default function MobileInventory({ user }) {
                 </span>
               </div>
             ))}
+            <button onClick={() => setHistory(null)} className="w-full h-11 rounded-xl border border-border text-sm font-semibold text-text-muted mt-4">Close</button>
           </div>
         </div>,
         document.body

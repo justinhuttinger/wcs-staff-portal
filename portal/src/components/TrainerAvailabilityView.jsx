@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { getTrainerAvailability, updateTrainerAvailability, updateTrainerPriority } from '../lib/api'
 import { CLUBS } from '../config/locations'
+import ToolPage from './shell/ToolPage'
+import './trainerAvail.css'
 
 const PRIORITY_OPTIONS = [
   { value: 0, label: 'Low' },
-  { value: 0.5, label: 'Medium' },
+  { value: 0.5, label: 'Normal' },
   { value: 1, label: 'High' },
 ]
 
@@ -35,14 +37,7 @@ function CopyLinkButton({ text }) {
     }).catch(() => {})
   }
   return (
-    <button
-      onClick={handleCopy}
-      className={`shrink-0 px-3 py-1 text-xs font-semibold rounded-lg border transition-colors ${
-        copied
-          ? 'border-green-600 text-green-600 bg-bg'
-          : 'border-border bg-bg text-text-muted hover:text-text-primary'
-      }`}
-    >
+    <button type="button" onClick={handleCopy} className="tp-btn" style={copied ? { color: '#16a34a', borderColor: '#16a34a' } : undefined}>
       {copied ? 'Copied!' : 'Copy'}
     </button>
   )
@@ -103,17 +98,72 @@ function buildRules(schedule) {
   return rules
 }
 
-function TrainerScheduleCard({ trainer, trainers, locationSlug, calendarId, onUpdated }) {
+// "06:00" -> "6a", "14:30" -> "2:30p"
+function shortTime(hhmm) {
+  const [h, m] = String(hhmm || '').split(':').map(Number)
+  if (Number.isNaN(h)) return hhmm || ''
+  const suffix = h >= 12 ? 'p' : 'a'
+  const h12 = h % 12 === 0 ? 12 : h % 12
+  return m ? `${h12}:${String(m).padStart(2, '0')}${suffix}` : `${h12}${suffix}`
+}
+
+function minutes(hhmm) {
+  const [h, m] = String(hhmm || '').split(':').map(Number)
+  return (h || 0) * 60 + (m || 0)
+}
+
+function weeklyHours(schedule) {
+  let total = 0
+  for (const day of DAYS) {
+    const s = schedule[day]
+    if (s.enabled) total += Math.max(0, minutes(s.to) - minutes(s.from))
+  }
+  const hrs = total / 60
+  return Number.isInteger(hrs) ? hrs : Math.round(hrs * 10) / 10
+}
+
+function initials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  return ((parts[0][0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase()
+}
+
+function trainerSchedule(trainer) {
+  return parseSchedule(trainer.schedule?.rules || trainer.schedule)
+}
+
+function PrioritySeg({ value, onChange, disabled }) {
+  return (
+    <span className="tp-seg ta-seg" onClick={e => e.stopPropagation()}>
+      {PRIORITY_OPTIONS.map(opt => (
+        <button
+          key={opt.value}
+          type="button"
+          className={value === opt.value ? 'is-on' : ''}
+          disabled={disabled}
+          onClick={() => onChange(opt.value)}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </span>
+  )
+}
+
+function PriorityStatus({ status }) {
+  if (!status) return null
+  if (status.saving) return <span className="ta-msg" style={{ color: 'var(--color-text-muted)' }}>Saving...</span>
+  if (status.saved) return <span className="ta-msg ta-ok">Saved</span>
+  if (status.error) return <span className="ta-msg ta-err">{status.error}</span>
+  return null
+}
+
+function TrainerEditor({ trainer, trainers, locationSlug, priority, priorityStatus, onPriorityChange, onUpdated }) {
   const bookingLink = dayOneBookingLink(locationSlug, trainer, trainers)
-  const [schedule, setSchedule] = useState(() => parseSchedule(trainer.schedule?.rules || trainer.schedule))
+  const [schedule, setSchedule] = useState(() => trainerSchedule(trainer))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [saved, setSaved] = useState(false)
-
-  const [priority, setPriority] = useState(typeof trainer.priority === 'number' ? trainer.priority : 0.5)
-  const [savingPriority, setSavingPriority] = useState(false)
-  const [priorityError, setPriorityError] = useState('')
-  const [prioritySaved, setPrioritySaved] = useState(false)
 
   function toggleDay(day) {
     setSchedule(prev => ({ ...prev, [day]: { ...prev[day], enabled: !prev[day].enabled } }))
@@ -122,6 +172,15 @@ function TrainerScheduleCard({ trainer, trainers, locationSlug, calendarId, onUp
 
   function setTime(day, field, value) {
     setSchedule(prev => ({ ...prev, [day]: { ...prev[day], [field]: value } }))
+    setSaved(false)
+  }
+
+  function copyMondayToAll() {
+    setSchedule(prev => {
+      const next = { ...prev }
+      for (const day of DAYS) next[day] = { ...prev.monday }
+      return next
+    })
     setSaved(false)
   }
 
@@ -148,121 +207,71 @@ function TrainerScheduleCard({ trainer, trainers, locationSlug, calendarId, onUp
     setSaving(false)
   }
 
-  async function handlePriorityChange(nextValue) {
-    if (nextValue === priority || savingPriority) return
-    const previous = priority
-    setPriority(nextValue)
-    setSavingPriority(true)
-    setPriorityError('')
-    setPrioritySaved(false)
-    try {
-      if (!calendarId) throw new Error('No calendar loaded')
-      await updateTrainerPriority({
-        location_slug: locationSlug,
-        calendarId,
-        userId: trainer.userId,
-        priority: nextValue,
-      })
-      setPrioritySaved(true)
-      setTimeout(() => setPrioritySaved(false), 2000)
-    } catch (err) {
-      setPriority(previous)
-      setPriorityError(err.message)
-    }
-    setSavingPriority(false)
-  }
-
   return (
-    <div className="bg-surface rounded-xl border border-border p-5">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h3 className="text-sm font-semibold text-text-primary">{trainer.name}</h3>
-          <p className="text-xs text-text-muted">{trainer.email}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {saved && <span className="text-xs text-green-600">Saved</span>}
-          {error && <span className="text-xs text-wcs-red">{error}</span>}
-          <button
-            onClick={handleSave}
-            disabled={saving}
-            className="px-4 py-1.5 text-xs font-semibold rounded-lg bg-wcs-red text-white hover:opacity-90 transition-opacity disabled:opacity-50"
-          >
-            {saving ? 'Saving...' : 'Save'}
-          </button>
+    <div className="tp-card ta-editor">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="tp-av ta-av-lg">{initials(trainer.name)}</div>
+        <div className="min-w-0">
+          <div className="font-bold text-base text-text-primary truncate">{trainer.name}</div>
+          <div className="text-xs text-text-muted truncate">{trainer.email}</div>
         </div>
       </div>
 
-      <div className="flex items-center gap-2 mb-4 pb-3 border-b border-border">
-        <span className="text-xs text-text-muted uppercase tracking-wide font-semibold w-16">Priority</span>
-        <div className="flex gap-1">
-          {PRIORITY_OPTIONS.map(opt => (
-            <button
-              key={opt.value}
-              onClick={() => handlePriorityChange(opt.value)}
-              disabled={savingPriority}
-              className={`px-3 py-1 text-xs font-medium rounded-lg transition-colors disabled:opacity-50 ${
-                priority === opt.value
-                  ? 'bg-wcs-red text-white'
-                  : 'bg-bg text-text-muted border border-border hover:text-text-primary'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+      <div>
+        <div className="tp-lab" style={{ margin: '4px 0 6px' }}>Priority for new Day Ones</div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <PrioritySeg value={priority} disabled={priorityStatus?.saving} onChange={onPriorityChange} />
+          <PriorityStatus status={priorityStatus} />
         </div>
-        {savingPriority && <span className="text-xs text-text-muted">Saving...</span>}
-        {prioritySaved && <span className="text-xs text-green-600">Saved</span>}
-        {priorityError && <span className="text-xs text-wcs-red">{priorityError}</span>}
       </div>
 
-      <div className="flex items-center gap-2 mb-4 pb-3 border-b border-border">
-        <span className="text-xs text-text-muted uppercase tracking-wide font-semibold w-16 shrink-0">Book</span>
-        <a
-          href={bookingLink}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex-1 min-w-0 truncate px-2 py-1 rounded-lg border border-border bg-bg text-xs text-text-muted hover:text-text-primary"
-          title="Day One booking link with this trainer preselected"
-        >
-          {bookingLink}
-        </a>
-        <CopyLinkButton text={bookingLink} />
+      <div className="tp-lab" style={{ marginTop: 4 }}>Weekly hours</div>
+      <div className="flex flex-col gap-1.5">
+        {DAYS.map(day => {
+          const s = schedule[day]
+          return (
+            <div key={day} className="ta-day-row">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={s.enabled}
+                aria-label={`${DAY_LABELS[day]} available`}
+                className={`ta-tog${s.enabled ? '' : ' is-off'}`}
+                onClick={() => toggleDay(day)}
+              />
+              <b className={s.enabled ? 'text-text-primary' : 'text-text-muted'}>{DAY_LABELS[day]}</b>
+              {s.enabled ? (
+                <>
+                  <input type="time" className="tp-input ta-time" value={s.from} onChange={e => setTime(day, 'from', e.target.value)} aria-label={`${DAY_LABELS[day]} start`} />
+                  <span className="text-text-muted">–</span>
+                  <input type="time" className="tp-input ta-time" value={s.to} onChange={e => setTime(day, 'to', e.target.value)} aria-label={`${DAY_LABELS[day]} end`} />
+                </>
+              ) : (
+                <span className="text-text-muted">Unavailable</span>
+              )}
+            </div>
+          )
+        })}
       </div>
 
-      <div className="space-y-2">
-        {DAYS.map(day => (
-          <div key={day} className="flex items-center gap-3">
-            <button
-              onClick={() => toggleDay(day)}
-              className={`w-12 text-xs font-medium rounded-lg py-1.5 text-center transition-colors ${
-                schedule[day].enabled
-                  ? 'bg-wcs-red text-white'
-                  : 'bg-bg text-text-muted border border-border'
-              }`}
-            >
-              {DAY_LABELS[day]}
-            </button>
-            {schedule[day].enabled ? (
-              <div className="flex items-center gap-2">
-                <input
-                  type="time"
-                  value={schedule[day].from}
-                  onChange={e => setTime(day, 'from', e.target.value)}
-                  className="px-2 py-1 rounded-lg border border-border bg-bg text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-wcs-red"
-                />
-                <span className="text-xs text-text-muted">to</span>
-                <input
-                  type="time"
-                  value={schedule[day].to}
-                  onChange={e => setTime(day, 'to', e.target.value)}
-                  className="px-2 py-1 rounded-lg border border-border bg-bg text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-wcs-red"
-                />
-              </div>
-            ) : (
-              <span className="text-xs text-text-muted">Unavailable</span>
-            )}
-          </div>
-        ))}
+      <div>
+        <div className="tp-lab" style={{ margin: '4px 0 6px' }}>Booking link</div>
+        <div className="ta-link">
+          <a href={bookingLink} target="_blank" rel="noopener noreferrer" title="Day One booking link with this trainer preselected">
+            {bookingLink.replace(/^https:\/\//, '')}
+          </a>
+          <CopyLinkButton text={bookingLink} />
+        </div>
+      </div>
+
+      {(saved || error) && (
+        <div className={`ta-msg ${error ? 'ta-err' : 'ta-ok'}`}>{error || 'Saved'}</div>
+      )}
+      <div className="flex gap-2">
+        <button type="button" className="tp-btn flex-1" onClick={copyMondayToAll}>Copy Mon to all</button>
+        <button type="button" className="tp-btn tp-btn--red flex-1" onClick={handleSave} disabled={saving}>
+          {saving ? 'Saving...' : 'Save'}
+        </button>
       </div>
     </div>
   )
@@ -274,6 +283,11 @@ export default function TrainerAvailabilityView({ user, onBack, location, isAdmi
   const [error, setError] = useState('')
   const defaultSlug = (location || 'Salem').toLowerCase()
   const [locationSlug, setLocationSlug] = useState(defaultSlug)
+  const [loadedSlug, setLoadedSlug] = useState(null)
+  const [selectedId, setSelectedId] = useState(null)
+  // Per-trainer priority overrides + save status, shared by the table and the editor.
+  const [priorities, setPriorities] = useState({})
+  const [priorityStatus, setPriorityStatus] = useState({})
 
   // Clubs this user can switch between: admin/corporate see all (isAdmin),
   // managers see the clubs they're assigned to, everyone else stays on
@@ -294,66 +308,173 @@ export default function TrainerAvailabilityView({ user, onBack, location, isAdmi
     try {
       const res = await getTrainerAvailability({ location_slug: locationSlug })
       setData(res)
+      setLoadedSlug(locationSlug)
+      setPriorities({})
+      setPriorityStatus({})
     } catch (err) {
       setError(err.message)
     }
     setLoading(false)
   }
 
+  const trainers = data?.trainers || []
+  // Keep showing the current club's data during a refresh (e.g. after Save);
+  // only blank the page while a different club is loading.
+  const showData = data && !(loading && loadedSlug !== locationSlug)
+  const selected = trainers.find(t => t.userId === selectedId) || trainers[0] || null
+
+  const schedules = useMemo(() => {
+    const map = {}
+    for (const t of trainers) map[t.userId] = trainerSchedule(t)
+    return map
+  }, [data])
+
+  const coverage = DAYS.map(day => ({
+    day,
+    count: trainers.filter(t => schedules[t.userId]?.[day]?.enabled).length,
+  }))
+
+  function priorityOf(trainer) {
+    if (trainer.userId in priorities) return priorities[trainer.userId]
+    return typeof trainer.priority === 'number' ? trainer.priority : 0.5
+  }
+
+  async function handlePriorityChange(trainer, nextValue) {
+    const id = trainer.userId
+    const previous = priorityOf(trainer)
+    if (nextValue === previous || priorityStatus[id]?.saving) return
+    setPriorities(p => ({ ...p, [id]: nextValue }))
+    setPriorityStatus(s => ({ ...s, [id]: { saving: true } }))
+    try {
+      if (!data?.calendarId) throw new Error('No calendar loaded')
+      await updateTrainerPriority({
+        location_slug: locationSlug,
+        calendarId: data.calendarId,
+        userId: id,
+        priority: nextValue,
+      })
+      setPriorityStatus(s => ({ ...s, [id]: { saved: true } }))
+      setTimeout(() => setPriorityStatus(s => (s[id]?.saved ? { ...s, [id]: {} } : s)), 2000)
+    } catch (err) {
+      setPriorities(p => ({ ...p, [id]: previous }))
+      setPriorityStatus(s => ({ ...s, [id]: { error: err.message } }))
+    }
+  }
+
+  const clubLabel = LOCATIONS.find(l => l.slug === locationSlug)?.label || location
+  const eyebrow = `Day One calendar · ${data?.calendarName || clubLabel || ''}${
+    switchableClubs.length <= 1 && data?.calendarName && location ? ` · ${location}` : ''
+  }`
+
+  const actions = switchableClubs.length > 1 ? (
+    <select
+      className="tp-input"
+      value={locationSlug}
+      onChange={e => setLocationSlug(e.target.value)}
+      aria-label="Club"
+    >
+      {switchableClubs.map(loc => (
+        <option key={loc.slug} value={loc.slug}>{loc.label}</option>
+      ))}
+    </select>
+  ) : null
+
   return (
-    <div className="max-w-3xl mx-auto w-full px-8 py-6">
-      <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-6">
-        <h2 className="text-xl font-bold text-text-primary">Trainer Availability</h2>
-        {data?.calendarName && (
-          <p className="text-xs text-text-muted mt-1">Calendar: {data.calendarName}</p>
-        )}
-
-        {switchableClubs.length > 1 ? (
-          <div className="flex flex-wrap gap-2 mt-4">
-            {switchableClubs.map(loc => (
-              <button
-                key={loc.slug}
-                onClick={() => setLocationSlug(loc.slug)}
-                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                  locationSlug === loc.slug
-                    ? 'bg-wcs-red text-white border-wcs-red'
-                    : 'bg-bg text-text-muted border-border hover:text-text-primary hover:border-text-muted'
-                }`}
-              >
-                {loc.label}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="text-xs text-text-muted mt-3 uppercase tracking-wide font-semibold">{location}</p>
-        )}
-      </div>
-
+    <ToolPage eyebrow={eyebrow} title="Trainer availability" actions={actions}>
       {error && <p className="text-sm text-wcs-red mb-4">{error}</p>}
-      {loading && <p className="loading-card mx-auto block my-6">Loading availability...</p>}
+      {loading && !showData && <p className="loading-card mx-auto block my-6">Loading availability...</p>}
 
-      {!loading && data && (
-        <div className="space-y-4">
-          {(data.trainers || []).length === 0 && (
-            <div className="text-center py-8">
-              <p className="text-text-muted text-sm">
-                {data.calendarName ? 'No trainers found on this calendar' : 'No "Day One" calendar found at this location'}
-              </p>
-              {data.debug && <p className="text-xs text-text-muted mt-2">{data.debug}</p>}
-            </div>
-          )}
-          {(data.trainers || []).map(trainer => (
-            <TrainerScheduleCard
-              key={trainer.userId}
-              trainer={trainer}
-              trainers={data.trainers}
-              locationSlug={locationSlug}
-              calendarId={data.calendarId}
-              onUpdated={loadData}
-            />
-          ))}
+      {showData && trainers.length === 0 && (
+        <div className="tp-card tp-empty">
+          <p>{data.calendarName ? 'No trainers found on this calendar' : 'No "Day One" calendar found at this location'}</p>
+          {data.debug && <p className="text-xs mt-2">{data.debug}</p>}
         </div>
       )}
-    </div>
+
+      {showData && trainers.length > 0 && (
+        <div className="ta-layout">
+          <div className="tp-card overflow-hidden">
+            <div className="ta-tablewrap">
+              <table className="tp-table ta-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: 230 }}>Trainer</th>
+                    {DAYS.map(day => <th key={day} className="ta-day">{DAY_LABELS[day]}</th>)}
+                    <th className="n">Hrs/wk</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {trainers.map(trainer => {
+                    const sched = schedules[trainer.userId]
+                    const isSel = selected?.userId === trainer.userId
+                    return (
+                      <tr
+                        key={trainer.userId}
+                        className={`is-click${isSel ? ' is-sel' : ''}`}
+                        onClick={() => setSelectedId(trainer.userId)}
+                      >
+                        <td>
+                          <div className="flex items-center gap-2.5">
+                            <div className="tp-av">{initials(trainer.name)}</div>
+                            <div className="min-w-0">
+                              <div className="font-bold truncate">{trainer.name}</div>
+                              <div className="flex items-center gap-1.5 mt-1">
+                                <PrioritySeg
+                                  value={priorityOf(trainer)}
+                                  disabled={priorityStatus[trainer.userId]?.saving}
+                                  onChange={v => handlePriorityChange(trainer, v)}
+                                />
+                                {!isSel && <PriorityStatus status={priorityStatus[trainer.userId]} />}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        {DAYS.map(day => {
+                          const s = sched[day]
+                          return (
+                            <td key={day} className="ta-day">
+                              {s.enabled
+                                ? <div className="ta-pill">{shortTime(s.from)}–{shortTime(s.to)}</div>
+                                : <div className="ta-pill ta-pill--off">Off</div>}
+                            </td>
+                          )
+                        })}
+                        <td className="n"><b>{weeklyHours(sched)}</b></td>
+                      </tr>
+                    )
+                  })}
+                  <tr className="ta-cov">
+                    <td colSpan={9}>
+                      <b>Coverage</b>&nbsp;&nbsp;
+                      {coverage.map((c, i) => (
+                        <span key={c.day}>
+                          {i > 0 && ' · '}
+                          {c.count <= 1
+                            ? <span className="ta-thin"><b>{DAY_LABELS[c.day]} {c.count} — thin</b></span>
+                            : `${DAY_LABELS[c.day]} ${c.count}`}
+                        </span>
+                      ))}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {selected && (
+            <TrainerEditor
+              key={`${locationSlug}:${selected.userId}`}
+              trainer={selected}
+              trainers={trainers}
+              locationSlug={locationSlug}
+              priority={priorityOf(selected)}
+              priorityStatus={priorityStatus[selected.userId]}
+              onPriorityChange={v => handlePriorityChange(selected, v)}
+              onUpdated={loadData}
+            />
+          )}
+        </div>
+      )}
+    </ToolPage>
   )
 }
