@@ -160,7 +160,7 @@ async function runCheckinMilestonesForClub(clubNumber, options = {}) {
 }
 
 async function runCheckinMilestonesAll({ dryRun = true } = {}) {
-  const clubs = require('../config/clubs.json').clubs.filter(c => c.active).map(c => c.clubNumber)
+  const clubs = require('../config/clubs').activeClubs().map(c => c.clubNumber)
   const settings = await loadCelebrationSettings(getDefaultDb())
   const out = []
   for (const club of clubs) {

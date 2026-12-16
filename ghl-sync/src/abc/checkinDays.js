@@ -91,7 +91,7 @@ async function refreshCheckinDays(options = {}) {
   const {
     days = 4,
     dates = null, // explicit list of YYYY-MM-DD (backfill); overrides `days`
-    clubs = require('../config/clubs.json').clubs.filter(c => c.active).map(c => c.clubNumber),
+    clubs = require('../config/clubs').activeClubs().map(c => c.clubNumber),
     db = getDefaultDb(),
     get = defaultGet,
     sleepFn = ms => new Promise(r => setTimeout(r, ms)),
