@@ -250,20 +250,67 @@ function CaptionAssist({ onPick }) {
 
 // ---------- Composer ----------
 
+// Extra photos/videos sent for this post. For a single-photo post you pick
+// the one to use; the one it replaces goes back into the options.
+function Options({ post, from, onChange }) {
+  const single = post.post_type !== 'carousel'
+  const opts = post.options
+  const use = (i) => {
+    const pick = opts[i]
+    const rest = opts.filter((_, j) => j !== i)
+    if (single) onChange({ media: [pick], options: [...post.media, ...rest], post_type: post.post_type === 'text' ? 'feed' : post.post_type })
+    else if (post.media.length < 10) onChange({ media: [...post.media, pick], options: rest })
+  }
+  const allAsCarousel = () => {
+    const all = [...post.media, ...opts]
+    onChange({ post_type: 'carousel', media: all.slice(0, 10), options: all.slice(10) })
+  }
+  return (
+    <div className="mt-4 pt-4 border-t border-border">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+        <p className="text-sm font-semibold text-text-primary">
+          {from ? `${from} sent` : 'You have'} {opts.length} more {opts.length === 1 ? 'option' : 'options'}
+        </p>
+        {single && post.post_type !== 'reel' && post.post_type !== 'story' && opts.every(m => m.type === 'image') && (
+          <button type="button" onClick={allAsCarousel} className="text-xs font-semibold text-wcs-red hover:underline">Post them all as a carousel</button>
+        )}
+      </div>
+      <p className="text-xs text-text-muted mb-2">
+        {single ? 'Tap the one you like best to post it instead. Options you don\'t use are never posted.' : 'Tap one to add it to the carousel. Options you don\'t use are never posted.'}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {opts.map((m, i) => (
+          <div key={m.path} className="w-28">
+            <button type="button" onClick={() => use(i)} title={single ? 'Use this one' : 'Add to carousel'}
+              className="group relative block w-28 h-28 rounded-lg overflow-hidden ring-2 ring-transparent hover:ring-wcs-red focus-visible:ring-wcs-red">
+              <Thumb m={m} className="w-28 h-28" />
+              <span className="absolute inset-x-0 bottom-0 bg-black/70 text-white text-[11px] font-semibold py-1 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">
+                {single ? 'Use this one' : '+ Add'}
+              </span>
+            </button>
+            <button type="button" onClick={() => onChange({ options: opts.filter((_, j) => j !== i) })}
+              className="mt-1 w-full text-[10px] text-text-muted hover:text-wcs-red">Remove</button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 const blank = (pages, day) => {
   const page = pages[0]
   return {
     location_slug: page?.location_slug || 'all', page_id: page?.id || '', page_name: page?.name || '',
     ig_user_id: page?.ig_user_id || '', ig_username: page?.ig_username || '',
     platforms: page?.ig_user_id ? ['facebook', 'instagram'] : ['facebook'],
-    title: '', post_type: 'feed', caption: '', first_comment: '', link: '', media: [], when: defaultWhen(day),
+    title: '', post_type: 'feed', caption: '', first_comment: '', link: '', media: [], options: [], when: defaultWhen(day),
   }
 }
 
 export default function SocialComposer({ post: existing, accounts, startDay, onClose, onSaved }) {
   const pages = accounts?.pages || []
   const [post, setPost] = useState(() => (existing
-    ? { ...existing, title: existing.title || '', caption: existing.caption || '', first_comment: existing.first_comment || '', link: existing.link || '', media: existing.media || [],
+    ? { ...existing, title: existing.title || '', caption: existing.caption || '', first_comment: existing.first_comment || '', link: existing.link || '', media: existing.media || [], options: existing.options || [],
         when: existing.scheduled_at ? toLocalInput(existing.scheduled_at) : defaultWhen() }
     : blank(pages, startDay)))
   const [busy, setBusy] = useState(false)
@@ -312,14 +359,16 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
   const pickType = (t) => setPost(cur => ({
     ...cur, post_type: t,
     platforms: t === 'text' ? cur.platforms.filter(x => x !== 'instagram') : cur.platforms,
+    // Anything the new type can't hold is kept as an option, never thrown away.
     media: t === 'text' ? [] : (t === 'reel' || t === 'story') ? cur.media.slice(0, 1) : cur.media,
+    options: t === 'text' ? [...cur.media, ...cur.options] : (t === 'reel' || t === 'story') ? [...cur.media.slice(1), ...cur.options] : cur.options,
   }))
 
   const payload = () => ({
     title: post.title,
     location_slug: post.location_slug, page_id: post.page_id, page_name: post.page_name, ig_user_id: post.ig_user_id || null,
     ig_username: post.ig_username || null, platforms: post.platforms, post_type: post.post_type, caption: post.caption,
-    first_comment: post.first_comment, link: post.link, media: post.media,
+    first_comment: post.first_comment, link: post.link, media: post.media, options: post.options,
   })
   const whenIso = () => new Date(post.when).toISOString()
 
@@ -427,6 +476,9 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
               {locked
                 ? <div className="flex flex-wrap gap-2">{post.media.map(m => <Thumb key={m.path} m={m} className="w-24 h-24" />)}</div>
                 : <MediaEditor media={post.media} onChange={v => set('media', v)} postType={post.post_type} igOn={igOn} busy={busy} setBusy={setBusy} setError={setError} />}
+              {!locked && post.options.length > 0 && (
+                <Options post={post} from={existing?.submitted_by} onChange={(patch) => setPost(cur => ({ ...cur, ...patch }))} />
+              )}
             </section>
 
             {post.post_type !== 'story' && (
@@ -539,17 +591,6 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
               </ul>
             )}
 
-            {declining && (
-              <div className={`${cardCls} p-4 space-y-2`}>
-                <Field label="Why? (shown on their upload link)">
-                  <textarea className={`${inputCls} min-h-[80px]`} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Can you reshoot in daylight, vertical, without the mirror?" />
-                </Field>
-                <div className="flex gap-2">
-                  <button type="button" disabled={busy} className={btnPrimary} onClick={() => act(() => marketingSocial.declinePost(existing.id, note))}>Decline and reopen the assignment</button>
-                  <button type="button" className={btnGhost} onClick={() => setDeclining(false)}>Cancel</button>
-                </div>
-              </div>
-            )}
           </div>
 
           <aside className="lg:sticky lg:top-0 self-start">
@@ -558,7 +599,19 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
         </div>
       </div>
 
-      <div className="border-t border-border bg-surface px-5 py-3 flex flex-wrap items-center justify-end gap-2">
+      {declining && (
+        <div className="border-t border-border bg-amber-50 px-5 py-3 space-y-2">
+          <Field label={`Why? ${existing?.submitted_by ? `${existing.submitted_by} sees` : 'They see'} this on their upload link`}>
+            <textarea autoFocus className={`${inputCls} min-h-[70px]`} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Can you reshoot in daylight, vertical, without the mirror?" />
+          </Field>
+          <p className="text-xs text-text-muted">The link opens again so they can send new ones.</p>
+          <div className="flex gap-2 justify-end">
+            <button type="button" className={btnGhost} onClick={() => setDeclining(false)}>Cancel</button>
+            <button type="button" disabled={busy} className={btnPrimary} onClick={() => act(() => marketingSocial.declinePost(existing.id, note))}>{busy ? 'Declining…' : 'Decline'}</button>
+          </div>
+        </div>
+      )}
+      <div className={`border-t border-border bg-surface px-5 py-3 flex flex-wrap items-center justify-end gap-2 ${declining ? 'hidden' : ''}`}>
         {saved && !locked && (
           <button type="button" disabled={busy} onClick={() => { if (window.confirm('Delete this post?')) act(() => marketingSocial.deletePost(saved.id)) }}
             className="mr-auto text-xs font-semibold text-wcs-red hover:underline">Delete</button>

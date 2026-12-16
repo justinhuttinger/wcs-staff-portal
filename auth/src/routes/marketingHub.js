@@ -415,32 +415,40 @@ function eventRow(body, partial = false) {
 
 // Own events expanded over [from, to), plus overlays from the rest of the
 // portal so one calendar shows everything.
+// Everything the calendar shows between two dates: the portal's own events
+// (recurring ones expanded) plus tracker items, needs, project tasks, social
+// posts and, when asked, Google Ads flights. The home page's "Next two weeks"
+// reads the same list so the two never disagree.
+async function calendarItems(from, to, { ads = false } = {}) {
+  const toEnd = to + 'T23:59:59Z'
+  const [own, efforts, needs, tasks, gcamps, social] = await Promise.all([
+    // Recurring events can start before the range, so they are read whole.
+    supabaseAdmin.from('mkt_calendar_events').select('*').or(`and(starts_at.lte.${toEnd},recurrence.not.is.null),and(starts_at.lte.${toEnd},starts_at.gte.${from}),and(starts_at.lte.${toEnd},ends_at.gte.${from})`).limit(3000),
+    supabaseAdmin.from('marketing_efforts').select('id, title, type, locations, status, start_at, end_at').lte('start_at', toEnd).or(`start_at.gte.${from},end_at.gte.${from}`).limit(2000),
+    supabaseAdmin.from('marketing_needs').select('id, title, kind, status, priority, locations, due_date').gte('due_date', from).lte('due_date', to).limit(1000),
+    supabaseAdmin.from('project_tasks').select('id, title, status, priority, start_date, due_date').not('due_date', 'is', null).gte('due_date', from).lte('due_date', to).limit(2000),
+    ads && !googleAds.missingConfig().length ? googleAds.listCampaigns(from, to).catch(() => []) : Promise.resolve([]),
+    supabaseAdmin.from('mkt_social_posts').select('id, title, caption, post_type, platforms, status, location_slug, scheduled_at, published_at')
+      .gte('scheduled_at', from).lte('scheduled_at', toEnd).not('status', 'in', '(cancelled)').limit(1000),
+  ])
+  if (own.error) throw own.error
+  const events = (own.data || []).flatMap(ev => h.expandEvent(ev, from, toEnd))
+  const overlays = [
+    ...(efforts.data || []).map(e => ({ source: 'tracker', id: e.id, title: e.title, kind: e.type, status: e.status, location_slugs: e.locations || [], starts_at: e.start_at, ends_at: e.end_at, all_day: true })),
+    ...(needs.data || []).map(n => ({ source: 'needs', id: n.id, title: n.title, kind: n.kind, status: n.status, priority: n.priority, location_slugs: n.locations || [], starts_at: n.due_date + 'T12:00:00Z', all_day: true })),
+    ...(tasks.data || []).map(t => ({ source: 'projects', id: t.id, title: t.title, kind: 'task', status: t.status, priority: t.priority, location_slugs: [], starts_at: t.due_date + 'T12:00:00Z', all_day: true })),
+    ...(social.data || []).map(p => ({ source: 'social', id: p.id, title: `${(p.platforms || []).map(x => (x === 'instagram' ? 'IG' : 'FB')).join('+')} ${p.post_type === 'feed' ? 'post' : p.post_type}: ${p.title || String(p.caption || '').split('\n')[0].slice(0, 60) || 'no caption'}`, kind: p.post_type, status: p.status, location_slugs: p.location_slug && p.location_slug !== 'all' ? [p.location_slug] : [], starts_at: p.published_at || p.scheduled_at, all_day: false })),
+    ...gcamps.filter(c => c.start_date && c.status === 'ENABLED').map(c => ({ source: 'google_ads', id: c.id, title: c.name, kind: 'ad_flight', status: c.status, location_slugs: [h.attributeClub(c.name, CLUBS)].filter(s => s !== 'all'), starts_at: c.start_date + 'T12:00:00Z', ends_at: c.end_date && c.end_date < '2037' ? c.end_date + 'T12:00:00Z' : null, all_day: true })),
+  ]
+  return { events, overlays }
+}
+
 router.get('/calendar', async (req, res) => {
   try {
     const from = DATE_RE.test(req.query.from || '') ? req.query.from : null
     const to = DATE_RE.test(req.query.to || '') ? req.query.to : null
     if (!from || !to) return res.status(400).json({ error: 'from and to required' })
-    const toEnd = to + 'T23:59:59Z'
-    const [own, efforts, needs, tasks, gcamps, social] = await Promise.all([
-      // Recurring events can start before the range, so they are read whole.
-      supabaseAdmin.from('mkt_calendar_events').select('*').or(`and(starts_at.lte.${toEnd},recurrence.not.is.null),and(starts_at.lte.${toEnd},starts_at.gte.${from}),and(starts_at.lte.${toEnd},ends_at.gte.${from})`).limit(3000),
-      supabaseAdmin.from('marketing_efforts').select('id, title, type, locations, status, start_at, end_at').lte('start_at', toEnd).or(`start_at.gte.${from},end_at.gte.${from}`).limit(2000),
-      supabaseAdmin.from('marketing_needs').select('id, title, kind, status, priority, locations, due_date').gte('due_date', from).lte('due_date', to).limit(1000),
-      supabaseAdmin.from('project_tasks').select('id, title, status, priority, start_date, due_date').not('due_date', 'is', null).gte('due_date', from).lte('due_date', to).limit(2000),
-      req.query.ads === '1' && !googleAds.missingConfig().length ? googleAds.listCampaigns(from, to).catch(() => []) : Promise.resolve([]),
-      supabaseAdmin.from('mkt_social_posts').select('id, title, caption, post_type, platforms, status, location_slug, scheduled_at, published_at')
-        .gte('scheduled_at', from).lte('scheduled_at', toEnd).not('status', 'in', '(cancelled)').limit(1000),
-    ])
-    if (own.error) throw own.error
-    const events = (own.data || []).flatMap(ev => h.expandEvent(ev, from, toEnd))
-    const overlays = [
-      ...(efforts.data || []).map(e => ({ source: 'tracker', id: e.id, title: e.title, kind: e.type, status: e.status, location_slugs: e.locations || [], starts_at: e.start_at, ends_at: e.end_at, all_day: true })),
-      ...(needs.data || []).map(n => ({ source: 'needs', id: n.id, title: n.title, kind: n.kind, status: n.status, priority: n.priority, location_slugs: n.locations || [], starts_at: n.due_date + 'T12:00:00Z', all_day: true })),
-      ...(tasks.data || []).map(t => ({ source: 'projects', id: t.id, title: t.title, kind: 'task', status: t.status, priority: t.priority, location_slugs: [], starts_at: t.due_date + 'T12:00:00Z', all_day: true })),
-      ...(social.data || []).map(p => ({ source: 'social', id: p.id, title: `${(p.platforms || []).map(x => (x === 'instagram' ? 'IG' : 'FB')).join('+')} ${p.post_type === 'feed' ? 'post' : p.post_type}: ${p.title || String(p.caption || '').split('\n')[0].slice(0, 60) || 'no caption'}`, kind: p.post_type, status: p.status, location_slugs: p.location_slug && p.location_slug !== 'all' ? [p.location_slug] : [], starts_at: p.published_at || p.scheduled_at, all_day: false })),
-      ...gcamps.filter(c => c.start_date && c.status === 'ENABLED').map(c => ({ source: 'google_ads', id: c.id, title: c.name, kind: 'ad_flight', status: c.status, location_slugs: [h.attributeClub(c.name, CLUBS)].filter(s => s !== 'all'), starts_at: c.start_date + 'T12:00:00Z', ends_at: c.end_date && c.end_date < '2037' ? c.end_date + 'T12:00:00Z' : null, all_day: true })),
-    ]
-    res.json({ events, overlays })
+    res.json(await calendarItems(from, to, { ads: req.query.ads === '1' }))
   } catch (e) { fail(res, e, 'calendar') }
 })
 
@@ -565,13 +573,15 @@ router.delete('/copy/:id', async (req, res) => {
 
 router.get('/overview', async (req, res) => {
   try {
-    const today = new Date().toISOString().slice(0, 10)
+    // The clubs' day, not UTC's: after 4pm Pacific UTC is already tomorrow.
+    const pacific = (ms) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
+    const today = pacific(Date.now())
     const monthStart = today.slice(0, 8) + '01'
-    const in14 = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
+    const in14 = pacific(Date.now() + 14 * 86400000)
     const [budgetQ, expQ, upcoming, needs, tasks, spend] = await Promise.all([
       supabaseAdmin.from('mkt_budget_lines').select('amount').eq('month', monthStart),
       supabaseAdmin.from('mkt_expenses').select('amount').gte('spent_on', monthStart).lte('spent_on', today),
-      supabaseAdmin.from('mkt_calendar_events').select('*').or(`and(starts_at.gte.${today},starts_at.lte.${in14}T23:59:59Z),recurrence.not.is.null`).limit(500),
+      calendarItems(today, in14),
       supabaseAdmin.from('marketing_needs').select('id, title, kind, status, priority, due_date').neq('status', 'done').order('due_date', { ascending: true, nullsFirst: false }).limit(8),
       supabaseAdmin.from('project_tasks').select('id, title, status, priority, due_date').in('status', ['not_started', 'in_progress']).not('due_date', 'is', null).order('due_date').limit(8),
       adSpend(monthStart, today).catch(() => ({ rows: [], meta: false, google: false })),
@@ -580,7 +590,16 @@ router.get('/overview', async (req, res) => {
     const metaSpend = sum(spend.rows.filter(r => r.source === 'meta'), 'spend')
     const googleSpend = sum(spend.rows.filter(r => r.source === 'google'), 'spend')
     const otherSpend = sum(expQ.data)
-    const events = (upcoming.data || []).flatMap(ev => h.expandEvent(ev, today, in14 + 'T23:59:59Z')).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, 10)
+    // Starts today or later, plus anything still running (a camp that began
+    // last week). Open items first within a day; done ones still show, ticked.
+    const DONE = new Set(['complete', 'completed', 'done', 'posted', 'skipped'])
+    const events = [
+      ...upcoming.events.map(e => ({ ...e, source: 'calendar' })),
+      ...upcoming.overlays.filter(o => o.source !== 'google_ads'),
+    ].filter(e => e.starts_at && (e.starts_at.slice(0, 10) >= today || (e.ends_at && e.ends_at.slice(0, 10) >= today)))
+      .map(e => ({ ...e, done: DONE.has(e.status), occurrence: e.occurrence || e.source }))
+      .sort((a, b) => a.starts_at.slice(0, 10).localeCompare(b.starts_at.slice(0, 10)) || (a.done - b.done) || a.starts_at.localeCompare(b.starts_at))
+      .slice(0, 14)
     res.json({
       month: today.slice(0, 7),
       budget: sum(budgetQ.data),

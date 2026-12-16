@@ -44,6 +44,7 @@ function postFields(b) {
     first_comment: b.first_comment !== undefined ? str(b.first_comment, 2200) : undefined,
     link: b.link !== undefined ? str(b.link, 1000) : undefined,
     media: b.media !== undefined ? S.cleanMedia(b.media).map(m => ({ ...m, url: social.publicUrl(m.path) })) : undefined,
+    options: b.options !== undefined ? S.cleanMedia(b.options, undefined, S.OPTIONS_MAX).map(m => ({ ...m, url: social.publicUrl(m.path) })) : undefined,
     assignment_id: b.assignment_id !== undefined ? (b.assignment_id || null) : undefined,
   }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined))
@@ -199,9 +200,21 @@ router.post('/posts/:id/decline', async (req, res) => {
     const post = await getPost(req.params.id)
     if (post.status !== 'in_review') throw bad('Only posts waiting for review can be declined', 409)
     const note = str(req.body?.note, 1000)
-    const { data, error } = await supabaseAdmin.from('mkt_social_posts').update({ status: 'cancelled', review_note: note, updated_at: nowIso() }).eq('id', post.id).select('*').single()
+    const link = post.assignment_id
+      ? (await supabaseAdmin.from('mkt_social_assignments').select('id, post_id').eq('id', post.assignment_id).maybeSingle()).data
+      : null
+    let patch
+    if (link && link.post_id === post.id) {
+      // A post with its own upload link stays: only what came in through the
+      // link is taken off, and the post goes back to drafts.
+      const mine = m => String(m.path || '').startsWith(`uploads/${link.id}/`)
+      patch = { status: 'draft', review_note: note, media: (post.media || []).filter(m => !mine(m)), options: (post.options || []).filter(m => !mine(m)), submitted_by: null, submitter_note: null }
+    } else {
+      patch = { status: 'cancelled', review_note: note }
+    }
+    const { data, error } = await supabaseAdmin.from('mkt_social_posts').update({ ...patch, updated_at: nowIso() }).eq('id', post.id).select('*').single()
     if (error) throw error
-    if (post.assignment_id) await supabaseAdmin.from('mkt_social_assignments').update({ status: 'open', updated_at: nowIso() }).eq('id', post.assignment_id)
+    if (link) await supabaseAdmin.from('mkt_social_assignments').update({ status: 'open', last_note: note, updated_at: nowIso() }).eq('id', link.id)
     res.json({ post: data })
   } catch (e) { fail(res, e, 'decline') }
 })

@@ -39,10 +39,10 @@ router.get('/:token', async (req, res) => {
     res.set('Cache-Control', 'no-store').json({
       title: a.title, brief: a.brief, post_type: a.post_type, platforms: a.platforms,
       due_date: a.due_date, post_on: a.post_on, status: a.status,
-      club: CLUBS.find(c => c.slug === a.location_slug)?.name || 'All clubs',
+      club: CLUBS.find(c => c.slug === a.location_slug)?.name || null,
       assignee_name: a.assignee_name,
       sent: (posts || []).filter(p => p.status !== 'cancelled').length,
-      last_note: a.status === 'open' && declined ? declined.review_note : null,
+      last_note: a.status === 'open' ? (a.last_note || declined?.review_note || null) : null,
     })
   } catch (e) { fail(res, e) }
 })
@@ -62,40 +62,41 @@ router.post('/:token/submit', async (req, res) => {
     const b = req.body || {}
     const media = S.cleanMedia(b.media, `uploads/${a.id}/`).map(m => ({ ...m, url: social.publicUrl(m.path) }))
     if (!media.length) return res.status(400).json({ error: 'Add at least one photo or video' })
-    // Some uploads arrive as several files for one assignment; anything beyond
-    // the first item of a single-item post is kept as a carousel the reviewer
-    // can change.
-    const postType = a.post_type === 'feed' && media.length > 1 ? 'carousel' : a.post_type
+    const doneAssignment = () => supabaseAdmin.from('mkt_social_assignments')
+      .update({ status: 'submitted', last_note: null, updated_at: new Date().toISOString() }).eq('id', a.id).eq('status', 'open')
+    const meta = {
+      submitted_by: str(b.name, 120) || a.assignee_name,
+    }
     // A link made for one post adds to that post, while it can still change.
     if (a.post_id) {
       const { data: post } = await supabaseAdmin.from('mkt_social_posts').select('*').eq('id', a.post_id).maybeSingle()
       if (post && S.EDITABLE.has(post.status) && post.status !== 'cancelled') {
-        const all = [...(post.media || []), ...media].slice(0, S.CAROUSEL_MAX)
-        const type = all.length > 1 && ['feed', 'text', 'carousel'].includes(post.post_type) ? 'carousel'
-          : post.post_type === 'text' ? 'feed' : post.post_type
+        const split = S.splitUploads(post.post_type, post.media || [], post.options || [], media)
         const patch = {
-          media: all, post_type: type, status: 'in_review',
+          ...split, status: 'in_review',
+          post_type: post.post_type === 'text' ? 'feed' : post.post_type,
           caption: post.caption || str(b.caption, 2200),
-          submitted_by: str(b.name, 120) || a.assignee_name || post.submitted_by,
+          submitted_by: meta.submitted_by || post.submitted_by,
           submitter_note: [post.submitter_note, str(b.note, 1000)].filter(Boolean).join('\n').slice(0, 2000) || null,
+          review_note: null,
           updated_at: new Date().toISOString(),
         }
         const { error } = await supabaseAdmin.from('mkt_social_posts').update(patch).eq('id', post.id).in('status', [...S.EDITABLE])
         if (error) throw error
-        await supabaseAdmin.from('mkt_social_assignments').update({ status: 'submitted', updated_at: new Date().toISOString() }).eq('id', a.id).eq('status', 'open')
+        await doneAssignment()
         return res.json({ ok: true })
       }
     }
     const row = {
       title: a.title,
-      assignment_id: a.id, location_slug: a.location_slug, platforms: a.platforms, post_type: postType,
-      caption: str(b.caption, 2200), media, status: 'in_review',
-      submitted_by: str(b.name, 120) || a.assignee_name, submitter_note: str(b.note, 1000),
+      assignment_id: a.id, location_slug: a.location_slug, platforms: a.platforms, post_type: a.post_type,
+      caption: str(b.caption, 2200), ...S.splitUploads(a.post_type, [], [], media), status: 'in_review',
+      submitted_by: meta.submitted_by, submitter_note: str(b.note, 1000),
       scheduled_at: a.post_on ? `${a.post_on}T17:00:00Z` : null,
     }
     const { error } = await supabaseAdmin.from('mkt_social_posts').insert(row)
     if (error) throw error
-    await supabaseAdmin.from('mkt_social_assignments').update({ status: 'submitted', updated_at: new Date().toISOString() }).eq('id', a.id).eq('status', 'open')
+    await doneAssignment()
     res.json({ ok: true })
   } catch (e) { fail(res, e) }
 })

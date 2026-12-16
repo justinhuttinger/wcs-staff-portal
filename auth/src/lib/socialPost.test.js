@@ -45,3 +45,20 @@ test('final status and media cleaning', () => {
   const m = S.cleanMedia([{ path: 'uploads/a/1.jpg' }, { path: 'uploads/b/2.jpg' }, { path: 'uploads/a/../b' }], 'uploads/a/')
   assert.deepStrictEqual(m.map(x => x.path), ['uploads/a/1.jpg'])
 })
+
+test('several uploads for a single photo post become options, not a carousel', () => {
+  const f = n => ({ path: `uploads/a/${n}.jpg`, type: 'image' })
+  const r = S.splitUploads('feed', [], [], [f(1), f(2), f(3)])
+  assert.deepStrictEqual(r.media.map(m => m.path), ['uploads/a/1.jpg'])
+  assert.deepStrictEqual(r.options.map(m => m.path), ['uploads/a/2.jpg', 'uploads/a/3.jpg'])
+  const kept = S.splitUploads('reel', [f(0)], [f(9)], [f(1)])
+  assert.deepStrictEqual(kept.media.map(m => m.path), ['uploads/a/0.jpg'])
+  assert.deepStrictEqual(kept.options.map(m => m.path), ['uploads/a/9.jpg', 'uploads/a/1.jpg'])
+})
+
+test('a carousel takes uploads in order and keeps overflow as options', () => {
+  const f = n => ({ path: `uploads/a/${n}.jpg`, type: 'image' })
+  const r = S.splitUploads('carousel', [f(0)], [], Array.from({ length: 11 }, (_, i) => f(i + 1)))
+  assert.strictEqual(r.media.length, 10)
+  assert.deepStrictEqual(r.options.map(m => m.path), ['uploads/a/10.jpg', 'uploads/a/11.jpg'])
+})
