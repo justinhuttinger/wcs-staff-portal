@@ -23,7 +23,7 @@ workflows:
         bundle_identifier: com.westcoaststrength.staff
       vars:
         # App Store Connect > the app > App Information > Apple ID (a number).
-        APP_STORE_APPLE_ID: "0000000000"
+        APP_STORE_APPLE_ID: "6848233388"
       node: 22
       xcode: latest
     triggering:
