@@ -18,7 +18,7 @@
           var v = localStorage.getItem(key)
           return allowed.indexOf(v) >= 0 ? v : fallback
         }
-        var t = pick('wcs-portal-theme', ['classic', 'press', 'athletic', 'wcs'], 'classic')
+        var t = pick('wcs-portal-theme', ['classic', 'press', 'athletic', 'wcs'], 'wcs')
         if (t !== 'classic') d.setAttribute('data-theme', t)
         var a = localStorage.getItem('wcs-portal-accent')
         if (a && /^#[0-9a-f]{6}$/i.test(a)) {

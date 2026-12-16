@@ -23,14 +23,21 @@
  * Pure and import-free on purpose, so it is unit-testable without a DOM.
  */
 export function resolveHydration({ remote, orgDefault, local }) {
+  const d = orgDefault || {}
   const hasRemote = remote && Object.keys(remote).length > 0
+  // "Everyone on one look" (Admin -> Appearance): the forced theme overrides
+  // whatever this person saved, and is written back so their row matches.
+  if (d.force) {
+    const base = hasRemote ? remote : null
+    if (base && base.theme === d.force) return { action: 'apply', prefs: base }
+    if (base) return { action: 'adopt', prefs: { ...base, theme: d.force } }
+  }
   if (hasRemote) return { action: 'apply', prefs: remote }
 
-  const d = orgDefault || {}
   return {
     action: 'adopt',
     prefs: {
-      theme: d.theme || local.theme,
+      theme: d.force || d.theme || local.theme,
       accent: d.accent || local.accent,
       background: local.background,
       backgroundDim: local.backgroundDim,

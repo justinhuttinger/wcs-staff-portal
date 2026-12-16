@@ -25,7 +25,7 @@
           var v = localStorage.getItem(key)
           return allowed.indexOf(v) >= 0 ? v : fallback
         }
-        var t = pick('wcs-portal-theme', ['classic', 'press', 'athletic', 'wcs'], 'classic')
+        var t = pick('wcs-portal-theme', ['classic', 'press', 'athletic', 'wcs'], 'wcs')
         if (t !== 'classic') d.setAttribute('data-theme', t)
         // The status bar is painted by the OS from this tag, outside anything
         // CSS can reach. Press is a white-ground theme, so leaving the navy

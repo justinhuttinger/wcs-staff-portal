@@ -32,6 +32,10 @@
 
 export const THEME_KEY = 'wcs-portal-theme'
 
+// Set while an admin has put everyone on one look (Admin -> Appearance ->
+// Everyone's look); holds that theme. The theme picker hides while it is set.
+export const THEME_LOCK_KEY = 'wcs-theme-locked'
+
 export const THEMES = ['classic', 'press', 'athletic', 'wcs']
 
 // Themes that swap the classic header for the persistent top nav (PortalNav)
@@ -46,8 +50,12 @@ export function usesTopNav(theme) {
   return TOP_NAV_THEMES.includes(theme)
 }
 
+// WCS is the base look: a browser with nothing saved (a new machine, or the
+// phone app after iOS clears its storage) paints WCS first, so nobody sees
+// Classic flash before their own choice arrives. Keep in step with the
+// pre-paint scripts in index.html and mobile.html.
 export const DEFAULTS = {
-  theme: 'classic',
+  theme: 'wcs',
 }
 
 /** Event fired on <window> whenever prefs change, so live views can re-render. */

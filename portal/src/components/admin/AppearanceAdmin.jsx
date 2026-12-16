@@ -3,6 +3,7 @@ import AppearanceControls from '../appearance/AppearanceControls'
 import SharedBackgroundsAdmin from './SharedBackgroundsAdmin'
 import OrgAppearanceDefault from './OrgAppearanceDefault'
 import LoginStyleAdmin from './LoginStyleAdmin'
+import EveryoneLookAdmin from './EveryoneLookAdmin'
 
 export default function AppearanceAdmin() {
   const [prefs, patch] = useAppearancePrefs() // persist + apply to <html> live, stays in step with THEME_EVENT
@@ -24,9 +25,12 @@ export default function AppearanceAdmin() {
 
       <div className="pt-8 border-t border-border space-y-8">
         <p className="text-xs text-text-muted -mt-2">
-          The two panels below affect other staff, not you.
+          The panels below affect other staff, not you.
         </p>
         <SharedBackgroundsAdmin />
+        <div className="pt-8 border-t border-border">
+          <EveryoneLookAdmin />
+        </div>
         <div className="pt-8 border-t border-border">
           <OrgAppearanceDefault />
         </div>

@@ -17,8 +17,10 @@ export function useLoginStyle() {
       if (q === 'new') localStorage.setItem(PREVIEW, 'new')
       if (q === 'classic') localStorage.removeItem(PREVIEW)
       if (localStorage.getItem(PREVIEW) === 'new') return 'new'
-      return localStorage.getItem(CACHE) === 'new' ? 'new' : 'classic'
-    } catch { return 'classic' }
+      // The new page is the base: with no saved answer it shows first, and
+      // only an explicit 'classic' from the server switches it back.
+      return localStorage.getItem(CACHE) === 'classic' ? 'classic' : 'new'
+    } catch { return 'new' }
   })
   useEffect(() => {
     let live = true
@@ -29,7 +31,7 @@ export function useLoginStyle() {
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         if (!live || !d) return
-        const s = d.style === 'new' ? 'new' : 'classic'
+        const s = d.style === 'classic' ? 'classic' : 'new'
         try { localStorage.setItem(CACHE, s) } catch { /* private mode */ }
         setStyle(s)
       })

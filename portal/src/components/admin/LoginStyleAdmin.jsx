@@ -11,8 +11,8 @@ export default function LoginStyleAdmin() {
 
   useEffect(() => {
     getAppSettings('login_style')
-      .then(s => setStyle(s?.login_style === 'new' ? 'new' : 'classic'))
-      .catch(() => setStyle('classic'))
+      .then(s => setStyle(s?.login_style === 'classic' ? 'classic' : 'new'))
+      .catch(() => setStyle('new'))
   }, [])
 
   async function choose(next) {

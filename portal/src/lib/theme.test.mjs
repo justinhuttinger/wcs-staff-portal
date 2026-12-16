@@ -59,15 +59,15 @@ test('classic, press, athletic and wcs are offered', () => {
   assert.deepEqual([...THEMES].sort(), ['athletic', 'classic', 'press', 'wcs'])
 })
 
-test('a retired theme falls back to classic', () => {
+test('a retired or unknown theme falls back to wcs, the base look', () => {
   // Users who chose wp or spotlight before they were removed must land
   // somewhere sensible rather than rendering unstyled. This normalizer is
   // what replaces a data migration.
-  assert.equal(applyPrefs({ theme: 'spotlight' }).theme, 'classic')
-  assert.equal(applyPrefs({ theme: 'wp' }).theme, 'classic')
-  assert.equal(applyPrefs({ theme: 'nonsense' }).theme, 'classic')
-  assert.equal(applyPrefs({}).theme, 'classic')
-  assert.equal(applyPrefs(null).theme, 'classic')
+  assert.equal(applyPrefs({ theme: 'spotlight' }).theme, 'wcs')
+  assert.equal(applyPrefs({ theme: 'wp' }).theme, 'wcs')
+  assert.equal(applyPrefs({ theme: 'nonsense' }).theme, 'wcs')
+  assert.equal(applyPrefs({}).theme, 'wcs')
+  assert.equal(applyPrefs(null).theme, 'wcs')
 })
 
 test('press survives', () => {
