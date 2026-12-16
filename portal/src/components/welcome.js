@@ -3,7 +3,7 @@
 // layer on <body>, so any screen can call showWelcome() from its login
 // handler, then the page underneath animates in as the layer fades.
 const HOLD_MS = 1500
-const OUT_MS = 550
+const OUT_MS = 700
 
 export function firstNameOf(staff) {
   const s = staff || {}
@@ -23,12 +23,9 @@ export function showWelcome(name) {
   el.setAttribute('aria-live', 'polite')
   const safe = String(name || '').replace(/[<>&"]/g, '')
   el.innerHTML = `
-    <div class="wcs-welcome__inner">
-      <img src="/wcs-logo.png" alt="" class="wcs-welcome__logo" />
-      <div class="wcs-welcome__kicker">West Coast Strength</div>
-      <h1 class="wcs-welcome__title"><span>Welcome${safe ? ',' : ''}</span>${safe ? ` <em>${safe}</em>` : ''}</h1>
-      <div class="wcs-welcome__bar"><i></i></div>
-    </div>`
+    <div class="wcs-welcome__half wcs-welcome__half--top"><div class="wcs-welcome__word">Welcome${safe ? ',' : ''}</div></div>
+    <div class="wcs-welcome__half wcs-welcome__half--bot"><div class="wcs-welcome__word">${safe || 'Back'}</div></div>
+    <div class="wcs-welcome__seam"></div>`
   document.body.appendChild(el)
 
   const hold = reduce ? 700 : HOLD_MS

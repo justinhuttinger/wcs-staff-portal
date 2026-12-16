@@ -1,24 +1,25 @@
 import { useEffect, useState } from 'react'
 
-// WCS welcome ("Iris"), on a cold open of the app (once per app session:
+// WCS welcome ("Red sweep"), on a cold open of the app (once per app session:
 // closing the app clears sessionStorage, switching screens inside it does not).
 //
 // Mounted by main.jsx BEFORE the app itself loads, so it is the first thing on
-// screen and the app boots underneath it. The logo pops in with a red ring
-// pulsing out of it; once the session has restored, a red circle opens out of
-// the logo to fill the screen, then the whole layer fades to reveal Home.
+// screen and the app boots underneath it. The logo sits still; once the session
+// has restored, a red panel sweeps in from the left over the logo and carries on
+// off the right, uncovering Home.
 //
 // SMOOTHNESS: everything animates only transform and opacity, so it runs on the
-// compositor while the app loads on the main thread. The circle opens only
+// compositor while the app loads on the main thread. The sweep starts only
 // after Home has painted (two frames plus a beat), never during that mount.
 
 const KEY = 'wcs-splash-shown'
 const NAME_KEY = 'wcs-splash-name'
-const MIN_MS = 1150   // logo pop and ring, plus a beat
+const MIN_MS = 900    // logo on screen, plus a beat
 const MAX_MS = 4500   // never hold the app longer than this
-const IRIS_MS = 560   // red circle opening
-const FADE_MS = 340   // splash fading off Home
-const SETTLE_MS = 120 // after Home's first paint, before the circle opens
+const COVER_MS = 440  // red panel sweeping in over the logo
+const UNCOVER_MS = 480 // red panel carrying on off the right
+const FADE_MS = 340   // reduced motion: plain fade off Home
+const SETTLE_MS = 120 // after Home's first paint, before the sweep starts
 
 export function shouldShowSplash() {
   try {
@@ -35,18 +36,18 @@ export function rememberSplashName(first) {
 }
 
 export default function BrandSplash({ ready, onDone }) {
-  // in -> iris (circle opens) -> out (fades) -> done
+  // in -> cover (red sweeps in) -> uncover (red sweeps off) -> done; reduced motion: in -> out (fade)
   const [phase, setPhase] = useState('in')
   const [minDone, setMinDone] = useState(false)
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
   // mobile.html already painted the logo in place: keep it still (no pop) so
-  // the hand-over is seamless, and let the ring do the moving.
+  // the hand-over is seamless.
   const [painted] = useState(() => typeof document !== 'undefined' && document.documentElement.classList.contains('wcs-boot'))
 
   useEffect(() => {
     try { sessionStorage.setItem(KEY, '1') } catch { /* private mode */ }
     const t1 = setTimeout(() => setMinDone(true), reduce ? 400 : MIN_MS)
-    const t2 = setTimeout(() => setPhase(p => (p === 'in' ? 'iris' : p)), MAX_MS)
+    const t2 = setTimeout(() => setPhase(p => (p === 'in' ? (reduce ? 'out' : 'cover') : p)), MAX_MS)
     return () => { clearTimeout(t1); clearTimeout(t2) }
   }, [reduce])
 
@@ -77,12 +78,22 @@ export default function BrandSplash({ ready, onDone }) {
   }, [ready])
 
   useEffect(() => {
-    if (phase === 'in' && minDone && settled) setPhase(reduce ? 'out' : 'iris')
+    if (phase === 'in' && minDone && settled) setPhase(reduce ? 'out' : 'cover')
   }, [phase, minDone, settled, reduce])
 
+  // Under the red panel, drop mobile.html's first-frame logo (painted on <body>)
+  // so Home is clean when the panel slides off.
   useEffect(() => {
-    if (phase === 'iris') {
-      const t = setTimeout(() => setPhase('out'), IRIS_MS)
+    if (phase === 'uncover' || phase === 'out') document.documentElement.classList.remove('wcs-boot')
+  }, [phase])
+
+  useEffect(() => {
+    if (phase === 'cover') {
+      const t = setTimeout(() => setPhase('uncover'), COVER_MS)
+      return () => clearTimeout(t)
+    }
+    if (phase === 'uncover') {
+      const t = setTimeout(onDone, UNCOVER_MS)
       return () => clearTimeout(t)
     }
     if (phase === 'out') {
@@ -95,10 +106,9 @@ export default function BrandSplash({ ready, onDone }) {
     <div
       className={`b-splash b-splash--${phase}${logoOk ? ' is-go' : ''}${painted ? ' is-painted' : ''}`}
       aria-hidden="true"
-      onClick={() => setPhase(p => (p === 'in' ? 'iris' : p))}
+      onClick={() => setPhase(p => (p === 'in' ? (reduce ? 'out' : 'cover') : p))}
     >
-      <span className="b-splash__iris" />
-      <span className="b-splash__ring" />
+      <span className="b-splash__sweep" />
       <img className="b-splash__logo" src="/wcs-logo.png" alt="" decoding="async" />
     </div>
   )
