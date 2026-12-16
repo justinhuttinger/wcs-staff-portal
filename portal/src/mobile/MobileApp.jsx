@@ -123,7 +123,7 @@ function StandaloneMessage({ children }) {
   )
 }
 
-const TOOL_ROUTES = ['calendar', 'tours', 'dayone', 'leaderboard', 'marketing-tracker', 'inventory', 'receipts', 'ticketing', 'hr', 'coaching', 'render-status']
+const TOOL_ROUTES = ['calendar', 'tours', 'dayone', 'leaderboard', 'marketing-tracker', 'inventory', 'receipts', 'ticketing','ticketing/new', 'hr', 'coaching', 'render-status']
 
 function getActiveTab(route) {
   if (route === 'home' || route === '') return 'home'
@@ -774,6 +774,9 @@ export default function MobileApp({ onReady }) {
         // Native ticketing (maker board + handler queue). Any lead+ can open it;
         // handler controls appear only for the ticket type's handlers.
         return <MobileTicketing user={user} />
+      case 'ticketing/new':
+        // Home's New → Ticket: straight into the new-ticket form.
+        return <MobileTicketing key="new" user={user} startNew />
       case 'reports/pt-projections':
         return (
           <div className="pt-4 px-4">

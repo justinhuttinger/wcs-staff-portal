@@ -9,8 +9,8 @@ import { MentionComposer, MentionText, parseMentions } from '../../components/ad
 
 // Native ticketing tool for mobile (admin-only). Mirrors the desktop admin
 // tool: inbox -> detail (status + activity) and a submit flow.
-export default function MobileTicketing({ user }) {
-  const [screen, setScreen] = useState('list') // list | detail | submit
+export default function MobileTicketing({ user, startNew = false }) {
+  const [screen, setScreen] = useState(startNew ? 'submit' : 'list') // list | detail | submit
   const [activeId, setActiveId] = useState(null)
   // Opening a ticket unmounts List, so its status filter is held here to
   // survive the round-trip back. Same reason as the desktop inbox.

@@ -17,6 +17,12 @@ import {
 //
 // `Header` is the host's header component (MobileHeader on the phone), so the
 // tool looks native in both shells.
+// Home's New → Receipt opens the camera straight from Home (it has to, the
+// tap is what lets the phone open it); the photo is handed over here and
+// uploaded as soon as the Receipts page is up.
+let pendingFiles = null
+export function queueReceiptFiles(files) { pendingFiles = files }
+
 export default function ReceiptsApp({ Header, onBack }) {
   const [meta, setMeta] = useState(null)
   const [metaError, setMetaError] = useState('')
@@ -222,6 +228,11 @@ function List({ Header, onBack, meta, filters, setFilters, simple, onOpen }) {
   }
   const handleFilesRef = useRef(handleFiles)
   handleFilesRef.current = handleFiles
+  useEffect(() => {
+    if (!pendingFiles || !meta.can_snap) return
+    const f = pendingFiles; pendingFiles = null
+    handleFilesRef.current(f)
+  }, [meta.can_snap])
   useEffect(() => {
     if (!meta.can_snap) return
     const onPaste = (e) => {

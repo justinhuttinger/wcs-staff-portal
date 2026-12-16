@@ -6,6 +6,7 @@ import { toolGlyph } from '../../lib/toolGlyphs'
 import useHomeClubs from '../../lib/useHomeClubs'
 import ClubSwitch from '../../components/home/ClubSwitch'
 import DayStrip from '../../components/home/DayStrip'
+import { queueReceiptFiles } from '../../components/receipts/ReceiptsApp'
 import InstancePicker, { openInstance, instanceLabel } from '../../components/InstancePicker'
 import { availableInstances } from '../../config/instances'
 import WorkingToday from '../../components/home/WorkingToday'
@@ -82,6 +83,16 @@ export function TileIcon({ label, icon }) {
 }
 
 export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderboard }) {
+  // New → Receipt opens the camera from here (the tap has to be the one that
+  // opens it), then Receipts uploads the photo.
+  const cameraRef = useRef(null)
+  function onCameraPhoto(e) {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (!files.length) return
+    queueReceiptFiles(files)
+    navigate('receipts')
+  }
   const staff = user?.staff || {}
   const locations = staff.locations || []
   const primary = locations.find(l => l.is_primary) || locations[0] || {}
@@ -163,10 +174,11 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
         club={hc.scope !== 'all' ? hc.clubs.find(c => c.slug === hc.scope)?.name : null}
         variant="phone"
         extra={[
-          tiles.some(t => t.route === 'ticketing') && { key: 'ticket', label: 'New ticket', icon: 'ticket', onClick: () => navigate('ticketing') },
-          tiles.some(t => t.route === 'receipts') && { key: 'receipt', label: 'Receipt', icon: 'receipt', onClick: () => navigate('receipts') },
+          tiles.some(t => t.route === 'ticketing') && { key: 'ticket', label: 'New ticket', icon: 'ticket', onClick: () => navigate('ticketing/new') },
+          tiles.some(t => t.route === 'receipts') && { key: 'receipt', label: 'Receipt', icon: 'receipt', onClick: () => cameraRef.current?.click() },
         ]}
       />
+      <input ref={cameraRef} type="file" accept="image/*" capture="environment" hidden onChange={onCameraPhoto} />
 
       <section className="b-card">
         <div className="b-card__head">
