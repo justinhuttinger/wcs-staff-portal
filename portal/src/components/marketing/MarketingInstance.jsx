@@ -12,6 +12,7 @@ import MarketingReporting from './MarketingReporting'
 import BudgetView from './BudgetView'
 import MarketingCalendar from './MarketingCalendar'
 import CopyGenerator from './CopyGenerator'
+import IdeasView from './ideas/IdeasView'
 import MetaAdsManager from './MetaAdsManager'
 import EmailMarketing from './EmailMarketing'
 import SocialManager from './social/SocialManager'
@@ -36,6 +37,7 @@ const SECTIONS = [
   { key: 'calendar', label: 'Calendar', icon: 'calendar' },
   { key: 'social', label: 'Social', icon: 'share' },
   { key: 'email', label: 'Email', icon: 'mail' },
+  { key: 'ideas', label: 'Ideas', icon: 'bulb' },
   { key: 'copy', label: 'Copy Generator', icon: 'pen' },
   { key: 'projects', label: 'Projects', icon: 'clipboard' },
   { key: 'needs', label: 'Needs List', icon: 'camera' },
@@ -150,6 +152,7 @@ export default function MarketingInstance({ user, onSwitchInstance, onSignOut, o
         {section === 'social' && <SocialManager />}
         {top === 'admin' && <MarketingAdmin section={section} go={go} />}
         {section === 'calendar' && <MarketingCalendar />}
+        {section === 'ideas' && <IdeasView go={go} />}
         {section === 'copy' && <CopyGenerator />}
         {section === 'projects' && (user?.staff?.projects_member
           ? <div className="marketing-embed"><ProjectsView onBack={() => go('home')} /></div>
