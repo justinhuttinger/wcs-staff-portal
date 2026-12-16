@@ -1,0 +1,117 @@
+/* Phone HR documents (MobileHR.jsx). Everything is prefixed hr-m-. */
+
+.hr-m-club {
+  padding: 6px 12px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
+  font-size: 12px; font-weight: 600;
+  background: var(--color-surface); color: var(--color-text-muted);
+  border: 1px solid var(--color-border);
+}
+.hr-m-club.is-on { background: var(--color-wcs-red); border-color: var(--color-wcs-red); color: #fff; }
+
+/* Search with the red + beside it */
+.hr-m-search { display: flex; gap: 8px; align-items: stretch; }
+.hr-m-search__box {
+  flex: 1; min-width: 0; position: relative; display: flex; align-items: center;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 14px;
+  height: 46px; padding: 0 12px; gap: 8px;
+}
+.hr-m-search__box:focus-within { border-color: var(--color-wcs-red); }
+.hr-m-search__box svg { width: 17px; height: 17px; color: var(--color-text-muted); flex: none; }
+.hr-m-search__box input {
+  flex: 1; min-width: 0; border: 0; outline: none; background: transparent;
+  font-size: 15px; color: var(--color-text-primary);
+}
+.hr-m-search__box input::placeholder { color: var(--color-text-muted); }
+.hr-m-add {
+  width: 46px; height: 46px; border-radius: 14px; flex: none;
+  display: grid; place-items: center;
+  background: var(--color-wcs-red); color: #fff;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--color-wcs-red) 30%, transparent);
+  transition: transform 120ms ease;
+}
+.hr-m-add:active { transform: scale(0.95); }
+.hr-m-add svg { width: 20px; height: 20px; }
+
+/* Segmented filter */
+.hr-m-seg {
+  display: flex; padding: 3px; border-radius: 12px;
+  background: color-mix(in srgb, var(--color-text-muted) 12%, transparent);
+}
+.hr-m-seg > button {
+  flex: 1; padding: 7px 6px; border-radius: 9px; white-space: nowrap;
+  font-size: 12.5px; font-weight: 700; color: var(--color-text-muted);
+}
+.hr-m-seg > button.is-on { background: var(--color-surface); color: var(--color-text-primary); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+
+/* Staff cards */
+.hr-m-list { display: flex; flex-direction: column; gap: 8px; }
+.hr-m-card {
+  width: 100%; display: flex; align-items: center; gap: 12px;
+  padding: 12px 14px; text-align: left;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px;
+  transition: transform 120ms ease;
+}
+.hr-m-card:active { transform: scale(0.985); }
+.hr-m-card__t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hr-m-card__t b { font-size: 15px; font-weight: 700; color: var(--color-text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hr-m-card__t small { font-size: 12px; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+
+.hr-m-av {
+  width: 40px; height: 40px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--color-wcs-red) 10%, transparent);
+  color: var(--color-wcs-red); font-weight: 800; font-size: 13px;
+}
+.hr-m-av--lg { width: 52px; height: 52px; font-size: 17px; }
+
+.hr-m-count {
+  min-width: 26px; padding: 3px 8px; border-radius: 999px; text-align: center;
+  font-size: 12px; font-weight: 700;
+  background: color-mix(in srgb, var(--color-text-muted) 12%, transparent); color: var(--color-text-muted);
+}
+.hr-m-count--draft { background: #ffedd5; color: #9a3412; }
+
+/* Person's file */
+.hr-m-who {
+  display: flex; align-items: center; gap: 12px;
+  margin: 12px 0; padding: 14px 16px;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px;
+}
+.hr-m-sec {
+  margin-top: 12px; padding: 14px 16px;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 16px;
+}
+.hr-m-lab {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 12px;
+  font-size: 11px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.hr-m-lab span {
+  font-size: 11px; letter-spacing: 0; padding: 1px 7px; border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text-muted) 12%, transparent);
+}
+
+.hr-m-tl {
+  list-style: none; margin: 0 0 0 5px; padding: 0 0 0 16px;
+  border-left: 2px solid var(--color-border);
+  display: flex; flex-direction: column; gap: 16px;
+}
+.hr-m-tl__item { position: relative; --hr-dot: #d97706; }
+.hr-m-tl__item--coaching_conversation { --hr-dot: #2563eb; }
+.hr-m-tl__item--verbal_warning { --hr-dot: #d97706; }
+.hr-m-tl__item--written_warning { --hr-dot: #ea580c; }
+.hr-m-tl__item--termination { --hr-dot: #dc2626; }
+.hr-m-tl__dot {
+  position: absolute; left: -23px; top: 4px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--hr-dot);
+  box-shadow: 0 0 0 3px var(--color-surface);
+}
+
+.hr-m-px { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.hr-m-px li { display: flex; align-items: center; gap: 10px; }
+.hr-m-px__ic {
+  width: 34px; height: 34px; border-radius: 8px; flex: none;
+  display: grid; place-items: center;
+  background: #2563eb; color: #fff; font-size: 9.5px; font-weight: 800; letter-spacing: .5px;
+}

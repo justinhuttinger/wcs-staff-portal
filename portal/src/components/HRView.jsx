@@ -1,13 +1,16 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import {
   createHRDocument,
   getPaychexWorkers,
   getPaychexWorkerDocuments,
   getPaychexLocations,
+  getHRDocuments,
   downloadHRDocumentPdf,
 } from '../lib/api'
 import SignaturePad from './SignaturePad'
 import HRUploadedFiles, { HRFileUploader, HRFileList } from './HRUploadedFiles'
+import ToolPage from './shell/ToolPage'
+import './hr.css'
 
 const REASONS = [
   { value: 'coaching_conversation', label: 'Coaching Conversation' },
@@ -27,25 +30,11 @@ const REASON_LABELS = {
   termination: 'Termination',
 }
 
-const REASON_COLORS = {
-  coaching_conversation: 'bg-blue-50 text-blue-700 border-blue-200',
-  verbal_warning: 'bg-amber-50 text-amber-700 border-amber-200',
-  written_warning: 'bg-orange-50 text-orange-700 border-orange-200',
-  termination: 'bg-red-50 text-red-700 border-red-200',
-}
-
 const STATUS_LABELS = {
   draft: 'Draft',
   pending_signature: 'Completed',
   completed: 'Completed',
   uploaded: 'Uploaded',
-}
-
-const STATUS_COLORS = {
-  draft: 'bg-gray-100 text-gray-600 border-gray-200',
-  pending_signature: 'bg-green-50 text-green-700 border-green-200',
-  completed: 'bg-green-50 text-green-700 border-green-200',
-  uploaded: 'bg-blue-50 text-blue-700 border-blue-200',
 }
 
 const ROLE_LEVELS = { team_member: 0, lead: 1, manager: 2, corporate: 3, admin: 4 }
@@ -168,194 +157,6 @@ function DocumentPreview({ employeeName, reason, shortReason, description, actio
   )
 }
 
-// ---------------------------------------------------------------------------
-// Worker List — shared between View Docs and Submit Doc flows
-// ---------------------------------------------------------------------------
-function WorkerList({ user, onSelectWorker, onLocationChange }) {
-  const [workers, setWorkers] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [search, setSearch] = useState('')
-  const [locationSlug, setLocationSlug] = useState('')
-  const [locations, setLocations] = useState([])
-  const [statusFilter, setStatusFilter] = useState('ACTIVE')
-
-  const canSeeAll = ROLE_LEVELS[user?.staff?.role] >= ROLE_LEVELS.corporate
-
-  // Everyone asks: the route now answers with the clubs the caller may
-  // actually choose between — every club for corporate+, their own
-  // assignments below that. A manager over one club gets one back and never
-  // sees a picker; a manager over two finally gets to switch.
-  useEffect(() => {
-    getPaychexLocations()
-      .then(res => setLocations(res.locations || []))
-      .catch(() => {})
-  }, [])
-
-  const needsLocationPick = canSeeAll && !locationSlug
-
-  const fetchWorkers = useCallback(async ({ refresh = false } = {}) => {
-    if (needsLocationPick) {
-      setLoading(false)
-      return
-    }
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await getPaychexWorkers(
-        locationSlug || undefined,
-        statusFilter,
-        { refresh },
-      )
-      setWorkers(res.workers || [])
-      if (!locationSlug && res.location) {
-        setLocationSlug(res.location)
-        onLocationChange?.(res.location)
-      }
-    } catch (err) {
-      setError(err.message || 'Failed to load employees')
-    } finally {
-      setLoading(false)
-    }
-  }, [locationSlug, canSeeAll, needsLocationPick, statusFilter])
-
-  useEffect(() => { fetchWorkers() }, [fetchWorkers])
-
-  const filtered = workers.filter(w => {
-    if (!search) return true
-    const q = search.toLowerCase()
-    return w.displayName.toLowerCase().includes(q) ||
-           w.employeeId?.toLowerCase().includes(q) ||
-           (w.preferredName && w.preferredName.toLowerCase().includes(q))
-  })
-
-  return (
-    <div className="space-y-4">
-      {locations.length > 1 && (
-        <div className="flex flex-wrap gap-2">
-          {locations.map(loc => (
-            <button
-              key={loc.slug}
-              onClick={() => { setLocationSlug(loc.slug); onLocationChange?.(loc.slug) }}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                locationSlug === loc.slug
-                  ? 'bg-wcs-red text-white'
-                  : 'bg-surface border border-border text-text-muted hover:text-text-primary'
-              }`}
-            >
-              {loc.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {needsLocationPick ? (
-        <div className="bg-surface border border-border rounded-xl px-6 py-12 text-center">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-10 h-10 text-text-muted mx-auto mb-3">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
-            <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
-          </svg>
-          <p className="text-sm font-medium text-text-primary">Select a location to begin</p>
-          <p className="text-xs text-text-muted mt-1">Choose a location above to view employees</p>
-        </div>
-      ) : (
-      <>
-      {/* Active / Inactive filter pills */}
-      <div className="flex gap-2">
-        {[
-          { value: 'ACTIVE', label: 'Active' },
-          { value: 'INACTIVE', label: 'Inactive' },
-        ].map(opt => (
-          <button
-            key={opt.value}
-            onClick={() => setStatusFilter(opt.value)}
-            className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-              statusFilter === opt.value
-                ? 'bg-wcs-red text-white'
-                : 'bg-surface border border-border text-text-muted hover:text-text-primary'
-            }`}
-          >
-            {opt.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="bg-surface border border-border rounded-xl p-4">
-        <div className="relative">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2">
-            <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-          </svg>
-          <input
-            type="text"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            placeholder="Search employees..."
-            className="w-full pl-9 pr-3 py-2 rounded-lg border border-border bg-bg text-text-primary text-sm focus:outline-none focus:border-wcs-red"
-          />
-        </div>
-        {!loading && (
-          <div className="flex items-center justify-between mt-2">
-            <p className="text-[11px] text-text-muted">{filtered.length} employee{filtered.length !== 1 ? 's' : ''}</p>
-            <button
-              onClick={() => fetchWorkers({ refresh: true })}
-              className="flex items-center gap-1 text-[11px] font-semibold text-text-muted hover:text-wcs-red transition-colors"
-              title="Bypass cache and refetch from Paychex"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3 h-3">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
-              </svg>
-              Refresh
-            </button>
-          </div>
-        )}
-      </div>
-
-      {loading ? (
-        <p className="loading-card mx-auto block my-6">Loading employees from Paychex...</p>
-      ) : error ? (
-        <div className="bg-surface border border-border rounded-xl px-6 py-8 text-center">
-          <p className="text-sm text-red-600 mb-3">{error}</p>
-          <button onClick={fetchWorkers} className="px-4 py-2 text-xs font-semibold rounded-lg bg-wcs-red text-white hover:bg-wcs-red/90 transition-colors">
-            Retry
-          </button>
-        </div>
-      ) : filtered.length === 0 ? (
-        <p className="empty-card mx-auto block my-6">No employees found</p>
-      ) : (
-        <div className="space-y-2">
-          {filtered.map(w => (
-            <button
-              key={w.workerId}
-              onClick={() => onSelectWorker(w)}
-              className="w-full flex items-center gap-3 px-4 py-3 bg-surface border border-border rounded-xl text-left hover:bg-bg/50 transition-colors"
-            >
-              <div className="w-10 h-10 rounded-full bg-wcs-red/10 flex items-center justify-center shrink-0">
-                <span className="text-sm font-bold text-wcs-red">
-                  {(w.givenName?.[0] || '').toUpperCase()}{(w.familyName?.[0] || '').toUpperCase()}
-                </span>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold text-text-primary truncate">{w.displayName}</p>
-                <div className="flex items-center gap-2 mt-0.5">
-                  {w.employeeId && <span className="text-[11px] text-text-muted">ID: {w.employeeId}</span>}
-                  {w.email && <span className="text-[11px] text-text-muted">{w.email}</span>}
-                </div>
-              </div>
-              <div className="text-right shrink-0">
-                {w.hireDate && <p className="text-[11px] text-text-muted">Hired {formatDate(w.hireDate)}</p>}
-              </div>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 text-text-muted shrink-0">
-                <path strokeLinecap="round" strokeLinejoin="round" d="m9 5 7 7-7 7" />
-              </svg>
-            </button>
-          ))}
-        </div>
-      )}
-      </>
-      )}
-    </div>
-  )
-}
 
 // ---------------------------------------------------------------------------
 // Submit Document Form — multi-step: employee selected → form → preview → submit
@@ -576,10 +377,233 @@ function SubmitDocumentForm({ worker, user, locationSlug, onBack, onSuccess }) {
   )
 }
 
+
 // ---------------------------------------------------------------------------
-// Worker Document Detail — documents are view only; files can be uploaded
+// Small helpers for the one-screen layout
 // ---------------------------------------------------------------------------
-function WorkerDocuments({ worker, locationSlug }) {
+const REASON_CHIP = {
+  coaching_conversation: 'tp-chip--blue',
+  verbal_warning: 'tp-chip--amber',
+  written_warning: 'tp-chip--orange',
+  termination: 'tp-chip--red',
+}
+
+const STATUS_CHIP = {
+  draft: 'tp-chip--grey',
+  pending_signature: 'tp-chip--green',
+  completed: 'tp-chip--green',
+  uploaded: 'tp-chip--blue',
+}
+
+function initials(w) {
+  return `${(w?.givenName?.[0] || '').toUpperCase()}${(w?.familyName?.[0] || '').toUpperCase()}`
+}
+
+function firstName(w) {
+  return w?.preferredName || w?.givenName || (w?.displayName || '').split(' ')[0] || ''
+}
+
+function byNewest(a, b) {
+  return new Date(b.created_at || 0) - new Date(a.created_at || 0)
+}
+
+// Portal documents for the club, folded per person, so the staff list can show
+// a count and a "Drafts" filter. Best effort: if it fails the list simply goes
+// without counts. Keyed by Paychex worker id, with the employee name as a
+// fallback for older documents filed before worker ids were stored.
+function useDocSummary(locationSlug, enabled, reloadKey) {
+  const [summary, setSummary] = useState(null)
+
+  useEffect(() => {
+    if (!enabled || !locationSlug) { setSummary(null); return }
+    let alive = true
+    getHRDocuments({ location_slug: locationSlug, limit: 200 })
+      .then(rows => {
+        if (!alive) return
+        const byWorker = {}
+        const byName = {}
+        for (const d of (Array.isArray(rows) ? rows : [])) {
+          const add = (map, key) => {
+            if (!key) return
+            const s = map[key] || (map[key] = { count: 0, drafts: 0, latest: null })
+            s.count += 1
+            if (d.status === 'draft') s.drafts += 1
+            if (!s.latest || byNewest(d, s.latest) < 0) s.latest = d
+          }
+          if (d.worker_id) add(byWorker, d.worker_id)
+          else add(byName, (d.employee_name || '').trim().toLowerCase())
+        }
+        setSummary({ byWorker, byName })
+      })
+      .catch(() => { if (alive) setSummary(null) })
+    return () => { alive = false }
+  }, [locationSlug, enabled, reloadKey])
+
+  const forWorker = useCallback(w => {
+    if (!summary) return null
+    const a = summary.byWorker[w.workerId]
+    const b = summary.byName[(w.displayName || '').trim().toLowerCase()]
+    if (!a && !b) return { count: 0, drafts: 0, latest: null }
+    if (!a || !b) return a || b
+    return {
+      count: a.count + b.count,
+      drafts: a.drafts + b.drafts,
+      latest: byNewest(a.latest, b.latest) <= 0 ? a.latest : b.latest,
+    }
+  }, [summary])
+
+  return { known: !!summary, forWorker }
+}
+
+// ---------------------------------------------------------------------------
+// Staff list (left column)
+// ---------------------------------------------------------------------------
+function StaffList({
+  workers, loading, error, needsLocationPick, onRetry, onRefresh,
+  statusFilter, onStatusFilter, selectedId, onSelect, docs,
+}) {
+  const [search, setSearch] = useState('')
+  const [draftsOnly, setDraftsOnly] = useState(false)
+
+  const searched = workers.filter(w => {
+    if (!search) return true
+    const q = search.toLowerCase()
+    return w.displayName.toLowerCase().includes(q) ||
+           w.employeeId?.toLowerCase().includes(q) ||
+           (w.preferredName && w.preferredName.toLowerCase().includes(q))
+  })
+  const draftCount = docs.known ? workers.filter(w => docs.forWorker(w)?.drafts > 0).length : 0
+  const filtered = draftsOnly && docs.known
+    ? searched.filter(w => docs.forWorker(w)?.drafts > 0)
+    : searched
+
+  return (
+    <div className="tp-card hr-staff">
+      <div className="hr-staff__top">
+        <div className="hr-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
+          </svg>
+          <input
+            type="text"
+            className="tp-input"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            placeholder="Search staff"
+            aria-label="Search staff"
+            disabled={needsLocationPick}
+          />
+        </div>
+        {!needsLocationPick && (
+          <div className="hr-filters">
+            <div className="tp-seg" role="group" aria-label="Employment status">
+              {[{ value: 'ACTIVE', label: 'Active' }, { value: 'INACTIVE', label: 'Inactive' }].map(opt => (
+                <button key={opt.value} type="button" className={statusFilter === opt.value ? 'is-on' : ''}
+                  aria-pressed={statusFilter === opt.value} onClick={() => onStatusFilter(opt.value)}>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {docs.known && draftCount > 0 && (
+              <button type="button" aria-pressed={draftsOnly}
+                className={`hr-qchip${draftsOnly ? ' is-on' : ''}`} onClick={() => setDraftsOnly(v => !v)}>
+                Drafts <span>{draftCount}</span>
+              </button>
+            )}
+          </div>
+        )}
+        {!needsLocationPick && !loading && !error && (
+          <div className="hr-staff__meta">
+            <span>{filtered.length} employee{filtered.length !== 1 ? 's' : ''}</span>
+            <button type="button" onClick={onRefresh} title="Bypass cache and refetch from Paychex">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+              </svg>
+              Refresh
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="hr-staff__list">
+        {needsLocationPick ? (
+          <div className="tp-empty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="hr-empty__icon" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+            </svg>
+            <p className="hr-empty__t">Select a location to begin</p>
+            <p>Choose a club at the top right to see its staff</p>
+          </div>
+        ) : loading ? (
+          <p className="loading-card mx-auto block my-6">Loading employees from Paychex...</p>
+        ) : error ? (
+          <div className="tp-empty">
+            <p className="hr-error">{error}</p>
+            <button type="button" onClick={onRetry} className="tp-btn tp-btn--red">Retry</button>
+          </div>
+        ) : filtered.length === 0 ? (
+          <p className="tp-empty">No employees found</p>
+        ) : (
+          filtered.map(w => {
+            const s = docs.forWorker(w)
+            const sel = selectedId === w.workerId
+            return (
+              <button
+                key={w.workerId}
+                type="button"
+                onClick={() => onSelect(w)}
+                className={`hr-row${sel ? ' is-sel' : ''}`}
+                aria-current={sel ? 'true' : undefined}
+              >
+                <span className="tp-av">{initials(w)}</span>
+                <span className="hr-row__t">
+                  <b>{w.displayName}</b>
+                  <small>
+                    {[w.employeeId && `ID ${w.employeeId}`, w.hireDate && `Hired ${formatDate(w.hireDate)}`].filter(Boolean).join(' · ') || w.email || '\u00a0'}
+                  </small>
+                </span>
+                {s && (
+                  <span className={`tp-chip ${s.drafts > 0 ? 'tp-chip--amber' : 'tp-chip--grey'}`}
+                    title={`${s.count} portal document${s.count !== 1 ? 's' : ''}${s.drafts ? `, ${s.drafts} draft${s.drafts !== 1 ? 's' : ''}` : ''}`}>
+                    {s.count}
+                  </span>
+                )}
+              </button>
+            )
+          })
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Employee header (right column)
+// ---------------------------------------------------------------------------
+function WorkerHeader({ worker, action }) {
+  const meta = [
+    worker.employeeId && `ID ${worker.employeeId}`,
+    worker.hireDate && `Hired ${formatDate(worker.hireDate)}`,
+    worker.email,
+  ].filter(Boolean)
+  return (
+    <div className="tp-card hr-who">
+      <span className="tp-av hr-who__av">{initials(worker)}</span>
+      <div className="hr-who__t">
+        <b>{worker.displayName}</b>
+        {meta.length > 0 && <div>{meta.join(' · ')}</div>}
+      </div>
+      {action}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Worker file — timeline of portal docs, Paychex docs, uploaded files.
+// Documents are view only; files can be uploaded.
+// ---------------------------------------------------------------------------
+function WorkerFile({ worker, locationSlug, onNew }) {
   const [paychexDocs, setPaychexDocs] = useState([])
   const [localDocs, setLocalDocs] = useState([])
   const [uploadedFiles, setUploadedFiles] = useState([])
@@ -604,253 +628,286 @@ function WorkerDocuments({ worker, locationSlug }) {
 
   useEffect(() => { fetchDocs() }, [fetchDocs])
 
+  const timeline = [...localDocs].sort(byNewest)
+
   return (
-    <div className="space-y-4">
-      {/* Worker header */}
-      <div className="bg-surface border border-border rounded-xl p-4 flex items-center gap-4">
-        <div className="w-12 h-12 rounded-full bg-wcs-red/10 flex items-center justify-center shrink-0">
-          <span className="text-lg font-bold text-wcs-red">
-            {(worker.givenName?.[0] || '').toUpperCase()}{(worker.familyName?.[0] || '').toUpperCase()}
-          </span>
-        </div>
-        <div>
-          <p className="text-base font-bold text-text-primary">{worker.displayName}</p>
-          <div className="flex items-center gap-3 mt-0.5 text-xs text-text-muted">
-            {worker.employeeId && <span>ID: {worker.employeeId}</span>}
-            {worker.email && <span>{worker.email}</span>}
-            {worker.hireDate && <span>Hired {formatDate(worker.hireDate)}</span>}
-          </div>
-        </div>
-      </div>
+    <div className="hr-file">
+      <WorkerHeader
+        worker={worker}
+        action={
+          <button type="button" className="tp-btn tp-btn--red" onClick={onNew}>
+            + New for {firstName(worker)}
+          </button>
+        }
+      />
 
       {loading ? (
         <p className="loading-card mx-auto block my-6">Loading documents...</p>
       ) : error ? (
-        <div className="bg-surface border border-border rounded-xl px-6 py-8 text-center">
-          <p className="text-sm text-red-600 mb-3">{error}</p>
-          <button onClick={fetchDocs} className="px-4 py-2 text-xs font-semibold rounded-lg bg-wcs-red text-white hover:bg-wcs-red/90 transition-colors">Retry</button>
+        <div className="tp-card tp-empty">
+          <p className="hr-error">{error}</p>
+          <button type="button" onClick={fetchDocs} className="tp-btn tp-btn--red">Retry</button>
         </div>
       ) : (
-        <>
-          {paychexDocs.length > 0 && (
-            <div>
-              <h3 className="inline-block bg-surface border border-border rounded-full px-3 py-1 text-xs font-semibold text-text-muted uppercase tracking-wider mb-2">Paychex Documents</h3>
-              <div className="space-y-2">
-                {paychexDocs.map((doc, i) => (
-                  <div key={doc.docId || i} className="bg-surface border border-border rounded-xl px-4 py-3 flex items-center gap-3">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-5 h-5 text-blue-500 shrink-0">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
-                    </svg>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-text-primary truncate">
-                        {doc.name || `Document ${i + 1}`}
-                      </p>
-                      {doc.effectiveDate && <p className="text-[11px] text-text-muted">{formatDate(doc.effectiveDate)}</p>}
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200">Paychex</span>
-                  </div>
-                ))}
+        <div className="hr-file__grid">
+          <div className="hr-file__main">
+            <section className="tp-card hr-sec">
+              <div className="hr-sec__h">
+                <span className="tp-lab">File timeline</span>
+                {timeline.length > 0 && <span className="tp-chip tp-chip--grey">{timeline.length}</span>}
               </div>
-            </div>
-          )}
-
-          <div>
-            <h3 className="inline-block bg-surface border border-border rounded-full px-3 py-1 text-xs font-semibold text-text-muted uppercase tracking-wider mb-2">
-              Portal Documents {localDocs.length > 0 && `(${localDocs.length})`}
-            </h3>
-            {localDocs.length === 0 ? (
-              <p className="text-center text-text-muted text-sm py-6 bg-surface border border-border rounded-xl">No portal documents for this employee</p>
-            ) : (
-              <div className="space-y-2">
-                {localDocs.map(doc => {
-                  const isExpanded = expandedId === doc.id
-                  const reasonColor = REASON_COLORS[doc.reason] || REASON_COLORS.verbal_warning
-                  const statusColor = STATUS_COLORS[doc.status] || STATUS_COLORS.draft
-                  return (
-                    <div key={doc.id} className="bg-surface border border-border rounded-xl overflow-hidden">
-                      <button
-                        onClick={() => setExpandedId(isExpanded ? null : doc.id)}
-                        className="w-full px-4 py-3 flex items-center gap-3 text-left hover:bg-bg/50 transition-colors"
-                      >
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium border ${reasonColor}`}>
+              {timeline.length === 0 ? (
+                <p className="hr-none">No portal documents for this employee</p>
+              ) : (
+                <ol className="hr-tl">
+                  {timeline.map(doc => {
+                    const isExpanded = expandedId === doc.id
+                    return (
+                      <li key={doc.id} className={`hr-tl__item hr-tl__item--${doc.reason}`}>
+                        <span className="hr-tl__dot" aria-hidden="true" />
+                        <button
+                          type="button"
+                          className="hr-tl__head"
+                          aria-expanded={isExpanded}
+                          onClick={() => setExpandedId(isExpanded ? null : doc.id)}
+                        >
+                          <span className="hr-tl__chips">
+                            <span className={`tp-chip ${REASON_CHIP[doc.reason] || 'tp-chip--amber'}`}>
                               {REASON_LABELS[doc.reason] || doc.reason}
                             </span>
-                            <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium border ${statusColor}`}>
+                            <span className={`tp-chip ${STATUS_CHIP[doc.status] || 'tp-chip--grey'}`}>
                               {STATUS_LABELS[doc.status] || doc.status}
                             </span>
-                          </div>
-                          {doc.short_reason && <p className="text-xs text-text-muted mt-1">{doc.short_reason}</p>}
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="text-xs text-text-muted">{formatDate(doc.created_at)}</p>
-                          <p className="text-xs text-text-muted">{doc.manager_name || ''}</p>
-                        </div>
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`w-4 h-4 text-text-muted transition-transform ${isExpanded ? 'rotate-180' : ''}`}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="m19 9-7 7-7-7" />
-                        </svg>
-                      </button>
+                            <span className="hr-tl__date">{formatDate(doc.created_at)}</span>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+                              className={`hr-tl__chev${isExpanded ? ' is-open' : ''}`} aria-hidden="true">
+                              <path strokeLinecap="round" strokeLinejoin="round" d="m19 9-7 7-7-7" />
+                            </svg>
+                          </span>
+                          {(doc.short_reason || doc.manager_name) && (
+                            <span className="hr-tl__sub">
+                              {doc.short_reason}
+                              {doc.short_reason && doc.manager_name && ' · '}
+                              {doc.manager_name && <em>by {doc.manager_name}</em>}
+                            </span>
+                          )}
+                        </button>
 
-                      {isExpanded && (
-                        <div className="border-t border-border px-4 py-4">
-                          <DocumentPreview
-                            employeeName={doc.employee_name}
-                            reason={doc.reason}
-                            shortReason={doc.short_reason}
-                            description={doc.body || doc.description}
-                            actionPlan={doc.action_plan}
-                            managerName={doc.manager_name}
-                            managerSignature={doc.manager_signature}
-                            employeeSignature={doc.employee_signature}
-                            date={formatDate(doc.created_at)}
-                          />
-                          <div className="mt-4">
-                            <DownloadPdfButton doc={doc} />
+                        {isExpanded && (
+                          <div className="hr-tl__body">
+                            <DocumentPreview
+                              employeeName={doc.employee_name}
+                              reason={doc.reason}
+                              shortReason={doc.short_reason}
+                              description={doc.body || doc.description}
+                              actionPlan={doc.action_plan}
+                              managerName={doc.manager_name}
+                              managerSignature={doc.manager_signature}
+                              employeeSignature={doc.employee_signature}
+                              date={formatDate(doc.created_at)}
+                            />
+                            <div className="mt-4">
+                              <DownloadPdfButton doc={doc} />
+                            </div>
                           </div>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            )}
+                        )}
+                      </li>
+                    )
+                  })}
+                </ol>
+              )}
+            </section>
+
+            <HRUploadedFiles
+              worker={worker}
+              locationSlug={locationSlug}
+              files={uploadedFiles}
+              onUploaded={row => setUploadedFiles(prev => [row, ...prev])}
+            />
           </div>
 
-          <HRUploadedFiles
-            worker={worker}
-            locationSlug={locationSlug}
-            files={uploadedFiles}
-            onUploaded={row => setUploadedFiles(prev => [row, ...prev])}
-          />
+          <section className="tp-card hr-sec hr-file__side">
+            <div className="hr-sec__h"><span className="tp-lab">Paychex documents</span></div>
+            {paychexDocs.length === 0 ? (
+              <p className="hr-none">Nothing on file in Paychex</p>
+            ) : (
+              <ul className="hr-px">
+                {paychexDocs.map((doc, i) => (
+                  <li key={doc.docId || i}>
+                    <span className="hr-px__ic" aria-hidden="true">PDF</span>
+                    <span className="hr-px__t">
+                      <b>{doc.name || `Document ${i + 1}`}</b>
+                      {doc.effectiveDate && <small>{formatDate(doc.effectiveDate)}</small>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+      )}
 
-          {paychexDocs.length === 0 && localDocs.length === 0 && uploadedFiles.length === 0 && (
-            <p className="empty-card mx-auto block my-6">No documents found for this employee</p>
-          )}
-        </>
+      {!loading && !error && paychexDocs.length === 0 && localDocs.length === 0 && uploadedFiles.length === 0 && (
+        <p className="empty-card mx-auto block my-6">No documents found for this employee</p>
       )}
     </div>
   )
 }
 
 // ---------------------------------------------------------------------------
-// Main HR View
+// Main HR View — one screen: staff on the left, the chosen person's file on
+// the right. A new document is always started from that person's file.
 // ---------------------------------------------------------------------------
-export default function HRView({ user, onBack }) {
-  // Navigation: landing | submit-pick | submit-form | list | worker-detail
-  const [view, setView] = useState('landing')
+// The shell's own crumb/close leaves the tool, as with the other tool pages,
+// so the caller's onBack isn't drawn here.
+export default function HRView({ user }) {
+  const [workers, setWorkers] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+  const [locationSlug, setLocationSlug] = useState('')
+  const [locations, setLocations] = useState([])
+  const [statusFilter, setStatusFilter] = useState('ACTIVE')
   const [selectedWorker, setSelectedWorker] = useState(null)
-  const [currentLocation, setCurrentLocation] = useState('')
+  // 'file' shows the person's documents, 'new' the submit form for them.
+  const [mode, setMode] = useState('file')
+  const [fileKey, setFileKey] = useState(0)
+  const rightRef = useRef(null)
 
-  const backToLanding = () => { setView('landing'); setSelectedWorker(null) }
+  const canSeeAll = ROLE_LEVELS[user?.staff?.role] >= ROLE_LEVELS.corporate
 
-  // Back handler logic
-  let currentBackHandler = onBack
-  let backLabel = 'Back to Portal'
-  if (view === 'submit-pick' || view === 'list') {
-    currentBackHandler = backToLanding
-    backLabel = 'Back'
-  } else if (view === 'submit-form') {
-    currentBackHandler = () => { setView('submit-pick'); setSelectedWorker(null) }
-    backLabel = 'Back'
-  } else if (view === 'worker-detail') {
-    currentBackHandler = () => { setView('list'); setSelectedWorker(null) }
-    backLabel = 'Back'
+  // Everyone asks: the route now answers with the clubs the caller may
+  // actually choose between — every club for corporate+, their own
+  // assignments below that. A manager over one club gets one back and never
+  // sees a picker; a manager over two finally gets to switch.
+  useEffect(() => {
+    getPaychexLocations()
+      .then(res => setLocations(res.locations || []))
+      .catch(() => {})
+  }, [])
+
+  const needsLocationPick = canSeeAll && !locationSlug
+
+  const fetchWorkers = useCallback(async ({ refresh = false } = {}) => {
+    if (needsLocationPick) {
+      setLoading(false)
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await getPaychexWorkers(
+        locationSlug || undefined,
+        statusFilter,
+        { refresh },
+      )
+      setWorkers(res.workers || [])
+      if (!locationSlug && res.location) setLocationSlug(res.location)
+    } catch (err) {
+      setError(err.message || 'Failed to load employees')
+    } finally {
+      setLoading(false)
+    }
+  }, [locationSlug, canSeeAll, needsLocationPick, statusFilter])
+
+  useEffect(() => { fetchWorkers() }, [fetchWorkers])
+
+  const docs = useDocSummary(locationSlug, !needsLocationPick, fileKey)
+
+  function pickLocation(slug) {
+    if (slug === locationSlug) return
+    setLocationSlug(slug)
+    setSelectedWorker(null)
+    setMode('file')
   }
 
+  function selectWorker(w) {
+    setSelectedWorker(w)
+    setMode('file')
+    // Stacked layout: bring the file into view under the list.
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      requestAnimationFrame(() => rightRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    }
+  }
+
+  // Leaving the form goes back to the file, freshly loaded.
+  function backToFile() {
+    setMode('file')
+    setFileKey(k => k + 1)
+  }
+
+  const clubPicker = locations.length > 1 ? (
+    <label className="hr-club">
+      <span className="sr-only">Club</span>
+      <select
+        className="tp-input"
+        value={locationSlug}
+        onChange={e => pickLocation(e.target.value)}
+      >
+        {!locationSlug && <option value="" disabled>Choose a club</option>}
+        {locations.map(loc => (
+          <option key={loc.slug} value={loc.slug}>{loc.name}</option>
+        ))}
+      </select>
+    </label>
+  ) : null
+
   return (
-    <div className="w-full max-w-3xl mx-auto px-8 pb-12">
-      {/* Header card */}
-      <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-6">
-        <div className="flex items-center gap-3">
-          {view !== 'landing' && (
-            <button
-              onClick={currentBackHandler}
-              className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border bg-bg text-text-muted hover:text-text-primary hover:border-text-muted transition-colors"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3 h-3">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-              </svg>
-              Back
-            </button>
+    <ToolPage
+      className="hr"
+      eyebrow="Employee files"
+      title="HR documents"
+      actions={clubPicker}
+    >
+      <div className="hr-grid">
+        <StaffList
+          workers={workers}
+          loading={loading}
+          error={error}
+          needsLocationPick={needsLocationPick}
+          onRetry={() => fetchWorkers()}
+          onRefresh={() => fetchWorkers({ refresh: true })}
+          statusFilter={statusFilter}
+          onStatusFilter={setStatusFilter}
+          selectedId={selectedWorker?.workerId}
+          onSelect={selectWorker}
+          docs={docs}
+        />
+
+        <div className="hr-right" ref={rightRef}>
+          {!selectedWorker ? (
+            <div className="tp-card hr-pick">
+              <span className="hr-pick__ic" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
+                </svg>
+              </span>
+              <b>Pick someone to see their file</b>
+              <p>Choose a team member on the left to see their coaching, warnings and Paychex documents, or to start a new one.</p>
+            </div>
+          ) : mode === 'new' ? (
+            <div className="hr-new">
+              <button type="button" className="tp-back" onClick={backToFile}>
+                &larr; Back to {firstName(selectedWorker)}&rsquo;s file
+              </button>
+              <SubmitDocumentForm
+                key={selectedWorker.workerId}
+                worker={selectedWorker}
+                user={user}
+                locationSlug={locationSlug}
+                onBack={backToFile}
+                onSuccess={() => { setSelectedWorker(null); setMode('file'); setFileKey(k => k + 1) }}
+              />
+            </div>
+          ) : (
+            <WorkerFile
+              key={`${selectedWorker.workerId}-${fileKey}`}
+              worker={selectedWorker}
+              locationSlug={locationSlug}
+              onNew={() => setMode('new')}
+            />
           )}
-          <h2 className="text-lg font-bold text-text-primary">HR Documents</h2>
         </div>
       </div>
-
-      {/* Landing — two tiles */}
-      {view === 'landing' && (
-        <div className="grid grid-cols-2 gap-6">
-          <button
-            onClick={() => setView('submit-pick')}
-            className="group flex flex-col items-center justify-center gap-4 rounded-[14px] bg-surface border border-border p-10 min-h-[200px] cursor-pointer transition-all duration-200 hover:-translate-y-[1px] hover:shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
-          >
-            <div className="flex items-center justify-center w-16 h-16 rounded-full bg-bg group-hover:bg-wcs-red/10 transition-all duration-200">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-8 h-8 text-wcs-red">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 0 0 2.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 0 0-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75 2.25 2.25 0 0 0-.1-.664m-5.8 0A2.251 2.251 0 0 1 13.5 2.25H15a2.25 2.25 0 0 1 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25ZM6.75 12h.008v.008H6.75V12Zm0 3h.008v.008H6.75V15Zm0 3h.008v.008H6.75V18Z" />
-              </svg>
-            </div>
-            <div className="text-center">
-              <span className="block text-lg font-semibold text-text-primary">Submit Document</span>
-              <span className="block text-xs font-medium text-tile-sub uppercase tracking-[0.8px] mt-1">Create New</span>
-            </div>
-          </button>
-
-          <button
-            onClick={() => setView('list')}
-            className="group flex flex-col items-center justify-center gap-4 rounded-[14px] bg-surface border border-border p-10 min-h-[200px] cursor-pointer transition-all duration-200 hover:-translate-y-[1px] hover:shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
-          >
-            <div className="flex items-center justify-center w-16 h-16 rounded-full bg-bg group-hover:bg-wcs-red/10 transition-all duration-200">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-8 h-8 text-wcs-red">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19.128a9.38 9.38 0 0 0 2.625.372 9.337 9.337 0 0 0 4.121-.952 4.125 4.125 0 0 0-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 0 1 8.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0 1 11.964-3.07M12 6.375a3.375 3.375 0 1 1-6.75 0 3.375 3.375 0 0 1 6.75 0Zm8.25 2.25a2.625 2.625 0 1 1-5.25 0 2.625 2.625 0 0 1 5.25 0Z" />
-              </svg>
-            </div>
-            <div className="text-center">
-              <span className="block text-lg font-semibold text-text-primary">View Documents</span>
-              <span className="block text-xs font-medium text-tile-sub uppercase tracking-[0.8px] mt-1">Employee Files</span>
-            </div>
-          </button>
-        </div>
-      )}
-
-      {/* Submit — Step 1: Pick employee */}
-      {view === 'submit-pick' && (
-        <div>
-          <div className="bg-surface border border-border rounded-xl px-4 py-3 mb-4">
-            <p className="text-sm text-text-primary">Select an employee to create a document for:</p>
-          </div>
-          <WorkerList
-            user={user}
-            onSelectWorker={w => { setSelectedWorker(w); setView('submit-form') }}
-            onLocationChange={setCurrentLocation}
-          />
-        </div>
-      )}
-
-      {/* Submit — Step 2: Fill form */}
-      {view === 'submit-form' && selectedWorker && (
-        <SubmitDocumentForm
-          worker={selectedWorker}
-          user={user}
-          locationSlug={currentLocation}
-          onBack={backToLanding}
-          onSuccess={() => { setSelectedWorker(null); setView('submit-pick') }}
-        />
-      )}
-
-      {/* View Docs — Worker list */}
-      {view === 'list' && (
-        <WorkerList
-          user={user}
-          onSelectWorker={w => { setSelectedWorker(w); setView('worker-detail') }}
-          onLocationChange={setCurrentLocation}
-        />
-      )}
-
-      {/* View Docs — Worker detail */}
-      {view === 'worker-detail' && selectedWorker && (
-        <WorkerDocuments worker={selectedWorker} locationSlug={currentLocation} />
-      )}
-    </div>
+    </ToolPage>
   )
 }
