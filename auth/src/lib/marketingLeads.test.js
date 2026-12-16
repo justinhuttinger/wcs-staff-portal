@@ -98,3 +98,23 @@ test('emailStats builds the funnel from GHL delivery statuses', () => {
   assert.equal(s.bounced, 1); assert.equal(s.unsubscribed, 1); assert.equal(s.skipped, 1)
   assert.equal(s.open_rate, 2 / 3)
 })
+
+test('summarizeVip counts redeemed passes and joins apart from leads', () => {
+  const { summarizeVip } = require('./marketingLeads')
+  const rows = [
+    { lead_day: '2026-11-02', club: 'salem', stage_position: 0, status: 'open' },
+    { lead_day: '2026-11-02', club: 'salem', stage_position: 1, status: 'won' },
+    { lead_day: '2026-11-03', club: 'eugene', stage_position: 1, status: 'open' },
+  ]
+  const v = summarizeVip(rows, [rows[0]], { start: '2026-11-01', end: '2026-11-03' })
+  assert.equal(v.leads, 3); assert.equal(v.redeemed, 2); assert.equal(v.won, 1)
+  assert.equal(v.prev.leads, 1)
+  assert.equal(v.byClub[0].club, 'salem')
+  assert.deepEqual(v.daily.map(d => d.vip), [0, 2, 1])
+})
+
+test('renderSubject fills merge fields as plain text', () => {
+  const { renderSubject } = require('./marketingLeads')
+  assert.equal(renderSubject('Hey {{ first_name | there }}, {{club}} misses you', { first_name: '', club: 'Salem' }), 'Hey there, Salem misses you')
+  assert.equal(renderSubject('{{first_name}} & co', { first_name: 'Ana' }), 'Ana & co')
+})

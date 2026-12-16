@@ -13,8 +13,9 @@ import MarketingCalendar from './MarketingCalendar'
 import CopyGenerator from './CopyGenerator'
 import MetaAdsManager from './MetaAdsManager'
 import EmailMarketing from './EmailMarketing'
-import MarketingAdmin from './MarketingAdmin'
-import { PageHeader, Tabs, useHubMeta } from './ui'
+import MarketingAdmin, { ADMIN_KEYS } from './MarketingAdmin'
+import { REPORT_KEYS } from './MarketingReporting'
+import { PageHeader, Tabs, useHubMeta, btnPrimary, btnGhost } from './ui'
 import { logEvent } from '../../lib/audit'
 
 // The Marketing instance: the same shell as the Operations portal (dark left
@@ -26,19 +27,20 @@ import { logEvent } from '../../lib/audit'
 // link (a tab inside the page) without a menu line of their own.
 const SECTIONS = [
   { key: 'home', label: 'Overview', icon: 'home' },
-  { key: 'ads', label: 'Ads Manager', icon: 'mega', subs: [{ key: 'ads/meta', label: 'Meta' }, { key: 'ads/meta-build', label: 'Meta: create & launch' }, { key: 'ads/google', label: 'Google' }] },
-  { key: 'reporting', label: 'Reporting', icon: 'reporting', subs: [{ key: 'reporting/leads', label: 'Leads' }, { key: 'reporting/website', label: 'Website leads' }, { key: 'reporting/webjoins', label: 'Web joins' }],
-    hidden: ['reporting/email', 'reporting/meta', 'reporting/google', 'reporting/spend'] },
+  { key: 'ads', label: 'Ads Manager', icon: 'mega', subs: [{ key: 'ads/meta', label: 'Meta' }, { key: 'ads/google', label: 'Google' }], hidden: ['ads/meta-build'] },
+  // Reporting opens its own report sidebar, like Operations reporting.
+  { key: 'reporting', label: 'Reporting', icon: 'reporting', hidden: REPORT_KEYS },
   { key: 'budget', label: 'Budget', icon: 'cash' },
   { key: 'calendar', label: 'Calendar', icon: 'calendar' },
   { key: 'email', label: 'Email', icon: 'mail' },
   { key: 'copy', label: 'Copy Generator', icon: 'pen' },
   { key: 'projects', label: 'Projects', icon: 'clipboard' },
   { key: 'needs', label: 'Needs List', icon: 'camera' },
-  { key: 'admin', label: 'Marketing Admin', icon: 'gear', subs: [{ key: 'admin/budget', label: 'Annual budget' }, { key: 'admin/plan', label: 'Monthly plan' }, { key: 'admin/categories', label: 'Categories' }, { key: 'admin/voice', label: 'Brand voice' }] },
 ]
-const ALL_KEYS = SECTIONS.flatMap(s => [s.key, ...(s.subs || []).map(x => x.key), ...(s.hidden || [])])
-const ADS_TABS = [{ key: 'ads/meta', label: 'Meta (Facebook & Instagram)' }, { key: 'ads/meta-build', label: 'Meta: create & launch' }, { key: 'ads/google', label: 'Google Ads' }]
+// Marketing Admin opens from the Admin button in the top bar, like ops Admin.
+const ADMIN = { key: 'admin', label: 'Marketing Admin' }
+const ALL_KEYS = [...SECTIONS.flatMap(s => [s.key, ...(s.subs || []).map(x => x.key), ...(s.hidden || [])]), ...ADMIN_KEYS]
+const ADS_TABS = [{ key: 'ads/meta', label: 'Meta (Facebook & Instagram)' }, { key: 'ads/google', label: 'Google Ads' }]
 
 function readSection() {
   const m = window.location.hash.match(/^#m\/([\w/-]+)/)
@@ -66,13 +68,13 @@ export default function MarketingInstance({ user, onSwitchInstance, onSignOut, o
   }, [collapsed])
 
   const go = (key) => {
-    const next = key === 'ads' ? 'ads/meta' : key === 'admin' ? 'admin/budget' : key
+    const next = key === 'ads' ? 'ads/meta' : key === 'reporting' ? 'reporting/leads' : key
     history.replaceState(null, '', window.location.pathname + window.location.search + '#m/' + next)
     setSection(next)
     window.scrollTo(0, 0)
   }
   const top = section.split('/')[0]
-  const current = SECTIONS.find(s => s.key === top)
+  const current = top === 'admin' ? ADMIN : SECTIONS.find(s => s.key === top)
   const sub = current?.subs?.find(x => x.key === section)
 
   return (
@@ -120,6 +122,7 @@ export default function MarketingInstance({ user, onSwitchInstance, onSignOut, o
           {sub && <><span className="shell-crumbs__sep" aria-hidden="true">›</span><span aria-current="page">{sub.label}</span></>}
         </nav>
         <div className="shell-top__right">
+          <button type="button" onClick={() => go('admin')} className="shell-btn" aria-current={top === 'admin' ? 'page' : undefined}>Admin</button>
           <InstanceSwitcher staff={user?.staff} current="marketing" onChange={onSwitchInstance} />
           <UserMenu name={user?.staff?.display_name || user?.staff?.email} variant="press" onProfile={onProfile} onSignOut={onSignOut} />
         </div>
@@ -129,17 +132,24 @@ export default function MarketingInstance({ user, onSwitchInstance, onSignOut, o
         {section === 'home' && <MarketingOverview go={go} userName={user?.staff?.first_name || (user?.staff?.display_name || '').split(' ')[0]} />}
         {top === 'ads' && (
           <>
-            <PageHeader title="Ads Manager" sub="Run Meta and Google from one place">
-              <Tabs value={section} onChange={go} tabs={ADS_TABS} />
-            </PageHeader>
+            {section === 'ads/meta-build' ? (
+              <PageHeader title="Create a Meta campaign" sub="Build and launch a new campaign, ad set and ad">
+                <button type="button" className={btnGhost} onClick={() => go('ads/meta')}>← Back to Meta Ads Manager</button>
+              </PageHeader>
+            ) : (
+              <PageHeader title="Ads Manager" sub="Run Meta and Google from one place">
+                {section === 'ads/meta' && <button type="button" className={btnPrimary} onClick={() => go('ads/meta-build')}>+ Create campaign</button>}
+                <Tabs value={section} onChange={go} tabs={ADS_TABS} />
+              </PageHeader>
+            )}
             {section === 'ads/meta' && <MetaAdsManager />}
             {section === 'ads/meta-build' && <div className="marketing-embed"><AdsManagerView onBack={() => go('ads/meta')} /></div>}
             {section === 'ads/google' && <GoogleAdsView meta={meta} />}
           </>
         )}
-        {top === 'reporting' && <MarketingReporting key={section} initialTab={section.split('/')[1]} />}
+        {top === 'reporting' && <MarketingReporting report={section.split('/')[1]} go={go} />}
         {section === 'budget' && <BudgetView go={go} />}
-        {section === 'email' && <EmailMarketing />}
+        {section === 'email' && <EmailMarketing go={go} />}
         {top === 'admin' && <MarketingAdmin section={section} go={go} />}
         {section === 'calendar' && <MarketingCalendar />}
         {section === 'copy' && <CopyGenerator />}

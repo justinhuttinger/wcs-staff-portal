@@ -11,7 +11,8 @@
 const { supabaseAdmin } = require('./supabase')
 const { ghlFetch, sleep } = require('./ghlClient')
 const { CLUBS, envFor } = require('../config/clubs')
-const { renderEmail, emailStats } = require('../lib/marketingLeads')
+const { renderEmail, renderSubject, emailStats } = require('../lib/marketingLeads')
+const clubLabel = slug => CLUBS.find(c => c.slug === slug)?.name || ''
 
 const CONVERSATIONS_VERSION = '2021-04-15'
 const CONTACTS_VERSION = '2021-07-28'
@@ -40,29 +41,25 @@ function audienceArgs(a = {}) {
     p_tags_any: clean(a.tags_any),
     p_tags_none: clean(a.tags_none),
     p_created_after: /^\d{4}-\d{2}-\d{2}$/.test(a.created_after || '') ? a.created_after : null,
+    p_fields: cleanFields(a.fields),
   }
 }
 
-// Count and a few examples, without saving anything.
+// Custom-field conditions: [{ name, op, value }], matched by field name.
+const FIELD_OPS = ['is', 'is_not', 'contains', 'set', 'not_set']
+function cleanFields(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 10)
+    .map(f => ({ name: String(f?.name || '').trim().slice(0, 120), op: FIELD_OPS.includes(f?.op) ? f.op : 'is', value: String(f?.value ?? '').trim().slice(0, 200) }))
+    .filter(f => f.name && (f.op === 'set' || f.op === 'not_set' || f.value))
+}
+
+// Count, per-club split and a few examples, worked out in the database.
 async function previewAudience(audience) {
   const args = audienceArgs(audience)
   if (!args.p_clubs.length) return { count: 0, byClub: {}, sample: [] }
-  const rows = await allAudienceRows(args)
-  const byClub = {}
-  for (const r of rows) byClub[r.location_slug] = (byClub[r.location_slug] || 0) + 1
-  return { count: rows.length, byClub, sample: rows.slice(0, 8).map(r => ({ email: r.email, first_name: r.first_name, club: r.location_slug })) }
-}
-
-async function allAudienceRows(args) {
-  const out = []
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabaseAdmin.rpc('mkt_email_audience', args).range(from, from + 999)
-    if (error) throw error
-    out.push(...(data || []))
-    if (!data || data.length < 1000) break
-    if (out.length > 200000) break
-  }
-  return out
+  const { data, error } = await supabaseAdmin.rpc('mkt_email_audience_preview', args)
+  if (error) throw error
+  return data || { count: 0, byClub: {}, sample: [] }
 }
 
 // Resolve the audience into recipient rows. Re-running replaces the queue.
@@ -76,14 +73,9 @@ async function buildAudience(sendId) {
     if (!args.p_clubs.length) throw Object.assign(new Error('Pick at least one club'), { status: 400 })
     const missing = args.p_clubs.filter(s => !creds(s))
     if (missing.length) throw Object.assign(new Error(`No GoHighLevel key for: ${missing.join(', ')}`), { status: 412 })
-    const rows = await allAudienceRows(args)
-    await supabaseAdmin.from('mkt_email_recipients').delete().eq('send_id', sendId).eq('status', 'queued')
-    for (let i = 0; i < rows.length; i += 1000) {
-      const chunk = rows.slice(i, i + 1000).map(r => ({ send_id: sendId, location_slug: r.location_slug, contact_id: r.contact_id, email: r.email, first_name: r.first_name }))
-      const { error: insErr } = await supabaseAdmin.from('mkt_email_recipients').upsert(chunk, { onConflict: 'send_id,email', ignoreDuplicates: true })
-      if (insErr) throw insErr
-    }
-    const { count } = await supabaseAdmin.from('mkt_email_recipients').select('id', { count: 'exact', head: true }).eq('send_id', sendId)
+    // One statement in the database: clears the queue and inserts the audience.
+    const { data: count, error: buildErr } = await supabaseAdmin.rpc('mkt_email_build', { p_send: sendId, ...args })
+    if (buildErr) throw buildErr
     await supabaseAdmin.from('mkt_email_sends').update({ status: 'ready', recipients_count: count || 0, built_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq('id', sendId)
     return { count: count || 0 }
   } catch (e) {
@@ -109,8 +101,9 @@ async function sendTest({ slug, email, send }) {
   const found = await ghlFetch(`/contacts/search/duplicate?locationId=${encodeURIComponent(c.locationId)}&email=${encodeURIComponent(String(email).toLowerCase().trim())}`, c.key, { version: CONTACTS_VERSION })
   const contact = found?.contact
   if (!contact) throw Object.assign(new Error(`${email} isn't a contact in ${c.name}'s GoHighLevel. Add it there first, or pick another club.`), { status: 404 })
-  const html = renderEmail(send, { first_name: contact.firstName || contact.first_name, email }, unsubscribeUrl('00000000-0000-0000-0000-000000000000'))
-  const r = await sendOne({ slug, contactId: contact.id, subject: '[Test] ' + send.subject, html, fromEmail: send.from_email })
+  const vars = { first_name: contact.firstName || contact.first_name, email, club: clubLabel(slug) }
+  const html = renderEmail(send, vars, unsubscribeUrl('00000000-0000-0000-0000-000000000000'))
+  const r = await sendOne({ slug, contactId: contact.id, subject: '[Test] ' + renderSubject(send.subject, vars), html, fromEmail: send.from_email })
   return { messageId: r.messageId || r.emailMessageId || null }
 }
 
@@ -163,9 +156,10 @@ async function sendBatch(send) {
       const { data: cur } = await supabaseAdmin.from('mkt_email_sends').select('status').eq('id', send.id).single()
       if (cur?.status !== 'sending') break
     }
-    const html = renderEmail(send, { first_name: r.first_name, email: r.email }, unsubscribeUrl(r.unsub_token))
+    const vars = { first_name: r.first_name, email: r.email, club: clubLabel(r.location_slug) }
+    const html = renderEmail(send, vars, unsubscribeUrl(r.unsub_token))
     try {
-      const res = await sendOne({ slug: r.location_slug, contactId: r.contact_id, subject: send.subject, html, fromEmail: send.from_email })
+      const res = await sendOne({ slug: r.location_slug, contactId: r.contact_id, subject: renderSubject(send.subject, vars), html, fromEmail: send.from_email })
       await supabaseAdmin.from('mkt_email_recipients').update({
         status: 'sent', sent_at: new Date().toISOString(), error: null,
         message_id: res.messageId || res.emailMessageId || null, conversation_id: res.conversationId || null,
@@ -268,6 +262,6 @@ function startEmailWorker() {
 }
 
 module.exports = {
-  creds, previewAudience, buildAudience, sendTest, tick, syncStats, statsFor, unsubscribe,
+  creds, cleanFields, FIELD_OPS, previewAudience, buildAudience, sendTest, tick, syncStats, statsFor, unsubscribe,
   startEmailWorker, unsubscribeUrl,
 }

@@ -97,7 +97,9 @@ async function levelRows({ level, start, end, campaignId, adsetId }) {
         ...(filtering.length ? { filtering } : {}),
       }, token),
       fetchAll(`/${accountId}/insights`, {
-        level, fields: `${L.idField},${L.nameField},campaign_id,campaign_name,adset_id,adset_name,${INSIGHT_FIELDS}`,
+        // Meta rejects a field named twice, and campaign_id/adset_id are both the
+        // level's own id and a parent id, so the list is de-duplicated.
+        level, fields: [...new Set([L.idField, L.nameField, 'campaign_id', 'campaign_name', 'adset_id', 'adset_name', ...INSIGHT_FIELDS.split(',')])].join(','),
         time_range: { since: start, until: end }, limit: 500,
         ...(filtering.length ? { filtering } : {}),
       }, token),

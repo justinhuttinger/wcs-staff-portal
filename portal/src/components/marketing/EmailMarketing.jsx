@@ -1,15 +1,16 @@
-// Email for the Marketing instance: write an email, pick who gets it from the
-// GoHighLevel contacts, test it, send it through each club's GoHighLevel and
-// watch how it does. Sending is done by the API worker one message at a time.
-import { useCallback, useEffect, useMemo, useState } from 'react'
+// Email for the Marketing instance: write an email in HTML, pick who gets it
+// (a saved audience from Marketing Admin, or your own filters), test it, then
+// send now or schedule it. Each email goes out through the contact's own club
+// in GoHighLevel. How sent emails did is in Reporting → Email.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { marketingHub } from '../../lib/api'
 import EmailMarketingReport from '../reports/EmailMarketingReport'
-import { PageHeader, ErrorNote, Tabs, Field, Modal, RangePicker, rangeFor, inputCls, btnPrimary, btnGhost, cardCls, fmtNum, fmtPct, useHubMeta, clubName } from './ui'
+import { PageHeader, ErrorNote, Tabs, Field, Modal, inputCls, btnPrimary, btnGhost, cardCls, fmtNum, fmtPct, useHubMeta, clubName } from './ui'
 
 const STATUS = {
   draft: ['Draft', 'bg-zinc-100 text-zinc-700'],
   building: ['Building list', 'bg-sky-50 text-sky-700'],
-  ready: ['Ready', 'bg-sky-50 text-sky-700'],
+  ready: ['Ready to send', 'bg-sky-50 text-sky-700'],
   sending: ['Sending', 'bg-amber-50 text-amber-800'],
   paused: ['Paused', 'bg-amber-50 text-amber-800'],
   sent: ['Sent', 'bg-emerald-50 text-emerald-700'],
@@ -17,19 +18,36 @@ const STATUS = {
   cancelled: ['Cancelled', 'bg-zinc-100 text-zinc-500'],
 }
 const EDITABLE = ['draft', 'ready', 'failed']
-const normAudience = (a) => ({ clubs: a?.clubs || [], tags_any: a?.tags_any || [], tags_none: a?.tags_none || [], created_after: a?.created_after || '' })
+const WENT_OUT = ['sending', 'paused', 'sent', 'cancelled']
+export const normAudience = (a) => ({
+  clubs: a?.clubs || [], tags_any: a?.tags_any || [], tags_none: a?.tags_none || [], created_after: a?.created_after || '',
+  fields: (a?.fields || []).map(f => ({ name: f.name || '', op: f.op || 'is', value: f.value || '' })),
+})
+const cleanAudience = (a) => ({ ...a, created_after: a.created_after || null, fields: a.fields.filter(f => f.name && (f.op === 'set' || f.op === 'not_set' || f.value)) })
 const when = (d) => (d ? new Date(d).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—')
+// The old block builder kept its blocks in a leading comment; mail never needs it.
+const BLOCKS_RE = /^<!--wcs-blocks:[A-Za-z0-9+/=]*-->/
 
-export default function EmailMarketing() {
-  const [tab, setTab] = useState('sends')
+// Merge fields: what the button says, what it inserts, and the sample the preview shows.
+export const MERGE_FIELDS = [
+  { label: 'First name', token: '{{first_name | there}}', sample: 'Alex' },
+  { label: 'Club', token: '{{club}}', sample: 'Salem' },
+  { label: 'Email', token: '{{email}}', sample: 'alex@example.com' },
+]
+const SAMPLE = { first_name: 'Alex', club: 'Salem', email: 'alex@example.com' }
+export function fillSample(text) {
+  return String(text || '').replace(/\{\{\s*([a-z_]+)\s*(?:\|\s*([^}]*?)\s*)?\}\}/gi, (_, k, fb) => SAMPLE[k.toLowerCase()] ?? fb ?? '')
+}
+const FIELD_OPS = [['is', 'is'], ['is_not', 'is not'], ['contains', 'contains'], ['set', 'has any value'], ['not_set', 'is empty']]
+
+export default function EmailMarketing({ go }) {
   const [openId, setOpenId] = useState(null)
   return (
     <div>
-      <PageHeader title="Email" sub="Write, send and measure emails through each club's GoHighLevel">
-        <Tabs value={tab} onChange={(t) => { setTab(t); setOpenId(null) }} tabs={[{ key: 'sends', label: 'Emails from the portal' }, { key: 'ghl', label: 'GoHighLevel campaigns & automations' }]} />
+      <PageHeader title="Email" sub="Write an email, pick who gets it, then send it now or schedule it">
+        {go && <button type="button" className={btnGhost} onClick={() => go('reporting/email')}>See how emails did →</button>}
       </PageHeader>
-      {tab === 'sends' && (openId ? <EmailDetail id={openId} onBack={() => setOpenId(null)} onOpen={setOpenId} /> : <SendList onOpen={setOpenId} />)}
-      {tab === 'ghl' && <GhlReport />}
+      {openId ? <EmailDetail id={openId} onBack={() => setOpenId(null)} onOpen={setOpenId} /> : <SendList onOpen={setOpenId} />}
     </div>
   )
 }
@@ -39,25 +57,29 @@ function StatusChip({ s, scheduled }) {
   return <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${cls}`}>{s === 'ready' && scheduled ? `Scheduled ${when(scheduled)}` : label}</span>
 }
 
-function audienceText(a, meta) {
+export function audienceText(a, meta, segments) {
   if (!a?.clubs?.length) return 'No clubs picked'
   const clubs = a.clubs.length === (meta?.clubs?.length || 8) ? 'All clubs' : a.clubs.map(s => clubName(meta, s)).join(', ')
   const parts = [clubs]
   if (a.tags_any?.length) parts.push(`tagged ${a.tags_any.join(' or ')}`)
   if (a.tags_none?.length) parts.push(`not ${a.tags_none.join(', ')}`)
   if (a.created_after) parts.push(`added since ${a.created_after}`)
+  for (const f of a.fields || []) {
+    const op = FIELD_OPS.find(o => o[0] === f.op)?.[1] || f.op
+    parts.push(`${f.name} ${op}${f.op === 'set' || f.op === 'not_set' ? '' : ` “${f.value}”`}`)
+  }
   return parts.join(' · ')
 }
 
-// ---------- List ----------
+// ---------- Drafts and scheduled ----------
 
 function SendList({ onOpen }) {
   const meta = useHubMeta()
   const [sends, setSends] = useState(null)
   const [error, setError] = useState('')
+  const [showAll, setShowAll] = useState(false)
   const load = useCallback(() => marketingHub.emailSends().then(r => setSends(r.sends)).catch(e => setError(e.message)), [])
   useEffect(() => { load() }, [load])
-  // Keep the list moving while something is going out.
   useEffect(() => {
     if (!sends?.some(s => s.status === 'sending' || s.status === 'building')) return
     const t = setInterval(load, 10000)
@@ -67,68 +89,51 @@ function SendList({ onOpen }) {
   async function create() {
     try { const r = await marketingHub.createEmail({ name: 'New email', audience: { clubs: (meta?.clubs || []).map(c => c.slug) } }); onOpen(r.send.id) } catch (e) { setError(e.message) }
   }
-  const sent = (sends || []).filter(s => s.stats?.sent)
-  const agg = sent.reduce((t, s) => ({ sent: t.sent + s.stats.sent, delivered: t.delivered + (s.stats.delivered || s.stats.sent), opened: t.opened + s.stats.opened, clicked: t.clicked + s.stats.clicked, unsub: t.unsub + s.stats.unsubscribed }), { sent: 0, delivered: 0, opened: 0, clicked: 0, unsub: 0 })
+  const working = (sends || []).filter(s => !WENT_OUT.includes(s.status) || s.status === 'sending' || s.status === 'paused')
+  const recent = (sends || []).filter(s => ['sent', 'cancelled'].includes(s.status))
+  const scheduled = working.filter(s => s.scheduled_at)
+  const rows = showAll ? [...working, ...recent] : working
 
   return (
     <div>
       <ErrorNote error={error} />
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-4">
-        <Tile label="Emails sent" value={fmtNum(agg.sent)} sub={`${sent.length} sends`} />
-        <Tile label="Delivered" value={fmtPct(agg.sent ? agg.delivered / agg.sent : null)} />
-        <Tile label="Open rate" value={fmtPct(agg.delivered ? agg.opened / agg.delivered : null)} />
-        <Tile label="Click rate" value={fmtPct(agg.delivered ? agg.clicked / agg.delivered : null)} />
-        <Tile label="Unsubscribed" value={fmtNum(agg.unsub)} sub={fmtPct(agg.sent ? agg.unsub / agg.sent : null)} />
+      <div className="grid sm:grid-cols-3 gap-3 mb-4">
+        <button type="button" onClick={create} className={`${cardCls} p-4 text-left hover:border-wcs-red transition-colors`}>
+          <p className="text-sm font-bold text-wcs-red">+ New email</p>
+          <p className="text-xs text-text-muted mt-1">Paste or write HTML, pick an audience, send or schedule.</p>
+        </button>
+        <div className={`${cardCls} p-4`}>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.6px] text-text-muted">Scheduled</p>
+          <p className="text-2xl font-black text-text-primary tabular-nums mt-1">{fmtNum(scheduled.length)}</p>
+          <p className="text-xs text-text-muted truncate">{scheduled[0] ? `Next: ${scheduled.sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))[0].name} · ${when(scheduled[0].scheduled_at)}` : 'Nothing scheduled'}</p>
+        </div>
+        <div className={`${cardCls} p-4`}>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.6px] text-text-muted">Drafts</p>
+          <p className="text-2xl font-black text-text-primary tabular-nums mt-1">{fmtNum(working.filter(s => !s.scheduled_at && EDITABLE.includes(s.status)).length)}</p>
+          <p className="text-xs text-text-muted">{fmtNum(recent.length)} already sent</p>
+        </div>
       </div>
       <div className={`${cardCls} overflow-hidden`}>
-        <div className="px-4 py-3 flex items-center justify-between border-b border-border">
-          <h3 className="text-sm font-bold text-text-primary">Emails</h3>
-          <button type="button" className={btnPrimary} onClick={create}>+ New email</button>
+        <div className="px-4 py-3 flex items-center justify-between border-b border-border gap-2">
+          <h3 className="text-sm font-bold text-text-primary">{showAll ? 'All emails' : 'Drafts, scheduled and sending'}</h3>
+          <label className="text-xs text-text-muted flex items-center gap-1.5"><input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} /> Show sent emails too</label>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="text-[11px] uppercase tracking-wider text-text-muted bg-bg/60">
-              <th className="text-left py-2 px-4">Email</th><th className="text-left px-2">Status</th><th className="text-right px-2">Recipients</th><th className="text-right px-2">Sent</th>
-              <th className="text-right px-2">Delivered</th><th className="text-right px-2">Opened</th><th className="text-right px-2">Clicked</th><th className="text-right px-2">Unsub.</th><th className="text-right px-4">When</th>
-            </tr></thead>
-            <tbody className="divide-y divide-border/70">
-              {!sends && !error && <tr><td colSpan={9} className="py-8 text-center text-xs text-text-muted">Loading…</td></tr>}
-              {sends?.length === 0 && <tr><td colSpan={9} className="py-8 text-center text-xs text-text-muted">No emails yet. Start one with “New email”.</td></tr>}
-              {sends?.map(s => {
-                const st = s.stats
-                const base = st ? (st.delivered || st.sent) : 0
-                return (
-                  <tr key={s.id} className="hover:bg-bg/60 cursor-pointer" onClick={() => onOpen(s.id)}>
-                    <td className="py-2 px-4 min-w-[240px]">
-                      <span className="block font-semibold text-text-primary">{s.name}</span>
-                      <span className="block text-[11px] text-text-muted truncate max-w-[360px]">{s.subject || 'No subject yet'} · {audienceText(s.audience, meta)}</span>
-                    </td>
-                    <td className="px-2"><StatusChip s={s.status} scheduled={s.scheduled_at} /></td>
-                    <td className="text-right px-2 tabular-nums">{fmtNum(s.recipients_count)}</td>
-                    <td className="text-right px-2 tabular-nums">{st ? fmtNum(st.sent) : '—'}</td>
-                    <td className="text-right px-2 tabular-nums">{st?.sent ? fmtPct(st.delivered / st.sent) : '—'}</td>
-                    <td className="text-right px-2 tabular-nums">{base ? fmtPct(st.opened / base) : '—'}</td>
-                    <td className="text-right px-2 tabular-nums">{base ? fmtPct(st.clicked / base) : '—'}</td>
-                    <td className="text-right px-2 tabular-nums">{st ? fmtNum(st.unsubscribed) : '—'}</td>
-                    <td className="text-right px-4 text-xs text-text-muted whitespace-nowrap">{when(s.finished_at || s.started_at || s.scheduled_at || s.updated_at)}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+        <div className="divide-y divide-border/70">
+          {!sends && !error && <p className="py-8 text-center text-xs text-text-muted">Loading…</p>}
+          {sends && rows.length === 0 && <p className="py-8 text-center text-xs text-text-muted">Nothing in progress. Start one with “New email”.</p>}
+          {rows.map(s => (
+            <button key={s.id} type="button" onClick={() => onOpen(s.id)} className="w-full text-left px-4 py-2.5 hover:bg-bg/60 flex items-center gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-sm text-text-primary truncate">{s.name}</span>
+                <span className="block text-[11px] text-text-muted truncate">{s.subject || 'No subject yet'} · {audienceText(s.audience, meta)}</span>
+              </span>
+              <StatusChip s={s.status} scheduled={s.scheduled_at} />
+              <span className="text-xs text-text-muted tabular-nums w-24 text-right">{s.recipients_count ? `${fmtNum(s.recipients_count)} people` : ''}</span>
+              <span className="text-xs text-text-muted w-28 text-right whitespace-nowrap">{when(s.scheduled_at || s.finished_at || s.updated_at)}</span>
+            </button>
+          ))}
         </div>
       </div>
-      <p className="text-[11px] text-text-muted mt-2">Opens and clicks come from GoHighLevel's status for each message, checked for about ten days after sending. Apple Mail opens every email it downloads, so treat open rates as a rough guide and clicks as the real signal.</p>
-    </div>
-  )
-}
-
-function Tile({ label, value, sub }) {
-  return (
-    <div className={`${cardCls} px-4 py-3`}>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.6px] text-text-muted">{label}</p>
-      <p className="text-2xl font-black text-text-primary tabular-nums mt-1">{value}</p>
-      {sub && <p className="text-xs text-text-muted mt-0.5">{sub}</p>}
     </div>
   )
 }
@@ -157,7 +162,7 @@ function EmailDetail({ id, onBack, onOpen }) {
   return (
     <div>
       <div className="flex items-center gap-2 mb-3 flex-wrap">
-        <button type="button" className={btnGhost} onClick={onBack}>← All emails</button>
+        <button type="button" className={btnGhost} onClick={onBack}>← Back</button>
         {data && <StatusChip s={data.send.status} scheduled={data.send.scheduled_at} />}
         <div className="ml-auto flex gap-2">
           {data && <button type="button" className={btnGhost} onClick={duplicate}>Duplicate</button>}
@@ -173,83 +178,49 @@ function EmailDetail({ id, onBack, onOpen }) {
   )
 }
 
-// ---------- Builder ----------
+// ---------- Editor ----------
 
-// The block list is kept inside the HTML as a comment so a saved email reopens
-// in the builder. Anything else is edited as raw HTML.
-const BLOCKS_RE = /^<!--wcs-blocks:([A-Za-z0-9+/=]*)-->/
-const enc = (o) => btoa(unescape(encodeURIComponent(JSON.stringify(o))))
-const dec = (s) => JSON.parse(decodeURIComponent(escape(atob(s))))
-function readBlocks(html) {
-  const m = String(html || '').match(BLOCKS_RE)
-  if (m) { try { return dec(m[1]) } catch { return null } }
-  return html ? null : [{ t: 'heading', text: 'Hi {{first_name | there}},' }, { t: 'text', text: '' }, { t: 'button', text: 'Learn more', url: 'https://wcstrength.com' }]
-}
-const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-const RED = '#C8102E'
-function blockHtml(b) {
-  switch (b.t) {
-    case 'heading': return `<h1 style="margin:0 0 16px;font:bold 26px/1.25 Arial,Helvetica,sans-serif;color:#111">${esc(b.text)}</h1>`
-    case 'text': return String(b.text || '').split(/\n{2,}/).filter(Boolean).map(p => `<p style="margin:0 0 16px;font:16px/1.55 Arial,Helvetica,sans-serif;color:#333">${esc(p).replace(/\n/g, '<br>')}</p>`).join('')
-    case 'button': return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px"><tr><td style="background:${RED};border-radius:6px"><a href="${esc(b.url)}" style="display:inline-block;padding:13px 26px;font:bold 15px Arial,Helvetica,sans-serif;color:#fff;text-decoration:none">${esc(b.text)}</a></td></tr></table>`
-    case 'image': {
-      const img = `<img src="${esc(b.url)}" alt="${esc(b.alt)}" width="552" style="display:block;width:100%;max-width:552px;height:auto;border:0;border-radius:6px">`
-      return `<div style="margin:0 0 20px">${b.link ? `<a href="${esc(b.link)}">${img}</a>` : img}</div>`
-    }
-    case 'divider': return '<hr style="border:0;border-top:1px solid #e5e5e5;margin:24px 0">'
-    case 'spacer': return '<div style="height:24px;line-height:24px">&nbsp;</div>'
-    default: return ''
-  }
-}
-function buildHtml(blocks) {
-  return `<!--wcs-blocks:${enc(blocks)}-->`
-    + '<div style="background:#f4f4f5;padding:24px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;margin:0 auto;background:#fff;border-radius:10px">'
-    + `<tr><td style="padding:0;height:6px;background:${RED};border-radius:10px 10px 0 0"></td></tr>`
-    + `<tr><td style="padding:28px 24px 12px">${blocks.map(blockHtml).join('')}</td></tr>`
-    + '<tr><td style="padding:0 24px 24px;font:12px/1.5 Arial,Helvetica,sans-serif;color:#888">West Coast Strength</td></tr>'
-    + '</table></div>'
-}
-const BLOCK_TYPES = [['heading', 'Headline'], ['text', 'Paragraphs'], ['button', 'Button'], ['image', 'Image'], ['divider', 'Divider'], ['spacer', 'Space']]
-
-function BlockEditor({ blocks, onChange }) {
-  const set = (i, patch) => onChange(blocks.map((b, j) => (j === i ? { ...b, ...patch } : b)))
-  const move = (i, d) => { const n = [...blocks]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; onChange(n) }
-  const add = (t) => onChange([...blocks, t === 'button' ? { t, text: 'Learn more', url: 'https://' } : t === 'image' ? { t, url: '', alt: '', link: '' } : { t, text: '' }])
+// Puts a merge field at the cursor of the input or textarea it's tied to.
+function MergeButtons({ target, onInsert, compact }) {
   return (
-    <div className="space-y-2">
-      {blocks.map((b, i) => (
-        <div key={i} className="rounded-lg border border-border p-2.5 bg-bg/40">
-          <div className="flex items-center gap-1 mb-1.5">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted flex-1">{BLOCK_TYPES.find(x => x[0] === b.t)?.[1]}</span>
-            <button type="button" className="px-1 text-text-muted hover:text-text-primary" onClick={() => move(i, -1)} aria-label="Move up">↑</button>
-            <button type="button" className="px-1 text-text-muted hover:text-text-primary" onClick={() => move(i, 1)} aria-label="Move down">↓</button>
-            <button type="button" className="px-1 text-wcs-red text-xs" onClick={() => onChange(blocks.filter((_, j) => j !== i))}>Remove</button>
-          </div>
-          {b.t === 'heading' && <input className={inputCls} value={b.text} onChange={e => set(i, { text: e.target.value })} placeholder="Headline" />}
-          {b.t === 'text' && <textarea className={`${inputCls} min-h-[120px]`} value={b.text} onChange={e => set(i, { text: e.target.value })} placeholder="Write here. A blank line starts a new paragraph." />}
-          {b.t === 'button' && <div className="grid grid-cols-2 gap-2"><input className={inputCls} value={b.text} onChange={e => set(i, { text: e.target.value })} placeholder="Button text" /><input className={inputCls} value={b.url} onChange={e => set(i, { url: e.target.value })} placeholder="https://…" /></div>}
-          {b.t === 'image' && <div className="grid grid-cols-3 gap-2"><input className={inputCls} value={b.url} onChange={e => set(i, { url: e.target.value })} placeholder="Image URL (https://…)" /><input className={inputCls} value={b.alt} onChange={e => set(i, { alt: e.target.value })} placeholder="Describe it" /><input className={inputCls} value={b.link} onChange={e => set(i, { link: e.target.value })} placeholder="Link (optional)" /></div>}
-        </div>
+    <span className="inline-flex items-center gap-1 flex-wrap">
+      {!compact && <span className="text-[11px] text-text-muted">Insert:</span>}
+      {MERGE_FIELDS.map(m => (
+        <button key={m.token} type="button" title={`Insert ${m.token}`}
+          onMouseDown={e => e.preventDefault()}
+          onClick={() => {
+            const el = target.current
+            const v = el?.value ?? ''
+            const a = el?.selectionStart ?? v.length, b = el?.selectionEnd ?? v.length
+            onInsert(v.slice(0, a) + m.token + v.slice(b))
+            requestAnimationFrame(() => { if (el) { el.focus(); el.setSelectionRange(a + m.token.length, a + m.token.length) } })
+          }}
+          className="px-1.5 py-0.5 rounded border border-border text-[11px] text-text-primary hover:border-wcs-red hover:text-wcs-red">
+          + {m.label}
+        </button>
       ))}
-      <div className="flex items-center gap-1.5 flex-wrap">
-        <span className="text-xs text-text-muted">Add:</span>
-        {BLOCK_TYPES.map(([t, l]) => <button key={t} type="button" className={btnGhost} onClick={() => add(t)}>{l}</button>)}
-      </div>
-    </div>
+    </span>
   )
 }
 
-// ---------- Editor ----------
+// A plain email in the house style, used when a Claude draft is picked.
+function draftHtml(v) {
+  const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const paras = String(v.body || '').trim().split(/\n{2,}/).map(p => `    <p style="margin:0 0 16px;font:16px/1.6 Arial,sans-serif;color:#222">${esc(p).replace(/\n/g, '<br>')}</p>`).join('\n')
+  const button = v.cta ? `\n    <p style="margin:24px 0;text-align:center"><a href="https://wcstrength.com" style="display:inline-block;background:#C8102E;color:#fff;text-decoration:none;font:bold 16px Arial,sans-serif;padding:14px 28px;border-radius:6px">${esc(v.cta)}</a></p>` : ''
+  return `<div style="max-width:600px;margin:0 auto;padding:24px">
+    <p style="margin:0 0 16px;font:16px/1.6 Arial,sans-serif;color:#222">Hi {{first_name | there}},</p>
+${paras}${button}
+  </div>`
+}
 
 function Editor({ data, onChanged }) {
   const meta = useHubMeta()
   const s = data.send
   const [f, setF] = useState({ name: s.name, subject: s.subject || '', preheader: s.preheader || '', from_email: s.from_email || '' })
-  const initialBlocks = useMemo(() => readBlocks(s.html), [s.html])
-  const [mode, setMode] = useState(initialBlocks ? 'builder' : 'html')
-  const [blocks, setBlocks] = useState(initialBlocks || [])
-  const [html, setHtml] = useState(s.html || '')
+  const [html, setHtml] = useState(() => String(s.html || '').replace(BLOCKS_RE, ''))
   const [audience, setAudience] = useState(() => normAudience(s.audience))
+  const [segmentId, setSegmentId] = useState(s.segment_id || null)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState('')
@@ -257,16 +228,16 @@ function Editor({ data, onChanged }) {
   const [busy, setBusy] = useState('')
   const [preview, setPreview] = useState(null)
   const [testOpen, setTestOpen] = useState(false)
-  const [sendOpen, setSendOpen] = useState(false)
+  const [sendMode, setSendMode] = useState(null) // 'now' | 'later'
+  const subjectRef = useRef(null), preRef = useRef(null), htmlRef = useRef(null)
 
-  const bodyHtml = mode === 'builder' ? buildHtml(blocks) : html
-  const set = (k) => (e) => { setF(p => ({ ...p, [k]: e.target.value })); setDirty(true) }
-  const audienceChanged = JSON.stringify(audience) !== JSON.stringify(normAudience(s.audience))
+  const setVal = (k, v) => { setF(p => ({ ...p, [k]: v })); setDirty(true) }
+  const audienceChanged = JSON.stringify(cleanAudience(audience)) !== JSON.stringify(cleanAudience(normAudience(s.audience))) || (segmentId || null) !== (s.segment_id || null)
 
   async function save() {
     setSaving(true); setMsg('')
     try {
-      await marketingHub.updateEmail(s.id, { ...f, html: bodyHtml, audience: { ...audience, created_after: audience.created_after || null } })
+      await marketingHub.updateEmail(s.id, { ...f, html, audience: cleanAudience(audience), segment_id: segmentId })
       setDirty(false); setMsg('Saved'); onChanged()
     } catch (e) { setMsg(e.message) } finally { setSaving(false) }
   }
@@ -278,75 +249,93 @@ function Editor({ data, onChanged }) {
   }
   async function previewCount() {
     setBusy('preview')
-    try { setPreview(await marketingHub.previewAudience({ ...audience, created_after: audience.created_after || null })) } catch (e) { setMsg(e.message) } finally { setBusy('') }
+    try { setPreview(await marketingHub.previewAudience(cleanAudience(audience))) } catch (e) { setMsg(e.message) } finally { setBusy('') }
   }
-
   function useDraft(v) {
-    const paras = String(v.body || '').trim()
     setF(p => ({ ...p, subject: v.subject || p.subject, preheader: v.preheader || p.preheader }))
-    setBlocks([{ t: 'heading', text: 'Hi {{first_name | there}},' }, { t: 'text', text: paras }, ...(v.cta ? [{ t: 'button', text: v.cta, url: 'https://wcstrength.com' }] : [])])
-    setMode('builder'); setDirty(true); setDrafting(false)
-    setMsg('Draft added. Set the button link, then Save.')
+    setHtml(draftHtml(v)); setDirty(true); setDrafting(false)
+    setMsg('Draft added. Check the button link in the HTML, then Save.')
   }
 
   const ready = s.status === 'ready'
+  const canSend = ready && !audienceChanged && !dirty && s.recipients_count > 0
   return (
-    <div className="grid xl:grid-cols-5 gap-4">
-      <div className="xl:col-span-3 space-y-4">
+    <div className="grid xl:grid-cols-2 gap-4">
+      <div className="space-y-4 min-w-0">
         <div className={`${cardCls} p-4 space-y-3`}>
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <h3 className="text-sm font-bold text-text-primary">1. Write it</h3>
-            <div className="flex items-center gap-2">
-              <button type="button" className={btnGhost} onClick={() => setDrafting(true)}>Draft with Claude</button>
-              <Tabs value={mode} onChange={(m) => {
-                if (m === 'html' && mode === 'builder') setHtml(buildHtml(blocks).replace(BLOCKS_RE, ''))
-                if (m === 'builder' && mode === 'html' && html && !confirm('Switch to the builder? The HTML you wrote is replaced by the blocks.')) return
-                setMode(m); setDirty(true)
-              }} tabs={[{ key: 'builder', label: 'Builder' }, { key: 'html', label: 'HTML' }]} />
-            </div>
+            <h3 className="text-sm font-bold text-text-primary">1. The email</h3>
+            <button type="button" className={btnGhost} onClick={() => setDrafting(true)}>Draft with Claude</button>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
-            <Field label="Name (only you see this)"><input className={inputCls} value={f.name} onChange={set('name')} /></Field>
-            <Field label="From address" hint="Blank uses each club's GoHighLevel sender."><input className={inputCls} value={f.from_email} onChange={set('from_email')} placeholder="Club default" /></Field>
+            <Field label="Name (only you see this)"><input className={inputCls} value={f.name} onChange={e => setVal('name', e.target.value)} /></Field>
+            <Field label="From address" hint="Blank uses each club's GoHighLevel sender."><input className={inputCls} value={f.from_email} onChange={e => setVal('from_email', e.target.value)} placeholder="Club default" /></Field>
           </div>
-          <Field label={`Subject · ${f.subject.length}/50`} hint={f.subject.length > 50 ? 'Long subjects get cut off on phones.' : undefined}><input className={inputCls} value={f.subject} onChange={set('subject')} placeholder="What lands in the inbox" /></Field>
-          <Field label={`Preview text · ${f.preheader.length}/90`} hint="Shows next to the subject in most inboxes."><input className={inputCls} value={f.preheader} onChange={set('preheader')} /></Field>
-          {mode === 'builder'
-            ? <BlockEditor blocks={blocks} onChange={(b) => { setBlocks(b); setDirty(true) }} />
-            : <textarea className={`${inputCls} min-h-[260px] font-mono text-xs`} value={html} onChange={e => { setHtml(e.target.value); setDirty(true) }} placeholder="<p>Your HTML…</p>" />}
-          <p className="text-[11px] text-text-muted">Use <code>{'{{first_name | there}}'}</code> for the first name, with a fallback. Every email gets an unsubscribe link at the bottom.</p>
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
+              <span className="text-xs font-semibold text-text-primary">Subject <span className="font-normal text-text-muted">· {fillSample(f.subject).length}/50</span></span>
+              <MergeButtons target={subjectRef} onInsert={v => setVal('subject', v)} />
+            </div>
+            <input ref={subjectRef} className={inputCls} value={f.subject} onChange={e => setVal('subject', e.target.value)} placeholder="What lands in the inbox" />
+            {fillSample(f.subject).length > 50 && <p className="text-[11px] text-amber-700 mt-1">Long subjects get cut off on phones.</p>}
+          </div>
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
+              <span className="text-xs font-semibold text-text-primary">Preview text <span className="font-normal text-text-muted">· {fillSample(f.preheader).length}/90 · shows next to the subject</span></span>
+              <MergeButtons target={preRef} onInsert={v => setVal('preheader', v)} />
+            </div>
+            <input ref={preRef} className={inputCls} value={f.preheader} onChange={e => setVal('preheader', e.target.value)} />
+          </div>
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1 flex-wrap">
+              <span className="text-xs font-semibold text-text-primary">HTML</span>
+              <MergeButtons target={htmlRef} onInsert={v => { setHtml(v); setDirty(true) }} />
+            </div>
+            <textarea ref={htmlRef} spellCheck={false} className={`${inputCls} min-h-[340px] font-mono text-xs leading-relaxed`} value={html}
+              onChange={e => { setHtml(e.target.value); setDirty(true) }} placeholder="Paste the email's HTML here…" />
+            <p className="text-[11px] text-text-muted mt-1">Merge fields like <code>{'{{first_name | there}}'}</code> are filled in for each person; the word after <code>|</code> is used when it's blank. Every email gets an unsubscribe link at the bottom.</p>
+          </div>
         </div>
 
-        <AudiencePicker value={audience} onChange={(a) => { setAudience(a); setPreview(null) }} preview={preview} onPreview={previewCount} busy={busy === 'preview'} meta={meta} />
-      </div>
+        <AudiencePicker value={audience} segmentId={segmentId}
+          onChange={(a, seg = null) => { setAudience(a); setSegmentId(seg); setPreview(null) }}
+          preview={preview} onPreview={previewCount} busy={busy === 'preview'} meta={meta} title="2. Who gets it" />
 
-      <div className="xl:col-span-2 space-y-4">
-        <div className={`${cardCls} p-4 space-y-3 xl:sticky xl:top-16`}>
+        <div className={`${cardCls} p-4 space-y-3`}>
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="text-sm font-bold text-text-primary flex-1">3. Check and send</h3>
+            <h3 className="text-sm font-bold text-text-primary flex-1">3. Send or schedule</h3>
             <span className="text-xs text-text-muted">{msg}</span>
             <button type="button" className={btnGhost} disabled={saving || (!dirty && !audienceChanged)} onClick={save}>{saving ? 'Saving…' : 'Save'}</button>
           </div>
           <ol className="text-xs space-y-2">
-            <Step done={!!(f.subject && bodyHtml)} label="Subject and body written" />
-            <Step done={ready && !audienceChanged} label={ready && !audienceChanged ? `List built: ${fmtNum(s.recipients_count)} people` : s.status === 'failed' ? `List failed: ${s.error || 'try again'}` : 'Build the list'}
+            <Step done={!!(f.subject && html.trim())} label="Subject and HTML in" />
+            <Step done={ready && !audienceChanged} label={ready && !audienceChanged ? `List built: ${fmtNum(s.recipients_count)} people` : s.status === 'failed' ? `List failed: ${s.error || 'try again'}` : 'Build the list (locks in who gets it)'}
               action={<button type="button" className={btnGhost} disabled={busy === 'build' || !audience.clubs.length} onClick={build}>{busy === 'build' ? 'Building…' : ready ? 'Rebuild' : 'Build list'}</button>} />
             <Step done={false} optional label="Send yourself a test" action={<button type="button" className={btnGhost} disabled={!f.subject} onClick={async () => { await ensureSaved(); setTestOpen(true) }}>Send test</button>} />
           </ol>
-          <button type="button" className={`${btnPrimary} w-full !py-2 !text-sm`} disabled={!ready || audienceChanged || dirty || !s.recipients_count}
-            onClick={() => setSendOpen(true)}>
-            {s.scheduled_at ? `Scheduled for ${when(s.scheduled_at)}` : `Send to ${fmtNum(s.recipients_count || 0)} people…`}
-          </button>
-          {s.scheduled_at && <button type="button" className={`${btnGhost} w-full`} onClick={async () => { await marketingHub.emailAction(s.id, 'unschedule'); onChanged() }}>Unschedule</button>}
+          {s.scheduled_at ? (
+            <div className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2.5 flex items-center gap-2 flex-wrap">
+              <span className="text-sm text-sky-900 flex-1">Scheduled for <b>{when(s.scheduled_at)}</b> to {fmtNum(s.recipients_count)} people</span>
+              <button type="button" className={btnGhost} onClick={async () => { await marketingHub.emailAction(s.id, 'unschedule'); onChanged() }}>Unschedule</button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className={`${btnPrimary} !py-2 !text-sm`} disabled={!canSend} onClick={() => setSendMode('now')}>Send now</button>
+              <button type="button" className={`${btnGhost} !py-2 !text-sm`} disabled={!canSend} onClick={() => setSendMode('later')}>Schedule…</button>
+            </div>
+          )}
           {(dirty || audienceChanged) && ready && <p className="text-[11px] text-amber-700">Save your changes{audienceChanged ? ' and rebuild the list' : ''} before sending.</p>}
-          <p className="text-[11px] text-text-muted">Emails go out through each contact's own club in GoHighLevel at about 4 a second, so 10,000 takes around 45 minutes. GoHighLevel's daily sending limit for each club still applies. You can pause or cancel at any time.</p>
+          <p className="text-[11px] text-text-muted">Emails go out through each contact's own club in GoHighLevel at about 4 a second, so 10,000 takes around 45 minutes. A scheduled email starts within a minute of its time. You can pause or cancel at any time.</p>
         </div>
-        <EmailPreview subject={f.subject} preheader={f.preheader} html={bodyHtml} />
+      </div>
+
+      <div className="min-w-0">
+        <div className="xl:sticky xl:top-16"><EmailPreview subject={f.subject} preheader={f.preheader} html={html} /></div>
       </div>
 
       {drafting && <DraftModal onClose={() => setDrafting(false)} onUse={useDraft} />}
       {testOpen && <TestModal send={s} meta={meta} audience={audience} onClose={() => setTestOpen(false)} />}
-      {sendOpen && <SendModal send={s} meta={meta} onClose={() => setSendOpen(false)} onDone={() => { setSendOpen(false); onChanged() }} />}
+      {sendMode && <SendModal send={s} meta={meta} later={sendMode === 'later'} onClose={() => setSendMode(null)} onDone={() => { setSendMode(null); onChanged() }} />}
     </div>
   )
 }
@@ -364,31 +353,37 @@ function Step({ done, label, action, optional }) {
 function EmailPreview({ subject, preheader, html }) {
   const [width, setWidth] = useState('desktop')
   const doc = useMemo(() => {
-    const body = String(html || '').replace(BLOCKS_RE, '').replace(/\{\{\s*first_name\s*(\|\s*([^}]*))?\}\}/g, 'Alex')
+    const body = fillSample(String(html || '').replace(BLOCKS_RE, ''))
     return `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>body{margin:0}</style></head><body>${body}<div style="text-align:center;font:12px Arial;color:#888;padding:12px">Unsubscribe link goes here</div></body></html>`
   }, [html])
   return (
     <div className={`${cardCls} overflow-hidden`}>
       <div className="px-4 py-2.5 border-b border-border flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-text-primary truncate">{subject || 'No subject'}</p>
-          <p className="text-xs text-text-muted truncate">{preheader || 'No preview text'}</p>
+          <p className="text-sm font-semibold text-text-primary truncate">{fillSample(subject) || 'No subject'}</p>
+          <p className="text-xs text-text-muted truncate">{fillSample(preheader) || 'No preview text'}</p>
         </div>
         <Tabs value={width} onChange={setWidth} tabs={[{ key: 'desktop', label: 'Desktop' }, { key: 'phone', label: 'Phone' }]} />
       </div>
       <div className="bg-bg flex justify-center p-3">
-        <iframe title="Email preview" sandbox="allow-popups" srcDoc={doc} className="bg-white rounded border border-border" style={{ width: width === 'phone' ? 375 : '100%', height: 560 }} />
+        <iframe title="Email preview" sandbox="allow-popups" srcDoc={doc} className="bg-white rounded border border-border" style={{ width: width === 'phone' ? 375 : '100%', height: 720 }} />
       </div>
+      <p className="px-4 py-2 text-[11px] text-text-muted border-t border-border">Live preview with sample merge fields (Alex · Salem).</p>
     </div>
   )
 }
 
 // ---------- Audience ----------
 
-function AudiencePicker({ value, onChange, preview, onPreview, busy, meta }) {
+// Clubs, tags, date added and custom fields. With saved audiences (Marketing
+// Admin) on top: picking one copies its filters; changing a filter after that
+// makes it a one-off audience for this email.
+export function AudiencePicker({ value, onChange, segmentId, preview, onPreview, busy, meta, title = 'Who gets it', showSaved = true }) {
   const [tags, setTags] = useState(null)
   const [ready, setReady] = useState({})
   const [q, setQ] = useState('')
+  const [segments, setSegments] = useState(null)
+  const [fields, setFields] = useState(null)
   const clubs = meta?.clubs || []
   const key = value.clubs.slice().sort().join(',')
   useEffect(() => {
@@ -396,21 +391,38 @@ function AudiencePicker({ value, onChange, preview, onPreview, busy, meta }) {
     marketingHub.emailTags(value.clubs).then(r => { if (live) { setTags(r.tags); setReady(r.ready || {}) } }).catch(() => { if (live) setTags([]) })
     return () => { live = false }
   }, [key])
+  useEffect(() => {
+    if (showSaved) marketingHub.segments().then(r => setSegments(r.segments)).catch(() => setSegments([]))
+    marketingHub.emailFields().then(r => setFields(r.fields)).catch(() => setFields([]))
+  }, [showSaved])
+  const edit = (a) => onChange(a, null)
   const toggle = (list, v) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v])
   const shown = (tags || []).filter(t => !q || t.tag.includes(q.toLowerCase())).slice(0, 80)
+  const seg = segments?.find(x => x.id === segmentId)
 
   return (
     <div className={`${cardCls} p-4 space-y-3`}>
-      <h3 className="text-sm font-bold text-text-primary">2. Who gets it</h3>
+      <h3 className="text-sm font-bold text-text-primary">{title}</h3>
+      {showSaved && (
+        <Field label="Saved audience" hint={segments?.length === 0 ? 'Save audiences you use often in Marketing Admin → Audiences.' : seg?.description || undefined}>
+          <select className={inputCls} value={segmentId || ''} onChange={e => {
+            const sg = segments.find(x => x.id === e.target.value)
+            if (sg) onChange(normAudience(sg.audience), sg.id); else onChange(value, null)
+          }}>
+            <option value="">{segmentId ? 'Custom (filters below)' : 'Custom (filters below)'}</option>
+            {(segments || []).map(sg => <option key={sg.id} value={sg.id}>{sg.name}</option>)}
+          </select>
+        </Field>
+      )}
       <div>
         <div className="flex items-center gap-2 mb-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-[0.6px] text-text-muted">Clubs</span>
-          <button type="button" className="text-[11px] text-wcs-red font-semibold" onClick={() => onChange({ ...value, clubs: clubs.map(c => c.slug) })}>All</button>
-          <button type="button" className="text-[11px] text-text-muted" onClick={() => onChange({ ...value, clubs: [] })}>None</button>
+          <button type="button" className="text-[11px] text-wcs-red font-semibold" onClick={() => edit({ ...value, clubs: clubs.map(c => c.slug) })}>All</button>
+          <button type="button" className="text-[11px] text-text-muted" onClick={() => edit({ ...value, clubs: [] })}>None</button>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {clubs.map(c => (
-            <button key={c.slug} type="button" aria-pressed={value.clubs.includes(c.slug)} onClick={() => onChange({ ...value, clubs: toggle(value.clubs, c.slug) })}
+            <button key={c.slug} type="button" aria-pressed={value.clubs.includes(c.slug)} onClick={() => edit({ ...value, clubs: toggle(value.clubs, c.slug) })}
               title={ready[c.slug] === false ? 'This club has no GoHighLevel key on the API service, so nobody there can be emailed' : undefined}
               className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${value.clubs.includes(c.slug) ? 'bg-wcs-red text-white border-wcs-red' : 'border-border text-text-muted hover:text-text-primary'}`}>
               {c.name}{ready[c.slug] === false ? ' ⚠' : ''}
@@ -425,14 +437,14 @@ function AudiencePicker({ value, onChange, preview, onPreview, busy, meta }) {
           <input className={`${inputCls} !w-40 !py-1 text-xs ml-auto`} placeholder="Find a tag" value={q} onChange={e => setQ(e.target.value)} />
         </div>
         {!tags && <p className="text-xs text-text-muted">Loading tags…</p>}
-        <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto">
+        <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto">
           {shown.map(t => {
             const inc = value.tags_any.includes(t.tag), exc = value.tags_none.includes(t.tag)
             return (
               <button key={t.tag} type="button" onClick={() => {
-                if (!inc && !exc) onChange({ ...value, tags_any: [...value.tags_any, t.tag] })
-                else if (inc) onChange({ ...value, tags_any: value.tags_any.filter(x => x !== t.tag), tags_none: [...value.tags_none, t.tag] })
-                else onChange({ ...value, tags_none: value.tags_none.filter(x => x !== t.tag) })
+                if (!inc && !exc) edit({ ...value, tags_any: [...value.tags_any, t.tag] })
+                else if (inc) edit({ ...value, tags_any: value.tags_any.filter(x => x !== t.tag), tags_none: [...value.tags_none, t.tag] })
+                else edit({ ...value, tags_none: value.tags_none.filter(x => x !== t.tag) })
               }}
                 className={`px-2 py-0.5 rounded-full text-[11px] border ${inc ? 'bg-emerald-600 text-white border-emerald-600' : exc ? 'bg-zinc-700 text-white border-zinc-700 line-through' : 'border-border text-text-primary hover:border-text-muted'}`}>
                 {t.tag} <span className="opacity-70 tabular-nums">{fmtNum(t.contacts)}</span>
@@ -441,12 +453,36 @@ function AudiencePicker({ value, onChange, preview, onPreview, busy, meta }) {
           })}
         </div>
       </div>
+      <div>
+        <div className="flex items-center gap-2 mb-1.5">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.6px] text-text-muted">Custom fields</span>
+          <span className="text-[11px] text-text-muted">All must match.</span>
+          <button type="button" className="text-[11px] text-wcs-red font-semibold ml-auto" onClick={() => edit({ ...value, fields: [...value.fields, { name: '', op: 'is', value: '' }] })}>+ Add field filter</button>
+        </div>
+        <datalist id="mkt-field-names">{(fields || []).map(f => <option key={f.name} value={f.name} />)}</datalist>
+        {value.fields.length === 0 && <p className="text-xs text-text-muted">None. Example: Member Status is Active.</p>}
+        <div className="space-y-1.5">
+          {value.fields.map((f, i) => {
+            const put = (patch) => edit({ ...value, fields: value.fields.map((x, j) => (j === i ? { ...x, ...patch } : x)) })
+            return (
+              <div key={i} className="flex gap-1.5 items-center">
+                <input list="mkt-field-names" className={`${inputCls} !py-1 text-xs flex-1 min-w-0`} placeholder="Field name" value={f.name} onChange={e => put({ name: e.target.value })} aria-label="Custom field" />
+                <select className={`${inputCls} !w-auto !py-1 text-xs`} value={f.op} onChange={e => put({ op: e.target.value })} aria-label="Condition">
+                  {FIELD_OPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+                {f.op !== 'set' && f.op !== 'not_set' && <input className={`${inputCls} !py-1 text-xs flex-1 min-w-0`} placeholder="Value" value={f.value} onChange={e => put({ value: e.target.value })} aria-label="Value" />}
+                <button type="button" className="text-text-muted hover:text-wcs-red px-1" aria-label="Remove filter" onClick={() => edit({ ...value, fields: value.fields.filter((_, j) => j !== i) })}>×</button>
+              </div>
+            )
+          })}
+        </div>
+      </div>
       <div className="flex items-end gap-3 flex-wrap">
-        <Field label="Added to GoHighLevel since (optional)"><input type="date" className={`${inputCls} !w-auto`} value={value.created_after || ''} onChange={e => onChange({ ...value, created_after: e.target.value })} /></Field>
-        <button type="button" className={btnGhost} disabled={busy || !value.clubs.length} onClick={onPreview}>{busy ? 'Counting…' : 'Count people'}</button>
+        <Field label="Added to GoHighLevel since (optional)"><input type="date" className={`${inputCls} !w-auto`} value={value.created_after || ''} onChange={e => edit({ ...value, created_after: e.target.value })} /></Field>
+        {onPreview && <button type="button" className={btnGhost} disabled={busy || !value.clubs.length} onClick={onPreview}>{busy ? 'Counting…' : 'Count people'}</button>}
         {preview && <span className="text-sm text-text-primary"><b className="tabular-nums">{fmtNum(preview.count)}</b> people</span>}
       </div>
-      <p className="text-xs text-text-muted">{audienceText(value, meta)}. Contacts with no email, on Do Not Disturb, or who unsubscribed from a portal email are left out. Each address gets one copy even if it's at two clubs.</p>
+      <p className="text-xs text-text-muted">{seg ? <b className="text-text-primary">{seg.name}: </b> : null}{audienceText(value, meta)}. Contacts with no email, on Do Not Disturb, or who unsubscribed from a portal email are left out. Each address gets one copy even if it's at two clubs.</p>
       {preview && preview.count > 0 && (
         <div className="grid sm:grid-cols-2 gap-3 text-xs">
           <div>
@@ -529,8 +565,7 @@ function TestModal({ send, meta, audience, onClose }) {
   )
 }
 
-function SendModal({ send, meta, onClose, onDone }) {
-  const [later, setLater] = useState(false)
+function SendModal({ send, meta, later, onClose, onDone }) {
   const [at, setAt] = useState(() => { const d = new Date(Date.now() + 3600000); d.setMinutes(0, 0, 0); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) })
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
@@ -544,10 +579,9 @@ function SendModal({ send, meta, onClose, onDone }) {
   return (
     <Modal title={later ? 'Schedule this email' : 'Send this email'} onClose={onClose}>
       <div className="space-y-3 text-sm">
-        <p className="text-text-primary"><b>{send.subject}</b> to <b className="tabular-nums">{fmtNum(n)}</b> people · {audienceText(send.audience, meta)}.</p>
+        <p className="text-text-primary"><b>{fillSample(send.subject)}</b> to <b className="tabular-nums">{fmtNum(n)}</b> people · {audienceText(send.audience, meta)}.</p>
         <p className="text-xs text-text-muted">About {Math.max(1, Math.round(n / 4 / 60))} minutes to send. This can't be unsent, but you can pause or cancel what hasn't gone yet.</p>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={later} onChange={e => setLater(e.target.checked)} /> Send later</label>
-        {later && <input type="datetime-local" className={inputCls} value={at} onChange={e => setAt(e.target.value)} />}
+        {later && <Field label="Send at (your time)" hint="In your computer's time zone. Sending starts within a minute of this time."><input type="datetime-local" className={inputCls} value={at} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={e => setAt(e.target.value)} /></Field>}
         {needsTyping && <Field label={`Type ${n} to confirm`}><input className={inputCls} value={typed} onChange={e => setTyped(e.target.value)} inputMode="numeric" /></Field>}
         <ErrorNote error={error} />
         <div className="flex justify-end gap-2">
@@ -561,7 +595,7 @@ function SendModal({ send, meta, onClose, onDone }) {
 
 // ---------- Results ----------
 
-function Results({ data, onChanged }) {
+export function Results({ data, onChanged }) {
   const meta = useHubMeta()
   const { send: s, stats: st, problems } = data
   const [busy, setBusy] = useState('')
@@ -592,7 +626,7 @@ function Results({ data, onChanged }) {
         <div className={`${cardCls} p-4`}>
           <div className="flex items-center gap-2 flex-wrap mb-2">
             <div className="flex-1 min-w-0">
-              <h3 className="text-base font-bold text-text-primary truncate">{s.subject}</h3>
+              <h3 className="text-base font-bold text-text-primary truncate">{fillSample(s.subject)}</h3>
               <p className="text-xs text-text-muted">{audienceText(s.audience, meta)} · started {when(s.started_at)}{s.finished_at ? ` · finished ${when(s.finished_at)}` : ''}</p>
             </div>
             {s.status === 'sending' && <button type="button" className={btnGhost} disabled={!!busy} onClick={() => act('pause')}>Pause</button>}
@@ -680,23 +714,92 @@ function Mini({ label, v, r, hint }) {
   )
 }
 
-// ---------- GoHighLevel's own campaigns ----------
+// ---------- Reporting ----------
 
-function GhlReport() {
+// Emails sent from the portal in a date range (by when they started), with
+// their results; click one for the full breakdown. clubs: slugs to keep, or
+// null for all.
+export function SentEmailsReport({ start, end, clubs }) {
   const meta = useHubMeta()
-  const [range, setRange] = useState(() => ({ key: 'last_90', ...rangeFor('last_90') }))
-  const [club, setClub] = useState('all')
-  return (
+  const [sends, setSends] = useState(null)
+  const [error, setError] = useState('')
+  const [openId, setOpenId] = useState(null)
+  const [detail, setDetail] = useState(null)
+  useEffect(() => { marketingHub.emailSends().then(r => setSends(r.sends)).catch(e => setError(e.message)) }, [])
+  const loadDetail = useCallback(() => { if (openId) marketingHub.emailSend(openId).then(setDetail).catch(e => setError(e.message)) }, [openId])
+  useEffect(() => { setDetail(null); loadDetail() }, [loadDetail])
+
+  const rows = (sends || []).filter(s => WENT_OUT.includes(s.status) && s.started_at
+    && s.started_at.slice(0, 10) >= start && s.started_at.slice(0, 10) <= end
+    && (!clubs || (s.audience?.clubs || []).some(c => clubs.includes(c))))
+  const sent = rows.filter(s => s.stats?.sent)
+  const agg = sent.reduce((t, s) => ({ sent: t.sent + s.stats.sent, delivered: t.delivered + (s.stats.delivered || s.stats.sent), opened: t.opened + s.stats.opened, clicked: t.clicked + s.stats.clicked, unsub: t.unsub + s.stats.unsubscribed, bounced: t.bounced + (s.stats.bounced || 0) }), { sent: 0, delivered: 0, opened: 0, clicked: 0, unsub: 0, bounced: 0 })
+
+  if (openId) return (
     <div>
-      <div className="flex items-center gap-2 mb-3 flex-wrap">
-        <RangePicker value={range} onChange={setRange} />
-        <select className={`${inputCls} !w-auto !py-1.5 text-xs`} value={club} onChange={e => setClub(e.target.value)} aria-label="Club">
-          <option value="all">All clubs</option>
-          {(meta?.clubs || []).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-        </select>
-        <span className="text-xs text-text-muted">Campaigns and workflow emails sent from inside GoHighLevel.</span>
-      </div>
-      <div className="marketing-embed"><EmailMarketingReport startDate={range.start} endDate={range.end} locationSlug={club} /></div>
+      <button type="button" className={`${btnGhost} mb-3`} onClick={() => setOpenId(null)}>← All sent emails</button>
+      {!detail ? <p className="text-sm text-text-muted">Loading…</p> : <Results data={detail} onChanged={loadDetail} />}
     </div>
   )
+  return (
+    <div>
+      <ErrorNote error={error} />
+      <div className="grid grid-cols-2 lg:grid-cols-6 gap-3 mb-4">
+        <Tile label="Emails sent" value={fmtNum(agg.sent)} sub={rows.length === 1 ? '1 send' : `${rows.length} sends`} />
+        <Tile label="Delivered" value={fmtPct(agg.sent ? agg.delivered / agg.sent : null)} />
+        <Tile label="Open rate" value={fmtPct(agg.delivered ? agg.opened / agg.delivered : null)} />
+        <Tile label="Click rate" value={fmtPct(agg.delivered ? agg.clicked / agg.delivered : null)} />
+        <Tile label="Bounced" value={fmtNum(agg.bounced)} sub={fmtPct(agg.sent ? agg.bounced / agg.sent : null)} />
+        <Tile label="Unsubscribed" value={fmtNum(agg.unsub)} sub={fmtPct(agg.sent ? agg.unsub / agg.sent : null)} />
+      </div>
+      <div className={`${cardCls} overflow-x-auto`}>
+        <table className="w-full text-sm">
+          <thead><tr className="text-[11px] uppercase tracking-wider text-text-muted bg-bg/60">
+            <th className="text-left py-2 px-4">Email</th><th className="text-left px-2">Status</th><th className="text-right px-2">Sent</th>
+            <th className="text-right px-2">Delivered</th><th className="text-right px-2">Opened</th><th className="text-right px-2">Clicked</th><th className="text-right px-2">Bounced</th><th className="text-right px-2">Unsub.</th><th className="text-right px-4">Sent on</th>
+          </tr></thead>
+          <tbody className="divide-y divide-border/70">
+            {!sends && !error && <tr><td colSpan={9} className="py-8 text-center text-xs text-text-muted">Loading…</td></tr>}
+            {sends && rows.length === 0 && <tr><td colSpan={9} className="py-8 text-center text-xs text-text-muted">No portal emails went out in this range.</td></tr>}
+            {rows.map(s => {
+              const st = s.stats
+              const base = st ? (st.delivered || st.sent) : 0
+              return (
+                <tr key={s.id} className="hover:bg-bg/60 cursor-pointer" onClick={() => setOpenId(s.id)}>
+                  <td className="py-2 px-4 min-w-[240px]">
+                    <span className="block font-semibold text-text-primary">{s.name}</span>
+                    <span className="block text-[11px] text-text-muted truncate max-w-[360px]">{fillSample(s.subject)} · {audienceText(s.audience, meta)}</span>
+                  </td>
+                  <td className="px-2"><StatusChip s={s.status} /></td>
+                  <td className="text-right px-2 tabular-nums">{st ? fmtNum(st.sent) : '—'}</td>
+                  <td className="text-right px-2 tabular-nums">{st?.sent ? fmtPct(st.delivered / st.sent) : '—'}</td>
+                  <td className="text-right px-2 tabular-nums">{base ? fmtPct(st.opened / base) : '—'}</td>
+                  <td className="text-right px-2 tabular-nums">{base ? fmtPct(st.clicked / base) : '—'}</td>
+                  <td className="text-right px-2 tabular-nums">{st ? fmtNum(st.bounced) : '—'}</td>
+                  <td className="text-right px-2 tabular-nums">{st ? fmtNum(st.unsubscribed) : '—'}</td>
+                  <td className="text-right px-4 text-xs text-text-muted whitespace-nowrap">{when(s.started_at)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-[11px] text-text-muted mt-2">Opens and clicks come from GoHighLevel's status for each message, checked for about ten days after sending. Apple Mail opens every email it downloads, so treat open rates as a rough guide and clicks as the real signal.</p>
+    </div>
+  )
+}
+
+function Tile({ label, value, sub }) {
+  return (
+    <div className={`${cardCls} px-4 py-3`}>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.6px] text-text-muted">{label}</p>
+      <p className="text-2xl font-black text-text-primary tabular-nums mt-1">{value}</p>
+      {sub && <p className="text-xs text-text-muted mt-0.5">{sub}</p>}
+    </div>
+  )
+}
+
+// GoHighLevel's own campaigns and workflow emails. One club at a time, or all.
+export function GhlEmailReport({ start, end, club }) {
+  return <div className="marketing-embed"><EmailMarketingReport startDate={start} endDate={end} locationSlug={club || 'all'} /></div>
 }

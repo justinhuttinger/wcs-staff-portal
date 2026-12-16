@@ -86,12 +86,13 @@ function LeadsBlock({ leads, error, go }) {
         <button type="button" onClick={() => go('reporting/leads')} className="text-xs font-semibold text-wcs-red hover:underline">Lead reports →</button>
       </div>
       <ErrorNote error={error} />
+      {leads?.warnings?.map((w, i) => <p key={i} className="text-xs text-amber-700 mb-1">{w}</p>)}
       {!leads && !error && <p className="text-xs text-text-muted">Loading leads…</p>}
       {leads && (
-        <div className="grid lg:grid-cols-3 gap-3">
-          <div className="lg:col-span-2"><LeadTiles channels={leads.channels} webJoins={leads.webJoins} compact /></div>
+        <div className="space-y-3">
+          <LeadTiles channels={leads.channels} webJoins={leads.webJoins} vip={leads.vip} compact />
           <div className={`${cardCls} p-3`}>
-            <TrendChart data={leads.daily} series={LEAD_SERIES} height={140} width={420} ariaLabel="Leads per day this month by channel" />
+            <TrendChart data={leads.daily} series={LEAD_SERIES} height={150} ariaLabel="Leads per day this month by channel" />
             <div className="mt-1"><Legend series={LEAD_SERIES} /></div>
           </div>
         </div>

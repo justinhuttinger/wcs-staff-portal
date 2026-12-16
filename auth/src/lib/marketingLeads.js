@@ -130,6 +130,31 @@ function summarizeLeads(rows, prevRows = [], { start, end } = {}) {
   }
 }
 
+// VIP guest passes (GoHighLevel "VIP Pipeline"), kept apart from the lead
+// channels so the lead total still matches Lead Sources. Position 1+ is
+// "Pass Redeemed"; won means the guest joined.
+function summarizeVip(rows, prevRows = [], { start, end } = {}) {
+  const f = list => {
+    const o = { leads: 0, redeemed: 0, won: 0 }
+    for (const r of list) { o.leads++; if (r.stage_position >= 1) o.redeemed++; if (r.status === 'won') o.won++ }
+    return { ...o, redeem_rate: o.leads ? o.redeemed / o.leads : null, close_rate: o.leads ? o.won / o.leads : null }
+  }
+  const byClub = new Map(), daily = new Map()
+  for (const r of rows) {
+    if (!byClub.has(r.club)) byClub.set(r.club, [])
+    byClub.get(r.club).push(r)
+    const d = String(r.lead_day).slice(0, 10)
+    daily.set(d, (daily.get(d) || 0) + 1)
+  }
+  const days = []
+  if (start && end) for (let t = Date.parse(start + 'T12:00:00Z'); t <= Date.parse(end + 'T12:00:00Z'); t += 86400000) days.push(new Date(t).toISOString().slice(0, 10))
+  return {
+    ...f(rows), prev: f(prevRows),
+    byClub: [...byClub.entries()].map(([club, list]) => ({ club, ...f(list) })).sort((a, b) => b.leads - a.leads),
+    daily: days.map(d => ({ day: d, vip: daily.get(d) || 0 })),
+  }
+}
+
 // The window of the same length right before [start, end].
 function priorWindow(start, end) {
   const s = Date.parse(start + 'T00:00:00Z'), e = Date.parse(end + 'T00:00:00Z')
@@ -209,6 +234,15 @@ function personalize(text, vars) {
   })
 }
 
+// Merge fields the editor offers. Subjects take them too (as plain text).
+const MERGE_FIELDS = ['first_name', 'email', 'club']
+function renderSubject(text, vars) {
+  return String(text || '').replace(/\{\{\s*([a-z_]+)\s*(?:\|\s*([^}]*?)\s*)?\}\}/gi, (_, k, fb) => {
+    const v = vars[k.toLowerCase()]
+    return v != null && String(v).trim() ? String(v).trim() : (fb ?? '')
+  }).replace(/\s+/g, ' ').trim()
+}
+
 // The finished HTML for one recipient: personalized, a hidden preheader, and
 // an unsubscribe footer that every send carries (it cannot be turned off).
 function renderEmail({ html, preheader }, vars, unsubscribeUrl) {
@@ -277,7 +311,8 @@ function emailStats(recipients) {
 function round2(n) { return Math.round(Number(n || 0) * 100) / 100 }
 
 module.exports = {
-  LEAD_CHANNELS, channelOf, summarizeLeads, priorWindow, pagePath, pageKind,
+  MERGE_FIELDS, renderSubject,
+  LEAD_CHANNELS, channelOf, summarizeLeads, summarizeVip, priorWindow, pagePath, pageKind,
   reconcileTargets, spreadAnnual,
   escapeHtml, personalize, renderEmail, skipReason, hasAnyTag, hasNoTag, emailStats,
 }
