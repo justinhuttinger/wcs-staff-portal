@@ -204,6 +204,28 @@ async function leadRows(start, end) {
   })
 }
 
+async function vipRows(start, end) {
+  return remember(`vip|${start}|${end}`, 10 * 60 * 1000, async () => {
+    const out = []
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabaseAdmin.rpc('mkt_vip_rows', { p_start: start, p_end: end }).range(from, from + 999)
+      if (error) throw error
+      out.push(...(data || []))
+      if (!data || data.length < 1000 || out.length > 50000) break
+    }
+    return out
+  })
+}
+
+// Web joins come from ABC; if that read fails the leads still load.
+async function safeWebJoins(start, end, slugs, warnings) {
+  try { return await webJoins(start, end, slugs) } catch (e) {
+    console.error('[MarketingHub] web joins:', e.message)
+    warnings.push('Web joins could not be loaded: ' + e.message)
+    return { joins: 0, web: 0, inClub: 0, webShare: null, byClub: {}, daily: {}, unavailable: true }
+  }
+}
+
 async function webJoins(start, end, slugs) {
   return remember(`webjoins|${start}|${end}|${slugs.join('+')}`, 10 * 60 * 1000, async () => {
     const clubs = CLUBS.filter(c => slugs.includes(c.slug))
@@ -245,14 +267,17 @@ router.get('/leads', async (req, res) => {
     const { start, end } = range(req.query)
     const slugs = clubFilter(req.query)
     const prior = L.priorWindow(start, end)
-    const [rows, prevRows, joins, prevJoins] = await Promise.all([
+    const warnings = []
+    const [rows, prevRows, vip, prevVip, joins, prevJoins] = await Promise.all([
       leadRows(start, end), leadRows(prior.start, prior.end),
-      webJoins(start, end, slugs), webJoins(prior.start, prior.end, slugs),
+      vipRows(start, end), vipRows(prior.start, prior.end),
+      safeWebJoins(start, end, slugs, warnings), safeWebJoins(prior.start, prior.end, slugs, warnings),
     ])
     const inScope = r => slugs.includes(r.club)
     res.json({
-      start, end, prior, clubs: slugs,
+      start, end, prior, clubs: slugs, warnings: [...new Set(warnings)],
       ...L.summarizeLeads(rows.filter(inScope), prevRows.filter(inScope), { start, end }),
+      vip: L.summarizeVip(vip.filter(inScope), prevVip.filter(inScope), { start, end }),
       webJoins: { ...joins, prev: { joins: prevJoins.joins, web: prevJoins.web, webShare: prevJoins.webShare } },
     })
   } catch (e) { fail(res, e, 'leads') }
@@ -310,7 +335,7 @@ router.post('/meta-ads/refresh', (req, res) => { metaInsights.clearCache(); res.
 
 // ---------- Email ----------
 
-const SEND_FIELDS = 'id, name, subject, preheader, from_email, audience, status, scheduled_at, error, recipients_count, built_at, started_at, finished_at, stats_synced_at, created_by_name, created_at, updated_at'
+const SEND_FIELDS = 'id, name, subject, preheader, from_email, audience, segment_id, status, scheduled_at, error, recipients_count, built_at, started_at, finished_at, stats_synced_at, created_by_name, created_at, updated_at'
 
 function sendBody(b, staff) {
   const out = {}
@@ -326,8 +351,10 @@ function sendBody(b, staff) {
       tags_any: (Array.isArray(a.tags_any) ? a.tags_any : []).map(t => String(t).toLowerCase().trim()).filter(Boolean).slice(0, 50),
       tags_none: (Array.isArray(a.tags_none) ? a.tags_none : []).map(t => String(t).toLowerCase().trim()).filter(Boolean).slice(0, 50),
       created_after: DATE_RE.test(a.created_after || '') ? a.created_after : null,
+      fields: email.cleanFields(a.fields),
     }
   }
+  if ('segment_id' in b) out.segment_id = typeof b.segment_id === 'string' && /^[0-9a-f-]{36}$/i.test(b.segment_id) ? b.segment_id : null
   if (staff) { out.created_by = staff.id; out.created_by_name = staff.display_name || staff.email }
   return out
 }
@@ -383,7 +410,7 @@ router.post('/email/sends/:id/duplicate', async (req, res) => {
     const { data: s, error } = await supabaseAdmin.from('mkt_email_sends').select('*').eq('id', req.params.id).single()
     if (error) throw error
     const { data, error: insErr } = await supabaseAdmin.from('mkt_email_sends').insert({
-      name: `${s.name} (copy)`, subject: s.subject, preheader: s.preheader, html: s.html, from_email: s.from_email, audience: s.audience,
+      name: `${s.name} (copy)`, subject: s.subject, preheader: s.preheader, html: s.html, from_email: s.from_email, audience: s.audience, segment_id: s.segment_id,
       created_by: req.staff.id, created_by_name: req.staff.display_name || req.staff.email,
     }).select(SEND_FIELDS + ', html').single()
     if (insErr) throw insErr
@@ -411,6 +438,61 @@ router.get('/email/tags', async (req, res) => {
     })
     res.json({ tags, ready: Object.fromEntries(CLUBS.map(c => [c.slug, !!email.creds(c.slug)])) })
   } catch (e) { fail(res, e, 'email tags') }
+})
+
+// Custom fields in use (by name) for the audience filter, plus a few common
+// values of one field when ?name= is given.
+router.get('/email/fields', async (req, res) => {
+  try {
+    const fields = await remember('fields', 30 * 60 * 1000, async () => {
+      const { data, error } = await supabaseAdmin.rpc('mkt_custom_field_names', { p_clubs: null })
+      if (error) throw error
+      return data || []
+    })
+    res.json({ fields, ops: email.FIELD_OPS, mergeFields: L.MERGE_FIELDS })
+  } catch (e) { fail(res, e, 'email fields') }
+})
+
+// ---------- Saved audiences (Marketing Admin) ----------
+
+router.get('/email/segments', async (req, res) => {
+  try {
+    const { data, error } = await supabaseAdmin.from('mkt_email_segments').select('*').order('name')
+    if (error) throw error
+    res.json({ segments: data || [] })
+  } catch (e) { fail(res, e, 'segments') }
+})
+
+router.post('/email/segments', async (req, res) => {
+  try {
+    const name = str(req.body?.name, 120)
+    if (!name) return res.status(400).json({ error: 'Name the audience' })
+    const { data, error } = await supabaseAdmin.from('mkt_email_segments').insert({
+      name, description: str(req.body?.description, 500), audience: sendBody({ audience: req.body?.audience }).audience, created_by: req.staff.id,
+    }).select('*').single()
+    if (error) throw error
+    res.json({ segment: data })
+  } catch (e) { fail(res, e, 'segment create') }
+})
+
+router.put('/email/segments/:id', async (req, res) => {
+  try {
+    const patch = { updated_at: new Date().toISOString() }
+    if ('name' in (req.body || {})) { patch.name = str(req.body.name, 120); if (!patch.name) return res.status(400).json({ error: 'Name the audience' }) }
+    if ('description' in (req.body || {})) patch.description = str(req.body.description, 500)
+    if ('audience' in (req.body || {})) patch.audience = sendBody({ audience: req.body.audience }).audience
+    const { data, error } = await supabaseAdmin.from('mkt_email_segments').update(patch).eq('id', req.params.id).select('*').single()
+    if (error) throw error
+    res.json({ segment: data })
+  } catch (e) { fail(res, e, 'segment update') }
+})
+
+router.delete('/email/segments/:id', async (req, res) => {
+  try {
+    const { error } = await supabaseAdmin.from('mkt_email_segments').delete().eq('id', req.params.id)
+    if (error) throw error
+    res.json({ ok: true })
+  } catch (e) { fail(res, e, 'segment delete') }
 })
 
 router.post('/email/audience/preview', async (req, res) => {
@@ -483,9 +565,18 @@ router.get('/overview/leads', async (req, res) => {
     const pStart = d.toISOString().slice(0, 10)
     const pe = new Date(end + 'T12:00:00Z'); pe.setUTCMonth(pe.getUTCMonth() - 1)
     const pEnd = pe.toISOString().slice(0, 10) < pStart ? pStart : pe.toISOString().slice(0, 10)
-    const [rows, prevRows, joins, prevJoins] = await Promise.all([leadRows(start, end), leadRows(pStart, pEnd), webJoins(start, end, slugs), webJoins(pStart, pEnd, slugs)])
+    const warnings = []
+    const [rows, prevRows, vip, prevVip, joins, prevJoins] = await Promise.all([
+      leadRows(start, end), leadRows(pStart, pEnd), vipRows(start, end), vipRows(pStart, pEnd),
+      safeWebJoins(start, end, slugs, warnings), safeWebJoins(pStart, pEnd, slugs, warnings),
+    ])
     const s = L.summarizeLeads(rows, prevRows, { start, end })
-    res.json({ start, end, prior: { start: pStart, end: pEnd }, channels: s.channels, total: s.total, daily: s.daily, webJoins: { ...joins, prev: { joins: prevJoins.joins, web: prevJoins.web } } })
+    const v = L.summarizeVip(vip, prevVip, { start, end })
+    res.json({
+      start, end, prior: { start: pStart, end: pEnd }, channels: s.channels, total: s.total, daily: s.daily, warnings,
+      vip: { leads: v.leads, redeemed: v.redeemed, won: v.won, prev: v.prev },
+      webJoins: { ...joins, prev: { joins: prevJoins.joins, web: prevJoins.web } },
+    })
   } catch (e) { fail(res, e, 'overview leads') }
 })
 

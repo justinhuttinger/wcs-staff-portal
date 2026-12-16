@@ -7,7 +7,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { PALETTE, OTHER_COLOR } from '../analytics/chartPalette'
 
-export const CHANNEL_COLORS = { meta: PALETTE[0], website: PALETTE[1], walkin: PALETTE[2], other: OTHER_COLOR }
+export const CHANNEL_COLORS = { meta: PALETTE[0], website: PALETTE[1], walkin: PALETTE[2], vip: PALETTE[3], other: OTHER_COLOR }
 export const SERIES_COLORS = PALETTE
 
 // Percent change chip. goodWhenUp=false for costs (a falling CPL is good).

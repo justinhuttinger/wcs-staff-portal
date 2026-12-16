@@ -1,15 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { marketingHub } from '../../lib/api'
 import {
-  PageHeader, Stat, ErrorNote, Tabs, RangePicker, rangeFor, PaceBar, Modal, Field, BarList,
+  PageHeader, Stat, ErrorNote, Tabs, PaceBar, Modal, Field, BarList,
   inputCls, btnPrimary, btnGhost, cardCls, fmtMoney, useHubMeta, clubName, ymd,
 } from './ui'
 
 const SOURCE_LABEL = { manual: 'Entered', csv: 'Imported', meta: 'Meta (auto)', google: 'Google (auto)' }
 
+// A calendar month as a date range ('2026-12' -> Dec 1 to Dec 31).
+function monthRange(m) {
+  const [y, mo] = m.split('-').map(Number)
+  return { start: `${m}-01`, end: ymd(new Date(y, mo, 0)) }
+}
+function shiftMonth(m, by) {
+  const [y, mo] = m.split('-').map(Number)
+  return ymd(new Date(y, mo - 1 + by, 1)).slice(0, 7)
+}
+const monthLabel = (m) => new Date(m + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+
+// The Budget page works a month at a time. Any other date range is in
+// Reporting → Budget vs actual.
 export default function BudgetView({ go }) {
   const meta = useHubMeta()
-  const [range, setRange] = useState(() => ({ key: 'ytd', ...rangeFor('ytd') }))
+  const [month, setMonth] = useState(() => ymd(new Date()).slice(0, 7))
+  const range = useMemo(() => monthRange(month), [month])
   const [tab, setTab] = useState('overview')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -27,8 +41,13 @@ export default function BudgetView({ go }) {
 
   return (
     <div>
-      <PageHeader title="Budget" sub="Plan vs. spend, by category and club. Meta and Google spend pulls in on its own.">
-        <RangePicker value={range} onChange={setRange} />
+      <PageHeader title={`Budget · ${monthLabel(month)}`} sub="This month's plan vs. spend, by category and club. Meta and Google spend pulls in on its own.">
+        <div className="flex items-center gap-1">
+          <button type="button" className={btnGhost} aria-label="Previous month" onClick={() => setMonth(m => shiftMonth(m, -1))}>‹</button>
+          <input type="month" className={`${inputCls} !w-auto !py-1.5 text-xs`} value={month} onChange={e => e.target.value && setMonth(e.target.value)} aria-label="Month" />
+          <button type="button" className={btnGhost} aria-label="Next month" onClick={() => setMonth(m => shiftMonth(m, 1))}>›</button>
+        </div>
+        {go && <button type="button" className={btnGhost} onClick={() => go('admin/plan')}>Set monthly budget</button>}
         <button type="button" className={btnGhost} onClick={() => setImporting(true)}>Import CSV</button>
         <button type="button" className={btnPrimary} onClick={() => setEditing({})}>+ Log payment</button>
       </PageHeader>
@@ -46,7 +65,9 @@ export default function BudgetView({ go }) {
         </div>
       )}
 
-      <AnnualStrip meta={meta} go={go} />
+      {s && !s.total.budget && (
+        <p className="text-xs text-text-muted bg-bg border border-border rounded-lg px-3 py-2 mb-4">No budget set for {monthLabel(month)}.{go && <> <button type="button" className="font-semibold text-wcs-red hover:underline" onClick={() => go('admin/plan')}>Set it in Marketing Admin →</button></>}</p>
+      )}
 
       <div className="mb-3">
         <Tabs value={tab} onChange={setTab} tabs={[
@@ -67,60 +88,9 @@ export default function BudgetView({ go }) {
   )
 }
 
-// This year's annual budget (set in Marketing Admin) against spend so far.
-function AnnualStrip({ meta, go }) {
-  const year = new Date().getFullYear()
-  const [t, setT] = useState(null)
-  const [spent, setSpent] = useState(null)
-  useEffect(() => {
-    marketingHub.targets(year).then(setT).catch(() => setT(null))
-    marketingHub.budget({ start: `${year}-01-01`, end: ymd(new Date()) }).then(d => setSpent(d.summary)).catch(() => setSpent(null))
-  }, [year])
-  if (!t) return null
-  const r = t.reconcile
-  const total = r.total || r.cellSum || r.clubSum || r.categorySum
-  const elapsed = (Date.now() - new Date(year, 0, 1)) / (new Date(year + 1, 0, 1) - new Date(year, 0, 1))
-  const clubs = t.clubs.filter(c => r.club[c.slug] > 0)
-  return (
-    <div className={`${cardCls} p-4 mb-4`}>
-      <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
-        <h3 className="text-sm font-bold text-text-primary">{year} annual budget</h3>
-        {go && <button type="button" onClick={() => go('admin/budget')} className="text-xs font-semibold text-wcs-red hover:underline">Set budgets in Admin →</button>}
-      </div>
-      {!total ? (
-        <p className="text-xs text-text-muted">No annual budget yet. Set the total, per-club and per-category budgets in Marketing Admin.</p>
-      ) : (
-        <>
-          <div className="flex items-baseline gap-3 flex-wrap text-sm mb-1">
-            <span className="text-2xl font-black text-text-primary tabular-nums">{fmtMoney(spent?.total.actual)}</span>
-            <span className="text-text-muted">spent of <b className="text-text-primary">{fmtMoney(total)}</b> · {Math.round(elapsed * 100)}% of the year gone</span>
-          </div>
-          <PaceBar actual={spent?.total.actual || 0} budget={total} />
-          {clubs.length > 0 && (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-2 mt-3">
-              {clubs.map(c => {
-                const a = spent?.byClub[c.slug]?.actual || 0
-                return (
-                  <div key={c.slug}>
-                    <div className="flex items-center justify-between text-xs mb-0.5">
-                      <span className="text-text-primary font-medium">{c.name}</span>
-                      <span className="text-text-muted tabular-nums">{fmtMoney(a)} / {fmtMoney(r.club[c.slug])}</span>
-                    </div>
-                    <PaceBar actual={a} budget={r.club[c.slug]} />
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  )
-}
-
 // ---------- Budget vs actual ----------
 
-function Overview({ data, meta }) {
+export function Overview({ data, meta }) {
   const [by, setBy] = useState('category')
   const s = data.summary
   const clubs = ['all', ...(meta?.clubs || []).map(c => c.slug)]

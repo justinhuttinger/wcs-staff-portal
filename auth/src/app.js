@@ -278,6 +278,9 @@ app.use('/follow-ups', require('./routes/followUps'))
 // Marketing instance (owner-only): budget, calendar, copy, Google Ads.
 app.use('/marketing-hub', require('./routes/marketingHub'))
 app.use('/marketing-hub', require('./routes/marketingHubMore'))
+// An unknown marketing route answers in JSON, so the portal shows a real
+// message instead of a generic server error.
+app.use('/marketing-hub', (req, res) => res.status(404).json({ error: `No such marketing endpoint: ${req.method} ${req.path}` }))
 // Unsubscribe links in portal marketing emails (no login: it's the recipient).
 app.use('/public/marketing-email', require('./routes/publicMarketingEmail'))
 app.use('/hub', require('./routes/hubTasks'))

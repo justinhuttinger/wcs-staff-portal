@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { marketingHub } from '../../lib/api'
 import WebJoins from '../analytics/WebJoins'
-import { ErrorNote, RangePicker, rangeFor, cardCls, fmtNum, fmtPct, Tabs, useHubMeta, clubName } from './ui'
+import { ErrorNote, cardCls, fmtNum, fmtPct, Tabs, useHubMeta, clubName } from './ui'
 import { CHANNEL_COLORS, Delta, Legend, TrendChart, ShareBar } from './charts'
 
 const CHANNELS = [
@@ -29,24 +29,13 @@ export function useLeads(range, clubs) {
   return { data, error }
 }
 
-function ClubPicker({ value, onChange }) {
-  const meta = useHubMeta()
+function Compared({ data }) {
+  if (!data) return null
   return (
-    <select className="px-2 py-1.5 rounded-lg border border-border bg-bg text-xs text-text-primary focus:outline-none focus:border-wcs-red"
-      value={value[0] || ''} onChange={e => onChange(e.target.value ? [e.target.value] : [])} aria-label="Club">
-      <option value="">All clubs</option>
-      {(meta?.clubs || []).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
-    </select>
-  )
-}
-
-function Toolbar({ range, setRange, clubs, setClubs, data }) {
-  return (
-    <div className="flex items-center gap-2 mb-3 flex-wrap">
-      <RangePicker value={range} onChange={setRange} />
-      <ClubPicker value={clubs} onChange={setClubs} />
-      {data && <span className="text-xs text-text-muted">Compared with {data.prior.start} to {data.prior.end}</span>}
-    </div>
+    <>
+      {data.warnings?.map((w, i) => <p key={i} className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2">{w}</p>)}
+      <p className="text-xs text-text-muted mb-3">Changes compare with {data.prior.start} to {data.prior.end}.</p>
+    </>
   )
 }
 
@@ -69,12 +58,27 @@ function ChannelCard({ c, color }) {
 }
 
 // The headline tiles: one per channel plus web joins. Used on Overview too.
-export function LeadTiles({ channels, webJoins, compact }) {
+export function LeadTiles({ channels, webJoins, vip, compact }) {
   const by = Object.fromEntries((channels || []).map(c => [c.key, c]))
+  const n = 3 + (!compact && by.other ? 1 : 0) + (vip ? 1 : 0) + (webJoins ? 1 : 0)
+  const cols = { 4: 'lg:grid-cols-4', 5: 'lg:grid-cols-5', 6: 'lg:grid-cols-6' }[n] || 'lg:grid-cols-4'
   return (
-    <div className={`grid grid-cols-2 ${compact ? 'lg:grid-cols-4' : 'lg:grid-cols-5'} gap-3`}>
+    <div className={`grid grid-cols-2 ${cols} gap-3`}>
       {['meta', 'website', 'walkin'].map(k => by[k] && <ChannelCard key={k} c={by[k]} color={CHANNEL_COLORS[k]} />)}
       {!compact && by.other && <ChannelCard c={by.other} color={CHANNEL_COLORS.other} />}
+      {vip && (
+        <div className={`${cardCls} px-4 py-3`} title="GoHighLevel VIP Pipeline: guest passes. Counted on their own, not in the lead total.">
+          <div className="flex items-center gap-2">
+            <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: CHANNEL_COLORS.vip }} aria-hidden="true" />
+            <p className="text-[11px] font-semibold uppercase tracking-[0.6px] text-text-muted">VIP passes</p>
+          </div>
+          <div className="flex items-baseline gap-2 mt-1">
+            <p className="text-2xl font-black text-text-primary tabular-nums">{fmtNum(vip.leads)}</p>
+            <Delta value={chg(vip.leads, vip.prev?.leads)} />
+          </div>
+          <p className="text-xs text-text-muted mt-0.5 tabular-nums">{fmtNum(vip.redeemed)} redeemed · {fmtNum(vip.won)} joined</p>
+        </div>
+      )}
       {webJoins && (
         <div className={`${cardCls} px-4 py-3`}>
           <p className="text-[11px] font-semibold uppercase tracking-[0.6px] text-text-muted">Web joins</p>
@@ -89,22 +93,21 @@ export function LeadTiles({ channels, webJoins, compact }) {
   )
 }
 
-export function LeadsReport() {
+export function LeadsReport({ start, end, clubs }) {
   const meta = useHubMeta()
-  const [range, setRange] = useState(() => ({ key: 'mtd', ...rangeFor('mtd') }))
-  const [clubs, setClubs] = useState([])
-  const { data, error } = useLeads(range, clubs)
+  const { data, error } = useLeads({ start, end }, clubs)
   const [series, setSeries] = useState(['meta', 'website', 'walkin'])
   const shown = CHANNELS.filter(c => series.includes(c.key)).map(c => ({ ...c, color: CHANNEL_COLORS[c.key] }))
 
   return (
     <div>
-      <Toolbar range={range} setRange={setRange} clubs={clubs} setClubs={setClubs} data={data} />
+      <Compared data={data} />
       <ErrorNote error={error} />
       {!data && !error && <p className="text-sm text-text-muted">Loading…</p>}
       {data && (
         <div className="space-y-4">
-          <LeadTiles channels={data.channels} webJoins={data.webJoins} />
+          <LeadTiles channels={data.channels} webJoins={data.webJoins} vip={data.vip} />
+          <p className="text-[11px] text-text-muted -mt-2"><b>Other</b> is a lead GoHighLevel can't place in Meta, Website or Walk-in: mostly outside forms with no tracking source, plus a few calendar bookings and Zapier imports. VIP guest passes are counted separately and aren't in these totals.</p>
 
           <div className={`${cardCls} p-4`}>
             <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
@@ -217,18 +220,16 @@ function BreakdownTable({ title, rows, labelKey, label = (v) => v, note }) {
   )
 }
 
-export function WebsiteLeadsReport() {
+export function WebsiteLeadsReport({ start, end, clubs }) {
   const meta = useHubMeta()
-  const [range, setRange] = useState(() => ({ key: 'mtd', ...rangeFor('mtd') }))
-  const [clubs, setClubs] = useState([])
-  const { data, error } = useLeads(range, clubs)
+  const { data, error } = useLeads({ start, end }, clubs)
   const [view, setView] = useState('pages')
   const w = data?.website
   const series = useMemo(() => [{ key: 'leads', label: 'Website leads', color: CHANNEL_COLORS.website }], [])
 
   return (
     <div>
-      <Toolbar range={range} setRange={setRange} clubs={clubs} setClubs={setClubs} data={data} />
+      <Compared data={data} />
       <ErrorNote error={error} />
       {!data && !error && <p className="text-sm text-text-muted">Loading…</p>}
       {w && (
@@ -277,16 +278,63 @@ function Tile({ label, value, sub, delta }) {
   )
 }
 
-export function WebJoinsReport() {
-  const [range, setRange] = useState(() => ({ key: 'mtd', ...rangeFor('mtd') }))
-  const [clubs, setClubs] = useState([])
+export function WebJoinsReport({ start, end, clubs }) {
   return (
     <div>
-      <div className="flex items-center gap-2 mb-3 flex-wrap">
-        <RangePicker value={range} onChange={setRange} />
-        <ClubPicker value={clubs} onChange={setClubs} />
-      </div>
-      <WebJoins startDate={range.start} endDate={range.end} locationSlug={clubs[0] || 'all'} category="all" basis="all" />
+      {clubs?.length > 1 && <p className="text-xs text-text-muted mb-2">Web joins shows one club at a time or all clubs; showing all clubs.</p>}
+      <WebJoins startDate={start} endDate={end} locationSlug={clubs?.length === 1 ? clubs[0] : 'all'} category="all" basis="all" />
+    </div>
+  )
+}
+
+// VIP guest passes: GoHighLevel's VIP Pipeline. Kept apart from the lead
+// channels (a VIP guest is usually a member's friend, not an ad lead).
+export function VipReport({ start, end, clubs }) {
+  const meta = useHubMeta()
+  const { data, error } = useLeads({ start, end }, clubs)
+  const v = data?.vip
+  const series = useMemo(() => [{ key: 'vip', label: 'VIP passes', color: CHANNEL_COLORS.vip }], [])
+  return (
+    <div>
+      <Compared data={data} />
+      <ErrorNote error={error} />
+      {!data && !error && <p className="text-sm text-text-muted">Loading…</p>}
+      {v && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Tile label="VIP passes" value={fmtNum(v.leads)} delta={chg(v.leads, v.prev?.leads)} sub="New in the VIP Pipeline" />
+            <Tile label="Passes redeemed" value={fmtNum(v.redeemed)} delta={chg(v.redeemed, v.prev?.redeemed)} sub={`${fmtPct(v.redeem_rate)} of passes`} />
+            <Tile label="Joined" value={fmtNum(v.won)} delta={chg(v.won, v.prev?.won)} sub={`${fmtPct(v.close_rate)} of passes`} />
+            <Tile label="Share of all leads" value={fmtPct(data.total.leads + v.leads ? v.leads / (data.total.leads + v.leads) : null)} sub={`${fmtNum(data.total.leads)} membership leads besides`} />
+          </div>
+          <div className={`${cardCls} p-4`}>
+            <h3 className="text-sm font-bold text-text-primary mb-2">VIP passes by day</h3>
+            <TrendChart data={v.daily} series={series} ariaLabel="VIP passes by day" />
+          </div>
+          <div className={`${cardCls} p-4 overflow-x-auto`}>
+            <h3 className="text-sm font-bold text-text-primary mb-2">By club</h3>
+            <table className="w-full text-sm">
+              <thead><tr className="text-[11px] uppercase tracking-wider text-text-muted">
+                <th className="text-left py-1.5">Club</th><th className="text-right">Passes</th><th className="text-right">Redeemed</th><th className="text-right">Joined</th><th className="text-right">Redeem rate</th><th className="text-right">Join rate</th>
+              </tr></thead>
+              <tbody>
+                {v.byClub.map(c => (
+                  <tr key={c.club} className="border-t border-border/60">
+                    <td className="py-1.5">{clubName(meta, c.club)}</td>
+                    <td className="text-right tabular-nums">{fmtNum(c.leads)}</td>
+                    <td className="text-right tabular-nums">{fmtNum(c.redeemed)}</td>
+                    <td className="text-right tabular-nums">{fmtNum(c.won)}</td>
+                    <td className="text-right tabular-nums">{fmtPct(c.redeem_rate)}</td>
+                    <td className="text-right tabular-nums">{fmtPct(c.close_rate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!v.byClub.length && <p className="text-xs text-text-muted py-3">No VIP passes in this range.</p>}
+          </div>
+          <p className="text-[11px] text-text-muted">VIP passes are counted on their own and are not part of the Meta / Website / Walk-in lead totals, so those still match Analytics → Lead Sources.</p>
+        </div>
+      )}
     </div>
   )
 }
