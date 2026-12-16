@@ -1910,29 +1910,39 @@ button.home-stat:hover { background: var(--sh-hover); }
 .b-splash {
   position: fixed; inset: 0; z-index: 2147483000; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
-  background: #f6f6f4;
+  background: #f6f6f4; will-change: opacity;
 }
 .b-splash__logo {
-  position: relative; z-index: 1; width: 112px; height: 112px; object-fit: contain;
-  animation: b-coin .75s .08s cubic-bezier(.22,1,.36,1) both;
+  position: relative; z-index: 3; width: 112px; height: 112px; object-fit: contain;
+  opacity: 0; transform: scale(.72); will-change: transform, opacity;
 }
-@keyframes b-coin {
-  from { opacity: 0; transform: perspective(500px) rotateY(-540deg) scale(.6); }
-  to { opacity: 1; transform: none; }
+.b-splash.is-go .b-splash__logo { animation: b-pop .62s cubic-bezier(.2,.9,.25,1.15) forwards; }
+/* Logo already on screen from mobile.html: no pop, the ring starts sooner. */
+.b-splash.is-painted .b-splash__logo { opacity: 1; transform: none; animation: none; }
+.b-splash.is-painted.is-go .b-splash__ring { animation-delay: .05s; }
+@keyframes b-pop { to { opacity: 1; transform: scale(1); } }
+/* A thin red ring pulses out of the logo once it has landed. */
+.b-splash__ring {
+  position: absolute; left: 50%; top: 50%; z-index: 2; width: 124px; height: 124px; margin: -62px 0 0 -62px;
+  border-radius: 50%; border: 3px solid #ff0000; opacity: 0; transform: scale(.9); will-change: transform, opacity;
 }
-/* The red circle sits behind the logo's centre; scale 35 covers any phone. */
+.b-splash.is-go .b-splash__ring { animation: b-ring .9s .38s cubic-bezier(.2,.7,.3,1) forwards; }
+@keyframes b-ring { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.9); } }
+/* The red circle: 360px drawn once, scaled from a dot to past the screen's
+   corners (3.4 x 360 > any phone's diagonal). Big enough to stay crisp while
+   moving, small enough to stay cheap for the GPU. */
 .b-splash__iris {
-  position: absolute; left: 50%; top: 50%; z-index: 2; width: 48px; height: 48px; margin: -24px 0 0 -24px;
-  border-radius: 50%; background: #ff0000; transform: scale(0);
+  position: absolute; left: 50%; top: 50%; z-index: 4; width: 360px; height: 360px; margin: -180px 0 0 -180px;
+  border-radius: 50%; background: #ff0000; transform: scale(0); will-change: transform;
 }
-.b-splash--iris .b-splash__iris { transform: scale(35); transition: transform .65s cubic-bezier(.65,0,.35,1); }
-.b-splash--out { background: transparent; }
-.b-splash--out .b-splash__logo { animation: none; opacity: 0; }
-.b-splash--out .b-splash__iris { transform: scale(35); opacity: 0; transition: opacity .38s ease; }
+.b-splash--iris .b-splash__iris,
+.b-splash--out .b-splash__iris { transform: scale(3.4); transition: transform .56s cubic-bezier(.7,0,.25,1); }
+.b-splash--out { opacity: 0; transition: opacity .34s ease; }
 
 @media (prefers-reduced-motion: reduce) {
-  .b-splash__logo { animation: none; }
-  .b-splash--out { opacity: 0; transition: opacity .3s ease; }
+  .b-splash.is-go .b-splash__logo { animation: none; opacity: 1; transform: none; }
+  .b-splash.is-go .b-splash__ring { animation: none; }
+  .b-splash--iris .b-splash__iris, .b-splash--out .b-splash__iris { transform: scale(0); transition: none; }
 }
 
 /* ── WCS Leaderboard ── */
