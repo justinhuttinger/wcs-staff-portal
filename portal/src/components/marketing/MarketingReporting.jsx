@@ -10,6 +10,7 @@ import { LeadsReport, WebsiteLeadsReport, WebJoinsReport, VipReport } from './Le
 import { EmailCampaignsReport } from './EmailMarketing'
 import MetaReport from './MetaReport'
 import ClarityReport from './ClarityReport'
+import SocialReport from './social/SocialReport'
 import { Overview as BudgetOverview } from './BudgetView'
 import { Stat, ErrorNote, BarList, PaceBar, cardCls, fmtMoney, fmtNum, useHubMeta, clubName, ymd } from './ui'
 
@@ -32,6 +33,7 @@ export const REPORT_GROUPS = [
     { key: 'email', label: 'Email campaigns', filters: true },
   ] },
   { title: 'Channels', reports: [
+    { key: 'social', label: 'Facebook & Instagram', filters: true },
     { key: 'meta', label: 'Meta ads', filters: true },
     { key: 'google', label: 'Google Business & Analytics', filters: false },
   ] },
@@ -129,6 +131,7 @@ export default function MarketingReporting({ report, go }) {
         {active.key === 'budget' && <BudgetReport {...props} />}
         {active.key === 'email' && <EmailCampaignsReport start={f.start} end={f.end} clubs={clubs} />}
         {active.key === 'clarity' && <ClarityReport start={f.start} end={f.end} />}
+        {active.key === 'social' && <SocialReport start={f.start} end={f.end} clubs={clubs || []} />}
         {active.key === 'meta' && <MetaReport start={f.start} end={f.end} clubs={clubs} />}
         {active.key === 'google' && <div className="marketing-embed"><GoogleMarketingView onBack={() => go('reporting/spend')} /></div>}
       </div>

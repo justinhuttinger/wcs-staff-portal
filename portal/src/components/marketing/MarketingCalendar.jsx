@@ -21,6 +21,7 @@ const SOURCE_META = {
   needs: { label: 'Needs list (due)', color: '#f97316' },
   projects: { label: 'Project tasks (due)', color: '#6366f1' },
   google_ads: { label: 'Google Ads flights', color: '#f59e0b' },
+  social: { label: 'Social posts', color: '#d62976' },
   holiday: { label: 'Holidays & moments', color: '#a16207' },
 }
 const CLUB_PALETTE = ['#C8102E', '#2563eb', '#16a34a', '#9333ea', '#ea580c', '#0891b2', '#db2777', '#65a30d', '#854d0e', '#475569']
@@ -73,7 +74,7 @@ export default function MarketingCalendar() {
   const [view, setView] = useState(saved.view || 'month')
   const [cursor, setCursor] = useState(() => new Date())
   const [colorBy, setColorBy] = useState(saved.colorBy || 'kind')
-  const [sources, setSources] = useState(saved.sources || { own: true, tracker: true, needs: true, projects: true, google_ads: false, holiday: true })
+  const [sources, setSources] = useState({ own: true, tracker: true, needs: true, projects: true, google_ads: false, social: true, holiday: true, ...(saved.sources || {}) })
   const [hidden, setHidden] = useState(saved.hidden || { kind: [], channel: [], status: ['cancelled'], club: [] })
   const [q, setQ] = useState('')
   const [showFilters, setShowFilters] = useState(false)
@@ -667,7 +668,7 @@ function EventModal({ event, meta, onClose, onSaved }) {
 }
 
 function PeekModal({ item, meta, onClose }) {
-  const where = { tracker: 'the Marketing Tracker', needs: 'the Needs list', projects: 'Projects', google_ads: 'Ads Manager → Google', holiday: '' }[item.src]
+  const where = { tracker: 'the Marketing Tracker', needs: 'the Needs list', projects: 'Projects', google_ads: 'Ads Manager → Google', social: 'Social', holiday: '' }[item.src]
   return (
     <Modal title={item.title} onClose={onClose}>
       <dl className="grid grid-cols-3 gap-y-1.5 text-sm">

@@ -14,6 +14,7 @@ import MarketingCalendar from './MarketingCalendar'
 import CopyGenerator from './CopyGenerator'
 import MetaAdsManager from './MetaAdsManager'
 import EmailMarketing from './EmailMarketing'
+import SocialManager from './social/SocialManager'
 import MarketingAdmin, { ADMIN_KEYS } from './MarketingAdmin'
 import { REPORT_KEYS } from './MarketingReporting'
 import { PageHeader, useHubMeta } from './ui'
@@ -33,6 +34,7 @@ const SECTIONS = [
   { key: 'reporting', label: 'Reporting', icon: 'reporting', hidden: REPORT_KEYS },
   { key: 'budget', label: 'Budget', icon: 'cash' },
   { key: 'calendar', label: 'Calendar', icon: 'calendar' },
+  { key: 'social', label: 'Social', icon: 'share' },
   { key: 'email', label: 'Email', icon: 'mail' },
   { key: 'copy', label: 'Copy Generator', icon: 'pen' },
   { key: 'projects', label: 'Projects', icon: 'clipboard' },
@@ -145,6 +147,7 @@ export default function MarketingInstance({ user, onSwitchInstance, onSignOut, o
         {top === 'reporting' && <MarketingReporting report={section.split('/')[1]} go={go} />}
         {section === 'budget' && <BudgetView go={go} />}
         {section === 'email' && <EmailMarketing go={go} />}
+        {section === 'social' && <SocialManager />}
         {top === 'admin' && <MarketingAdmin section={section} go={go} />}
         {section === 'calendar' && <MarketingCalendar />}
         {section === 'copy' && <CopyGenerator />}

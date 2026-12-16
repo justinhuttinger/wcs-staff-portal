@@ -421,13 +421,15 @@ router.get('/calendar', async (req, res) => {
     const to = DATE_RE.test(req.query.to || '') ? req.query.to : null
     if (!from || !to) return res.status(400).json({ error: 'from and to required' })
     const toEnd = to + 'T23:59:59Z'
-    const [own, efforts, needs, tasks, gcamps] = await Promise.all([
+    const [own, efforts, needs, tasks, gcamps, social] = await Promise.all([
       // Recurring events can start before the range, so they are read whole.
       supabaseAdmin.from('mkt_calendar_events').select('*').or(`and(starts_at.lte.${toEnd},recurrence.not.is.null),and(starts_at.lte.${toEnd},starts_at.gte.${from}),and(starts_at.lte.${toEnd},ends_at.gte.${from})`).limit(3000),
       supabaseAdmin.from('marketing_efforts').select('id, title, type, locations, status, start_at, end_at').lte('start_at', toEnd).or(`start_at.gte.${from},end_at.gte.${from}`).limit(2000),
       supabaseAdmin.from('marketing_needs').select('id, title, kind, status, priority, locations, due_date').gte('due_date', from).lte('due_date', to).limit(1000),
       supabaseAdmin.from('project_tasks').select('id, title, status, priority, start_date, due_date').not('due_date', 'is', null).gte('due_date', from).lte('due_date', to).limit(2000),
       req.query.ads === '1' && !googleAds.missingConfig().length ? googleAds.listCampaigns(from, to).catch(() => []) : Promise.resolve([]),
+      supabaseAdmin.from('mkt_social_posts').select('id, caption, post_type, platforms, status, location_slug, scheduled_at, published_at')
+        .gte('scheduled_at', from).lte('scheduled_at', toEnd).not('status', 'in', '(cancelled)').limit(1000),
     ])
     if (own.error) throw own.error
     const events = (own.data || []).flatMap(ev => h.expandEvent(ev, from, toEnd))
@@ -435,6 +437,7 @@ router.get('/calendar', async (req, res) => {
       ...(efforts.data || []).map(e => ({ source: 'tracker', id: e.id, title: e.title, kind: e.type, status: e.status, location_slugs: e.locations || [], starts_at: e.start_at, ends_at: e.end_at, all_day: true })),
       ...(needs.data || []).map(n => ({ source: 'needs', id: n.id, title: n.title, kind: n.kind, status: n.status, priority: n.priority, location_slugs: n.locations || [], starts_at: n.due_date + 'T12:00:00Z', all_day: true })),
       ...(tasks.data || []).map(t => ({ source: 'projects', id: t.id, title: t.title, kind: 'task', status: t.status, priority: t.priority, location_slugs: [], starts_at: t.due_date + 'T12:00:00Z', all_day: true })),
+      ...(social.data || []).map(p => ({ source: 'social', id: p.id, title: `${(p.platforms || []).map(x => (x === 'instagram' ? 'IG' : 'FB')).join('+')} ${p.post_type === 'feed' ? 'post' : p.post_type}: ${String(p.caption || '').split('\n')[0].slice(0, 60) || 'no caption'}`, kind: p.post_type, status: p.status, location_slugs: p.location_slug && p.location_slug !== 'all' ? [p.location_slug] : [], starts_at: p.published_at || p.scheduled_at, all_day: false })),
       ...gcamps.filter(c => c.start_date && c.status === 'ENABLED').map(c => ({ source: 'google_ads', id: c.id, title: c.name, kind: 'ad_flight', status: c.status, location_slugs: [h.attributeClub(c.name, CLUBS)].filter(s => s !== 'all'), starts_at: c.start_date + 'T12:00:00Z', ends_at: c.end_date && c.end_date < '2037' ? c.end_date + 'T12:00:00Z' : null, all_day: true })),
     ]
     res.json({ events, overlays })

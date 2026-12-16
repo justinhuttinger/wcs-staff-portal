@@ -276,6 +276,8 @@ app.use('/meeting-goals', require('./routes/meetingGoals'))
 app.use('/meeting-notes', require('./routes/meetingNotes'))
 app.use('/follow-ups', require('./routes/followUps'))
 // Marketing instance (owner-only): budget, calendar, copy, Google Ads.
+// Social posting (Facebook + Instagram) sits under /marketing-hub/social.
+app.use('/marketing-hub/social', require('./routes/marketingSocial'))
 app.use('/marketing-hub', require('./routes/marketingHub'))
 app.use('/marketing-hub', require('./routes/marketingHubMore'))
 // An unknown marketing route answers in JSON, so the portal shows a real
@@ -283,6 +285,8 @@ app.use('/marketing-hub', require('./routes/marketingHubMore'))
 app.use('/marketing-hub', (req, res) => res.status(404).json({ error: `No such marketing endpoint: ${req.method} ${req.path}` }))
 // Unsubscribe links in portal marketing emails (no login: it's the recipient).
 app.use('/public/marketing-email', require('./routes/publicMarketingEmail'))
+// Upload links for Social assignments (no login: the token is the assignment's).
+app.use('/public/social-upload', require('./routes/publicSocialUpload'))
 app.use('/hub', require('./routes/hubTasks'))
 app.use('/projects', require('./routes/projects'))
 app.use('/projects-chat', require('./routes/projectsChat'))
@@ -577,6 +581,10 @@ app.listen(PORT, () => {
   // Portal marketing email sends (Marketing instance): sends queued messages
   // through GHL and refreshes delivery stats. Off with MARKETING_EMAIL_WORKER_DISABLED=1.
   require('./services/marketingEmail').startEmailWorker()
+
+  // Scheduled Facebook + Instagram posts (Marketing → Social). Off with
+  // MARKETING_SOCIAL_WORKER_DISABLED=1.
+  require('./services/marketingSocial').startSocialWorker()
 
   // Microsoft Clarity website snapshots for the Marketing website report
   // (no-op without CLARITY_API_TOKEN).
