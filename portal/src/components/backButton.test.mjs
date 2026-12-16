@@ -23,14 +23,12 @@ test('the redundant-back rule applies to every theme', () => {
   assert.doesNotMatch(css, /\[data-theme=[^\]]*\]\s*\.redundant-back/)
 })
 
-test('the Group X hub keeps the back that steps within it', () => {
-  // Two back controls in this file: "Group X" returns to the hub's cards and
-  // must stay visible; "Back" leaves for the portal and is hidden.
-  const inner = hub.slice(hub.indexOf('setSection(null)'))
-  const innerButton = inner.slice(0, inner.indexOf('</button>'))
-  assert.ok(
-    !innerButton.includes('redundant-back'),
-    'the hub-level back must stay visible, or a sub-view has no way up',
-  )
+test('the Group X hub switches sections with visible tabs, not a hidden back', () => {
+  // The hub opens straight on the schedule; Schedule / Attendance are tabs
+  // that are always on screen, so a sub-view is never stranded.
+  assert.match(hub, /tabs=\{/)
+  assert.match(hub, /Schedule/)
+  assert.match(hub, /Attendance/)
+  // Its own back-to-portal button stays hidden (the header's Back does that).
   assert.match(hub, /onClick=\{onBack\}[^>]*redundant-back/s)
 })

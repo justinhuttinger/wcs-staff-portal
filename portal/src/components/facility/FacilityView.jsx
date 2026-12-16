@@ -6,6 +6,8 @@ import BoardLinks from './FacilityBoardLinks'
 import PrintBoardModal from '../schedule/PrintBoardModal'
 import CreateEventModal from './CreateEventModal'
 import EditEventModal from './EditEventModal'
+import ToolPage from '../shell/ToolPage'
+import { WeekNav, ClubPicker } from '../groupx/CalendarControls'
 
 function weekLabel(weekStart) {
   const end = addDays(weekStart, 6)
@@ -32,6 +34,31 @@ function toGridShape(e) {
   }
 }
 
+// "Court free now" / "Pool busy until 5:00 PM" for the header, worked out from
+// the week already loaded. Back-to-back bookings are merged, so "busy until"
+// is when it actually comes free. Null when the shown week is not this week.
+function facilityStatus(events, label, now = new Date()) {
+  const todayISO = toISODate(now)
+  const nowMin = now.getHours() * 60 + now.getMinutes()
+  const today = []
+  for (const e of events) {
+    const p = parseLocalTimestamp(e.starts_at_local)
+    if (!p || p.date !== todayISO) continue
+    const start = p.hour * 60 + p.min
+    today.push({ start, end: start + (Number(e.duration_minutes) || 60) })
+  }
+  today.sort((a, b) => a.start - b.start)
+  const cur = today.find(e => e.start <= nowMin && nowMin < e.end)
+  const at = m => fmtTime12(Math.floor(m / 60) % 24, m % 60)
+  if (!cur) {
+    const next = today.find(e => e.start > nowMin)
+    return { free: true, text: `${label} free now${next ? ` · next booking ${at(next.start)}` : ''}` }
+  }
+  let end = cur.end
+  for (const e of today) if (e.start <= end && e.end > end) end = e.end
+  return { free: false, text: `${label} busy until ${at(end)}` }
+}
+
 // `canEdit` splits the two audiences, exactly as GroupXView does. Everyone can
 // read and print the court and pool weeks; lead and above get the write
 // controls. Defaults to FALSE so a caller that forgets to pass it hands out the
@@ -39,7 +66,10 @@ function toGridShape(e) {
 //
 // `showBoardLinks` is separate: the TV and website embed URLs are an admin
 // concern, handed out once when a board is set up.
-export default function FacilityView({ canEdit = false, showBoardLinks = false }) {
+//
+// `onBack` draws a .redundant-back button: hidden wherever the shell's one Back
+// is on screen, kept so the view still works where that chrome is absent.
+export default function FacilityView({ canEdit = false, showBoardLinks = false, onBack }) {
   const [clubs, setClubs] = useState([])
   const [allFacilities, setAllFacilities] = useState([])
   const [club, setClub] = useState(null)
@@ -105,6 +135,10 @@ export default function FacilityView({ canEdit = false, showBoardLinks = false }
   useEffect(() => { load() }, [load])
 
 
+  const backButton = onBack
+    ? <button type="button" onClick={onBack} className="redundant-back tp-back">&larr; Back</button>
+    : null
+
   async function cancelEvent() {
     if (!selected) return
     if (!window.confirm(`Remove ${selected.class_name} on ${String(selected.event_timestamp_local).slice(0, 16)}?`)) return
@@ -126,107 +160,75 @@ export default function FacilityView({ canEdit = false, showBoardLinks = false }
       : !club ? 'Loading...'
       : !facilities.length ? `${club.name} does not have courts or a pool set up. Pick another club above, or turn one on in Admin - Courts & Pool.`
       : 'Loading...'
+    // The club picker stays reachable, or a manager with a second club that
+    // DOES have a pool has no way to get to it.
     return (
-      <div className="space-y-4">
-        {/* The club pills stay reachable, or a manager with a second club that
-            DOES have a pool has no way to get to it. */}
-        {clubs.length > 1 && (
-          <div className="bg-surface rounded-xl border border-border px-3 py-2.5 flex flex-wrap items-center gap-1.5">
-            {clubs.map(c => (
-              <button key={c.slug} type="button" onClick={() => setClub(c)}
-                className={`px-3 py-1.5 text-sm rounded-lg border transition ${
-                  club && c.slug === club.slug
-                    ? 'bg-wcs-red text-white border-wcs-red font-medium'
-                    : 'border-border text-text-primary hover:bg-bg'
-                }`}>
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="bg-surface rounded-xl border border-border p-6 text-sm text-text-muted">
-          {message}
-        </div>
-      </div>
+      <>
+        {backButton}
+        <ToolPage eyebrow={club?.name} title="Courts & pools"
+          actions={<ClubPicker clubs={clubs} club={club} onChange={c => c && setClub(c)} />}>
+          <div className="tp-card tp-empty">{message}</div>
+        </ToolPage>
+      </>
     )
   }
 
   const gridEvents = events.map(toGridShape)
 
+  const todayISO = toISODate(new Date())
+  const weekHasToday = toISODate(weekStart) <= todayISO && todayISO <= toISODate(addDays(weekStart, 6))
+  const status = weekHasToday && !loading ? facilityStatus(events, facility.label) : null
+  const eyebrow = status
+    ? <><span className={status.free ? 'wg-status--free' : 'wg-status--busy'}>&#9679; {status.text}</span> · {club.name}</>
+    : club.name
+
+  const actions = (
+    <>
+      <WeekNav weekStart={weekStart} title={weekLabel(weekStart)}
+        onPrev={() => setWeekStart(addDays(weekStart, -7))}
+        onNext={() => setWeekStart(addDays(weekStart, 7))} />
+      <button type="button" className="tp-btn" onClick={() => setWeekStart(startOfWeekMonday(new Date()))}>Today</button>
+      <ClubPicker clubs={clubs} club={club} onChange={c => c && setClub(c)} />
+      {showBoardLinks && (
+        <button type="button" className="tp-btn" onClick={() => setLinksOpen(v => !v)}>
+          {linksOpen ? 'Hide board links' : 'Board links'}
+        </button>
+      )}
+      <button type="button" className="tp-btn" onClick={() => setPrintOpen(true)}
+        title="Print a Monday-Sunday sheet for a chosen week">
+        Print
+      </button>
+      {canEdit && (
+        <button type="button" className="tp-btn tp-btn--red"
+          onClick={() => setCreateOpen({ date: toISODate(weekStart), time: '06:00' })}>
+          + Book
+        </button>
+      )}
+    </>
+  )
+
   return (
-    <div className="space-y-4">
-      <div className="bg-surface rounded-xl border border-border p-1.5 flex gap-1.5">
-        {facilities.map(f => (
-          <button key={f.slug} type="button" onClick={() => setFacility(f)}
-            className={`px-4 py-2 text-sm rounded-lg transition ${
-              facility.slug === f.slug ? 'bg-wcs-red text-white font-medium' : 'text-text-primary hover:bg-bg'
-            }`}>
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="bg-surface rounded-xl border border-border p-4 space-y-3">
-        <div className="flex flex-wrap gap-1.5">
-          {clubs.map(c => (
-            <button key={c.slug} type="button" onClick={() => setClub(c)}
-              className={`px-3 py-1.5 text-sm rounded-lg border transition ${
-                c.slug === club.slug
-                  ? 'bg-wcs-red text-white border-wcs-red font-medium'
-                  : 'border-border text-text-primary hover:bg-bg'
-              }`}>
-              {c.name}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setWeekStart(addDays(weekStart, -7))}
-            className="px-3 py-1.5 text-sm rounded-lg border border-border text-text-primary hover:bg-bg">Prev</button>
-          <button type="button" onClick={() => setWeekStart(startOfWeekMonday(new Date()))}
-            className="px-3 py-1.5 text-sm rounded-lg border border-border text-text-primary hover:bg-bg">This week</button>
-          <button type="button" onClick={() => setWeekStart(addDays(weekStart, 7))}
-            className="px-3 py-1.5 text-sm rounded-lg border border-border text-text-primary hover:bg-bg">Next</button>
-          <span className="text-sm font-medium text-text-primary ml-1">{weekLabel(weekStart)}</span>
-          {loading && <span className="text-xs text-text-muted">Loading...</span>}
-          <div className="ml-auto flex gap-2">
-            {showBoardLinks && (
-              <button type="button" onClick={() => setLinksOpen(v => !v)}
-                className="px-3 py-1.5 text-sm rounded-lg border border-border text-text-primary hover:bg-bg">
-                {linksOpen ? 'Hide board links' : 'Board links'}
-              </button>
-            )}
-            <button type="button" onClick={() => setPrintOpen(true)}
-              title="Print a Monday-Sunday sheet for a chosen week"
-              className="px-3 py-1.5 text-sm rounded-lg border border-border text-text-primary hover:bg-bg">
-              Print
-            </button>
-            {canEdit && (
-              <button type="button" onClick={() => setCreateOpen({ date: toISODate(weekStart), time: '06:00' })}
-                className="px-3 py-1.5 text-sm rounded-lg bg-wcs-red text-white font-medium hover:bg-wcs-red-hover">
-                Add event
-              </button>
-            )}
-          </div>
-        </div>
-
-        {canEdit && (
-          <div className="rounded-lg border border-border bg-bg px-3 py-2 text-xs text-text-muted">
-            {facility.label} events live in the portal only, they are not sent to ABC.
-            Click any empty spot on the calendar to add one at that time.
-          </div>
-        )}
-      </div>
-
-      {error && (
-        <div className="bg-surface rounded-xl border border-red-300 p-4 text-sm text-red-900">{error}</div>
+    <>
+    {backButton}
+    <ToolPage eyebrow={eyebrow} title="Courts & pools" actions={actions}
+      tabs={facilities.map(f => ({ key: f.slug, label: f.label }))}
+      tab={facility.slug}
+      onTab={slug => { const f = facilities.find(x => x.slug === slug); if (f) setFacility(f) }}>
+      {canEdit && (
+        <p className="wg-note">
+          {facility.label} events live in the portal only, they are not sent to ABC.
+          Click any empty spot on the calendar to add one at that time.
+        </p>
       )}
 
-      {showBoardLinks && linksOpen && <BoardLinks clubs={clubs} facilities={facilities} />}
+      {error && <div className="wg-error">{error}</div>}
+
+      {showBoardLinks && linksOpen && <div className="mb-3"><BoardLinks clubs={clubs} facilities={facilities} /></div>}
 
       <WeekGrid
         weekStart={weekStart}
         classes={gridEvents}
+        loading={loading}
         onClassClick={setSelected}
         onSlotClick={canEdit ? (slot => setCreateOpen(slot)) : undefined}
       />
@@ -285,7 +287,7 @@ export default function FacilityView({ canEdit = false, showBoardLinks = false }
       {printOpen && (
         <PrintBoardModal club={club} facility={facility} onClose={() => setPrintOpen(false)} />
       )}
-
-    </div>
+    </ToolPage>
+    </>
   )
 }

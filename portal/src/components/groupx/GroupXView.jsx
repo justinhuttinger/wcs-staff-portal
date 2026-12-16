@@ -5,6 +5,8 @@ import WeekGrid from './WeekGrid'
 import CreateClassModal from './CreateClassModal'
 import EditClassModal from './EditClassModal'
 import PrintBoardModal from '../schedule/PrintBoardModal'
+import ToolPage from '../shell/ToolPage'
+import { WeekNav, ClubPicker } from './CalendarControls'
 
 function weekLabel(weekStart) {
   const end = addDays(weekStart, 6)
@@ -22,7 +24,15 @@ function weekLabel(weekStart) {
 //
 // Board links used to live here behind a flag. They are an admin concern --
 // handed out once when a TV is set up -- and now live only in Admin -> Group X.
-export default function GroupXView({ canEdit = false }) {
+//
+// `frame` wraps the screen in its page chrome: ({ eyebrow, actions, children })
+// => element. GroupXHub passes one that adds the Schedule/Attendance tabs; on
+// its own the view frames itself in a plain ToolPage.
+function defaultFrame({ eyebrow, actions, children }) {
+  return <ToolPage eyebrow={eyebrow} title="Group X" actions={actions}>{children}</ToolPage>
+}
+
+export default function GroupXView({ canEdit = false, frame = defaultFrame }) {
   const [clubs, setClubs] = useState([])
   // Distinguishes "not fetched yet" from "fetched, and there are none".
   const [loadedClubs, setLoadedClubs] = useState(false)
@@ -139,13 +149,16 @@ export default function GroupXView({ canEdit = false }) {
   // migration 178, so a member whose only club does not run it has nothing to
   // show. That must read as an answer, not as a screen still loading.
   if (!club) {
-    return (
-      <div className="bg-surface rounded-xl border border-border p-6 text-sm text-text-muted">
-        {error ? `Could not load clubs: ${error}`
-          : loadedClubs && !clubs.length ? 'Group X is not set up at your club. An admin can turn it on in Admin - Group X - Clubs.'
-          : 'Loading...'}
-      </div>
-    )
+    return frame({
+      eyebrow: 'Class schedule',
+      children: (
+        <div className="tp-card tp-empty">
+          {error ? `Could not load clubs: ${error}`
+            : loadedClubs && !clubs.length ? 'Group X is not set up at your club. An admin can turn it on in Admin - Group X - Clubs.'
+            : 'Loading...'}
+        </div>
+      ),
+    })
   }
 
   // Editing is offered on today-and-later classes only -- the server rejects
@@ -155,68 +168,44 @@ export default function GroupXView({ canEdit = false }) {
   const selectedIsEditable = !!(selected && canEdit
     && String(selected.event_timestamp_local).slice(0, 10) >= toISODate(new Date()))
 
-  return (
-    <div className="space-y-3">
-      <div className="bg-surface rounded-xl border border-border px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-        {/* One assigned club is a label, not a choice. A lone pill invites a
-            click that changes nothing and reads as a disabled control. */}
-        {clubs.length === 1 ? (
-          <span className="text-sm font-semibold text-text-primary">{club.name}</span>
-        ) : (
-          <div className="flex flex-wrap gap-1.5">
-            {clubs.map(c => (
-              <button
-                key={c.slug}
-                type="button"
-                onClick={() => setClub(c)}
-                className={`px-3 py-1.5 text-sm rounded-lg border transition ${
-                  c.slug === club.slug
-                    ? 'bg-wcs-red text-white border-wcs-red font-medium'
-                    : 'border-border text-text-primary hover:bg-bg'
-                }`}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="ml-auto flex flex-wrap gap-2">
-          {canEdit && (
-            <button type="button" onClick={refreshStaff} disabled={refreshing}
-              title="Reload instructors and class types from ABC"
-              className="px-3 py-1.5 text-sm rounded-lg border border-border text-text-primary hover:bg-bg disabled:opacity-50">
-              {refreshing ? 'Refreshing...' : 'Refresh staff'}
-            </button>
-          )}
-          <button type="button" onClick={() => setPrintOpen(true)}
-            title="Print a Monday-Sunday sheet for a chosen week"
-            className="px-3 py-1.5 text-sm rounded-lg border border-border text-text-primary hover:bg-bg">
-            Print
-          </button>
-          {canEdit && (
-            <button type="button" onClick={() => setCreateOpen({ date: toISODate(weekStart), time: '06:00' })}
-              className="px-3 py-1.5 text-sm rounded-lg bg-wcs-red text-white font-medium hover:bg-wcs-red-hover">
-              Add class
-            </button>
-          )}
-        </div>
-      </div>
-
-      {error && (
-        <div className="bg-surface rounded-xl border border-red-300 p-4 text-sm text-red-900">
-          {error}
-        </div>
+  const actions = (
+    <>
+      <WeekNav weekStart={weekStart} title={weekLabel(weekStart)}
+        onPrev={() => setWeekStart(addDays(weekStart, -7))}
+        onNext={() => setWeekStart(addDays(weekStart, 7))} />
+      <button type="button" className="tp-btn" onClick={() => setWeekStart(startOfWeekMonday(new Date()))}>Today</button>
+      <ClubPicker clubs={clubs} club={club} onChange={c => c && setClub(c)} />
+      {canEdit && (
+        <button type="button" className="tp-btn" onClick={refreshStaff} disabled={refreshing}
+          title="Reload instructors and class types from ABC">
+          {refreshing ? 'Refreshing...' : 'Refresh staff'}
+        </button>
       )}
+      <button type="button" className="tp-btn" onClick={() => setPrintOpen(true)}
+        title="Print a Monday-Sunday sheet for a chosen week">
+        Print
+      </button>
+      {canEdit && (
+        <button type="button" className="tp-btn tp-btn--red"
+          onClick={() => setCreateOpen({ date: toISODate(weekStart), time: '06:00' })}>
+          + Add class
+        </button>
+      )}
+    </>
+  )
+
+  const eyebrow = loading
+    ? 'Class schedule'
+    : `Class schedule · ${classes.length} ${classes.length === 1 ? 'class' : 'classes'} this week`
+
+  return frame({ eyebrow, actions, children: (
+    <>
+      {error && <div className="wg-error">{error}</div>}
 
       <WeekGrid
         weekStart={weekStart}
         classes={classes}
-        weekLabel={weekLabel(weekStart)}
         loading={loading}
-        onPrevWeek={() => setWeekStart(addDays(weekStart, -7))}
-        onNextWeek={() => setWeekStart(addDays(weekStart, 7))}
-        onThisWeek={() => setWeekStart(startOfWeekMonday(new Date()))}
         onClassClick={setSelected}
         onSlotClick={canEdit ? (slot => setCreateOpen(slot)) : undefined}
       />
@@ -308,6 +297,6 @@ export default function GroupXView({ canEdit = false }) {
       {printOpen && (
         <PrintBoardModal club={club} onClose={() => setPrintOpen(false)} />
       )}
-    </div>
-  )
+    </>
+  ) })
 }
