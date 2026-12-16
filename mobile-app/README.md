@@ -54,21 +54,31 @@ the phone restarts, or it goes weeks unused:
    **WCS App Store Connect**.
 3. Team settings → Code signing identities:
    - iOS certificates: generate a new **Apple Distribution** certificate.
-   - Android keystores: upload `wcs-staff-upload.jks`, reference name
-     **wcs-staff-upload**.
+   - Android: the upload key is not in Code signing identities. It is stored
+     as secure app variables in group **android_keystore**:
+     `WCS_KEYSTORE_B64` (the `.jks`, base64), `WCS_KEYSTORE_PASSWORD`,
+     `WCS_KEY_ALIAS` (`upload`). The build decodes it.
 4. Environment variables: group **google_play**, variable
    `GCLOUD_SERVICE_ACCOUNT_CREDENTIALS` = the service account JSON (secure).
 
 ## Releasing a build
 
-Push a tag starting with `app-v` (for example `app-v1.0.0`). Codemagic builds
-both apps and uploads iOS to **TestFlight** and Android to Play's **internal
-testing** track as a draft. Both workflows can also be started by hand from
-Codemagic's dashboard.
+Nothing to do by hand. Most changes don't need a build at all: the app loads
+the live portal, so a portal deploy reaches it at once.
 
-The very first Android upload has to be done by hand in Play Console (Google's
-rule): download the `.aab` from the Codemagic build and upload it to Internal
-testing once. After that Codemagic uploads by itself.
+When something under `mobile-app/` (or `codemagic.yaml`) changes on `master`,
+Codemagic builds both apps by itself (a build can also be started from
+Codemagic, through its API, or with an `app-v*` tag):
+
+- **iOS**: build number = last TestFlight build + 1, version `1.0.<build>`.
+  Uploaded to TestFlight, then submitted to App Review and released when
+  Apple approves it (a submission still in review is replaced). Screenshots,
+  privacy answers and review notes carry over from the last version.
+- **Android**: version code = last Play build + 1, version `1.0.<build>`.
+  Uploaded to **closed testing (Alpha)**; Google reviews it (about a day) and
+  the staff Google Group gets it.
+
+Put `[skip ci]` in a commit message to stop Codemagic building that push.
 
 ## Getting it onto devices
 
