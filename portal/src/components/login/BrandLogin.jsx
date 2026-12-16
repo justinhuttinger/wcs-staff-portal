@@ -265,9 +265,7 @@ export default function BrandLogin({ onLogin, mobile = false, signinHead, brandF
         <div className="bl-brand__top">
           <img src="/wcs-logo.png" alt="West Coast Strength" className="bl-logo" />
         </div>
-        <div className="bl-brand__foot">
-          {brandFoot || <ValuesRotator />}
-        </div>
+        {brandFoot && <div className="bl-brand__foot">{brandFoot}</div>}
       </section>
       <main className="bl-main">{form}</main>
     </div>
