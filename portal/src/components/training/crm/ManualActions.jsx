@@ -11,6 +11,7 @@ import { ME, fullName } from './crmData'
 import { clubParts } from '../sim/clubTime'
 import { CALL_OUTCOMES } from '../sim/store'
 import PracticeCall from './PracticeCall'
+import { getCallsConfig } from './callsConfig'
 import { callScript, contactLabel, pendingActions, workflowChips } from './manualActions'
 
 const PAGE = 20
@@ -132,36 +133,48 @@ export function CallBar({ action, contact, left, dispatch, onLogged, onExit }) {
   const [phase, setPhase] = useState('dialling')
   const [secs, setSecs] = useState(0)
   const [showScript, setShowScript] = useState(true)
-  const [practice, setPractice] = useState(false)
+  // With AI calls on, Let's Start rings each contact's AI lead straight away,
+  // like GHL's power dialer. Otherwise it's the simulated dial + Log call.
+  const [voice, setVoice] = useState(null)
+  useEffect(() => { let on = true; getCallsConfig().then(c => on && setVoice(!!c.enabled)); return () => { on = false } }, [])
   useEffect(() => {
-    if (phase === 'ended') return undefined
+    if (voice !== false || phase === 'ended') return undefined
     const t = setInterval(() => setSecs(s => s + 1), 1000)
     const c = phase === 'dialling' ? setTimeout(() => { setPhase('connected'); setSecs(0) }, 2500) : null
     return () => { clearInterval(t); if (c) clearTimeout(c) }
-  }, [phase])
+  }, [phase, voice])
   const script = callScript(action.workflow, contact, ME)
-  const log = (outcome) => {
-    dispatch({ type: 'log_call', contact_id: contact.id, action_id: action.id, outcome })
+  const log = (outcome, note) => {
+    dispatch({ type: 'log_call', contact_id: contact.id, action_id: action.id, outcome, note })
     onLogged(outcome)
   }
   return (
     <div className="gx-cb">
       <div className="gx-cb-row">
-        <span className={`gx-dial ${phase}`}>
-          <Avatar contact={contact} size={26} font={10} />
-          <b className="trunc">{fullName(contact) || contact.phone}</b>
-          <span>{phase === 'dialling' ? 'Dialling…' : phase === 'connected' ? clock(secs) : 'Call ended'}</span>
-          {phase !== 'ended' && <button type="button" aria-label="Hang up" onClick={() => setPhase('ended')}><Icon n="phone" size={14} /></button>}
-        </span>
+        {voice === false ? (
+          <span className={`gx-dial ${phase}`}>
+            <Avatar contact={contact} size={26} font={10} />
+            <b className="trunc">{fullName(contact) || contact.phone}</b>
+            <span>{phase === 'dialling' ? 'Dialling…' : phase === 'connected' ? clock(secs) : 'Call ended'}</span>
+            {phase !== 'ended' && <button type="button" aria-label="Hang up" onClick={() => setPhase('ended')}><Icon n="phone" size={14} /></button>}
+          </span>
+        ) : (
+          <span className="gx-dial connected">
+            <Avatar contact={contact} size={26} font={10} />
+            <b className="trunc">{fullName(contact) || contact.phone}</b>
+          </span>
+        )}
         <span className="gx-cb-wf">{action.workflow}</span>
         <span className="sp" />
-        <span className="gx-cb-log">
-          <b>Log call</b>
-          {CALL_OUTCOMES.map(o => (
-            <button key={o} type="button" className={o === 'Not Interested' ? 'ni' : o === 'Answer' ? 'an' : ''} onClick={() => log(o)}>{o}</button>
-          ))}
-        </span>
-        <button type="button" className="gx-cb-ai" onClick={() => setPractice(true)}>Practice with AI lead</button>
+        {voice === false && (
+          <span className="gx-cb-log">
+            <b>Log call</b>
+            {CALL_OUTCOMES.map(o => (
+              <button key={o} type="button" className={o === 'Not Interested' ? 'ni' : o === 'Answer' ? 'an' : ''} onClick={() => log(o)}>{o}</button>
+            ))}
+          </span>
+        )}
+        {voice && <button type="button" className="gx-cb-skip" onClick={() => { dispatch({ type: 'skip_manual_action', action_id: action.id }); onLogged('skip') }}>Skip</button>}
         <span className="gx-cb-left">{left} left</span>
         <button type="button" className="gx-cb-x" onClick={onExit}>Exit queue</button>
       </div>
@@ -171,8 +184,9 @@ export function CallBar({ action, contact, left, dispatch, onLogged, onExit }) {
           {showScript && <p>{script}</p>}
         </div>
       ) : null}
-      {practice && <PracticeCall contact={contact} onClose={() => setPractice(false)}
-        onLog={(outcome, note) => { dispatch({ type: 'log_call', contact_id: contact.id, action_id: action.id, outcome, note }); onLogged(outcome) }} />}
+      {voice && <PracticeCall key={action.id} contact={contact} onClose={onExit}
+        onLog={(outcome, note) => dispatch({ type: 'log_call', contact_id: contact.id, action_id: action.id, outcome, note })}
+        onNext={() => onLogged('Answer')} />}
     </div>
   )
 }

@@ -141,3 +141,14 @@ test('bad ids are rejected before the store', async () => {
     assert.equal((await call('POST', `/calls/${crypto.randomUUID()}/finish`, { conversation_id: 'x' })).status, 400)
   })
 })
+
+test('persona: personality rides in the situation; voice matches the name', () => {
+  const { PERSONALITIES, VOICES } = require('../services/training/voice')
+  const p = personaFor({ contact: { first_name: 'Marcus' }, personality: 'skeptical' })
+  assert.equal(p.personality_key, 'skeptical')
+  assert.ok(p.situation.endsWith(PERSONALITIES.skeptical))
+  assert.ok(VOICES.male.includes(p.voice_id))
+  assert.ok(VOICES.female.includes(personaFor({ contact: { first_name: 'Priya' } }).voice_id))
+  assert.ok(VOICES.neutral.includes(personaFor({ contact: { first_name: 'Jordan' } }).voice_id))
+  assert.ok(PERSONALITIES[personaFor({ contact: CONTACT }).personality_key], 'random personality when none picked')
+})

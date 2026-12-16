@@ -85,10 +85,10 @@ class Mic extends AudioWorkletProcessor {
 registerProcessor('wcs-mic', Mic)
 `
 
-// Starts the call. Returns { end() }. Callbacks:
+// Starts the call. Returns { end(), setMuted(bool) }. Callbacks:
 //   onStatus('connecting' | 'live' | 'ended'), onLine({ role, text }),
 //   onSpeaking(bool), onConversationId(id), onError(message)
-export async function startVoiceCall({ signedUrl, dynamicVariables, onStatus, onLine, onSpeaking, onConversationId, onError }) {
+export async function startVoiceCall({ signedUrl, dynamicVariables, voiceId, onStatus, onLine, onSpeaking, onConversationId, onError }) {
   const RATE = 16000
   let ended = false
   let ready = false
@@ -115,8 +115,11 @@ export async function startVoiceCall({ signedUrl, dynamicVariables, onStatus, on
   // Mic: gather ~100 ms, then send one chunk.
   let buf = []
   let have = 0
+  let muted = false
   mic.port.onmessage = (e) => {
     if (!ready || ended) return
+    // Muted: keep the stream going with silence so the agent doesn't time out.
+    if (muted) e = { data: new Float32Array(e.data.length) }
     buf.push(e.data); have += e.data.length
     if (have < ctx.sampleRate / 10) return
     const all = new Float32Array(have)
@@ -159,7 +162,11 @@ export async function startVoiceCall({ signedUrl, dynamicVariables, onStatus, on
     onStatus?.('ended')
   }
 
-  ws.onopen = () => send({ type: 'conversation_initiation_client_data', dynamic_variables: dynamicVariables || {} })
+  ws.onopen = () => send({
+    type: 'conversation_initiation_client_data',
+    dynamic_variables: dynamicVariables || {},
+    ...(voiceId ? { conversation_config_override: { tts: { voice_id: voiceId } } } : {}),
+  })
   ws.onmessage = (e) => {
     let msg
     try { msg = JSON.parse(e.data) } catch { return }
@@ -181,5 +188,5 @@ export async function startVoiceCall({ signedUrl, dynamicVariables, onStatus, on
     setTimeout(end, Math.min(wait, 8000))
   }
   if (ctx.state === 'suspended') await ctx.resume()
-  return { end }
+  return { end, setMuted: (v) => { muted = !!v } }
 }

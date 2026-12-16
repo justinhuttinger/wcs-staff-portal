@@ -10,7 +10,7 @@ import { trainingApi } from './trainingApi'
 import PracticeSession from './PracticeSession'
 
 const SYSTEMS = {
-  crm: { label: 'GHL', blurb: 'Conversations, contacts and leads. Reply, tag and work the inbox like the real thing.' },
+  crm: { label: 'GHL', blurb: 'Conversations, contacts and leads. Text leads and they text back; call them and talk to an AI lead, then get scored.' },
   abc: { label: 'ABC', blurb: 'Front desk: check members in, look people up, and ring up drinks and snacks.' },
 }
 
@@ -25,46 +25,113 @@ export function openPracticeWindow(system, open = window.open, scr = window.scre
   return open(practiceWindowUrl(system), `wcs-practice-${system}`, `popup=yes,left=0,top=0,width=${w},height=${h}`)
 }
 
-function SystemCard({ k, missions, onOpen }) {
+function SystemCard({ k, missions, isOpen, onOpen }) {
   const s = SYSTEMS[k]
   const mine = missions.filter(m => m.system === k)
   const passed = mine.filter(m => m.passed).length
   return (
-    <button type="button" onClick={() => onOpen(k)}
-      className="text-left bg-surface rounded-xl border border-border p-6 hover:border-wcs-red transition-colors flex flex-col gap-3">
-      <div className="text-3xl font-black tracking-tight text-text-primary">{s.label}</div>
+    <div className="bg-surface rounded-xl border border-border p-5 flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <div className="text-2xl font-black tracking-tight text-text-primary">{s.label}</div>
+        {isOpen && <span className="text-[11px] font-semibold uppercase tracking-wide text-green-700 bg-green-50 rounded px-2 py-0.5">Open</span>}
+      </div>
       <p className="text-sm text-tile-sub flex-1">{s.blurb}</p>
-      <div className="text-xs text-text-muted">{mine.length ? `${passed} of ${mine.length} missions passed` : 'Free practice'}</div>
-      <span className="self-start px-4 py-2 rounded-lg bg-wcs-red text-white text-sm font-semibold">Open {s.label}</span>
-    </button>
+      {mine.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between text-xs text-text-muted mb-1"><span>Missions</span><span>{passed} of {mine.length} passed</span></div>
+          <div className="h-1.5 rounded bg-border overflow-hidden"><div className="h-full bg-wcs-red" style={{ width: `${(passed / mine.length) * 100}%` }} /></div>
+        </div>
+      )}
+      <button type="button" onClick={() => onOpen(k)} className="self-start px-4 py-2 rounded-lg bg-wcs-red text-white text-sm font-semibold">
+        {isOpen ? `Go to ${s.label}` : `Open ${s.label}`}
+      </button>
+    </div>
+  )
+}
+
+function MissionList({ missions }) {
+  if (!missions.length) return null
+  return (
+    <div className="bg-surface rounded-xl border border-border">
+      <div className="px-4 py-3 border-b border-border text-sm font-bold text-text-primary">Missions</div>
+      <ul className="divide-y divide-border">
+        {missions.map(m => (
+          <li key={m.key} className="px-4 py-2.5 flex items-center gap-3 text-sm">
+            <span className="text-[11px] font-bold text-text-muted w-9 shrink-0">{SYSTEMS[m.system]?.label}</span>
+            <span className="flex-1 truncate text-text-primary">{m.title}</span>
+            <span className={`text-xs shrink-0 ${m.passed ? 'text-green-700' : 'text-text-muted'}`}>
+              {m.attempts ? `${m.passed ? 'Passed' : 'Best'} ${m.best_score}` : 'Not tried'}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+const when = (iso) => { const d = new Date(iso); return Number.isNaN(+d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) }
+
+function RecentCalls({ calls }) {
+  const done = calls.filter(c => c.status === 'graded').slice(0, 8)
+  return (
+    <div className="bg-surface rounded-xl border border-border">
+      <div className="px-4 py-3 border-b border-border text-sm font-bold text-text-primary">Practice calls</div>
+      {done.length === 0 ? (
+        <p className="px-4 py-4 text-sm text-text-muted">No scored calls yet. In GHL, press the phone icon on a contact or Let&rsquo;s Start in Manual Actions.</p>
+      ) : (
+        <ul className="divide-y divide-border">
+          {done.map(c => (
+            <li key={c.id} className="px-4 py-2.5 flex items-center gap-3 text-sm">
+              <span className="text-xs text-text-muted w-14 shrink-0">{when(c.created_at)}</span>
+              <span className="flex-1 truncate text-text-primary">{c.lead_name || 'Practice lead'}</span>
+              <span className="text-xs text-text-muted capitalize shrink-0">{c.difficulty}</span>
+              <span className="font-semibold tabular-nums w-8 text-right text-text-primary">{c.score}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 
 export default function TrainingApp({ onBack }) {
   const [missions, setMissions] = useState([])
+  const [calls, setCalls] = useState([])
   const [error, setError] = useState('')
   const [inline, setInline] = useState(null) // system shown here when the window was blocked
+  const [opened, setOpened] = useState({}) // system -> window (or true when it went to a desktop-app tab)
 
-  const loadMissions = useCallback(() => {
+  const load = useCallback(() => {
     trainingApi.missions().then(d => setMissions(d.missions || [])).catch(e => setError(e.message))
+    trainingApi.calls().then(d => setCalls(d.calls || [])).catch(() => {})
   }, [])
-  useEffect(() => { loadMissions() }, [loadMissions])
+  useEffect(() => { load() }, [load])
   // Scores change in the practice window; refresh when coming back to this tab.
   useEffect(() => {
-    const onFocus = () => loadMissions()
+    const onFocus = () => {
+      load()
+      setOpened(o => Object.fromEntries(Object.entries(o).filter(([, w]) => w === true || (w && !w.closed))))
+    }
     window.addEventListener('focus', onFocus)
     return () => window.removeEventListener('focus', onFocus)
-  }, [loadMissions])
+  }, [load])
 
   const open = (k) => {
+    const prev = opened[k]
+    if (prev && prev !== true && !prev.closed) { prev.focus(); return }
     const win = openPracticeWindow(k)
-    if (win) win.focus()
+    if (win) { win.focus(); setOpened(o => ({ ...o, [k]: win })) }
+    // The WCS desktop app turns new windows into its own tabs and hands back
+    // nothing; practice is already open there, so don't open it here too.
+    else if (window.wcsElectron) setOpened(o => ({ ...o, [k]: true }))
     else setInline(k)
   }
 
   if (inline) {
-    return <div className="fixed inset-0 z-[100]"><PracticeSession system={inline} onExit={() => { setInline(null); loadMissions() }} /></div>
+    return <div className="fixed inset-0 z-[100]"><PracticeSession system={inline} onExit={() => { setInline(null); load() }} /></div>
   }
+
+  const openNames = Object.keys(opened).map(k => SYSTEMS[k].label)
 
   return (
     <div className="w-full max-w-[1500px] mx-auto px-3 sm:px-6 pb-12">
@@ -72,12 +139,25 @@ export default function TrainingApp({ onBack }) {
         <button type="button" onClick={onBack} className="redundant-back text-sm text-tile-sub hover:text-text-primary shrink-0">&larr; Back</button>
         <span className="text-border" aria-hidden="true">|</span>
         <h2 className="text-sm font-bold text-text-primary">Training</h2>
-        <span className="text-xs text-text-muted hidden sm:inline">Practice opens in its own window. Nothing there touches real leads or members.</span>
+        <span className="text-xs text-text-muted hidden sm:inline">Practice copies of GHL and ABC with fake people. Nothing there touches real leads or members.</span>
       </div>
       {error && <div className="bg-surface rounded-xl border border-wcs-red/50 text-wcs-red text-sm px-4 py-2.5 mb-3">{error}</div>}
-      <div className="grid gap-4 sm:grid-cols-2 max-w-[900px]">
-        <SystemCard k="crm" missions={missions} onOpen={open} />
-        <SystemCard k="abc" missions={missions} onOpen={open} />
+      {openNames.length > 0 && (
+        <div className="bg-surface rounded-xl border border-border px-4 py-3 mb-3 text-sm text-text-primary flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span><b>{openNames.join(' and ')}</b> practice is open in {window.wcsElectron ? 'its own tab' : 'its own window'}. Scores here update when you come back.</span>
+          {Object.keys(opened).map(k => (
+            <button key={k} type="button" onClick={() => { setOpened(o => { const n = { ...o }; delete n[k]; return n }); setInline(k) }}
+              className="text-xs text-tile-sub underline hover:text-text-primary">Open {SYSTEMS[k].label} here instead</button>
+          ))}
+        </div>
+      )}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)]">
+        <SystemCard k="crm" missions={missions} isOpen={!!opened.crm} onOpen={open} />
+        <SystemCard k="abc" missions={missions} isOpen={!!opened.abc} onOpen={open} />
+        <RecentCalls calls={calls} />
+      </div>
+      <div className="mt-4 max-w-[900px]">
+        <MissionList missions={missions} />
       </div>
     </div>
   )

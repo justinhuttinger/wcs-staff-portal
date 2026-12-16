@@ -2,7 +2,8 @@
 // Pure: simReducer(state, action) -> state. dispatchSim also appends each
 // action to the log the server stores with the attempt.
 //
-// Actions: open_conversation, send_message, add_tag, remove_tag, open_contact,
+// Actions: open_conversation, send_message, receive_message (the lead texts
+// back; free play only), add_tag, remove_tag, open_contact,
 // update_field, add_note, set_owner, add_follower, remove_follower,
 // move_opportunity, set_opportunity_status, book_appointment,
 // reschedule_appointment, set_appointment_status, log_call, complete_manual_action,
@@ -63,6 +64,7 @@ const CORE_FIELDS = ['first_name', 'last_name', 'email', 'phone']
 
 function isNoop(action) {
   if (action.type === 'send_message' || action.type === 'add_note') return !String(action.body || '').trim()
+  if (action.type === 'receive_message') return !action.contact_id || !String(action.body || '').trim()
   if (action.type === 'open_contact') return !action.contact_id
   if (action.type === 'update_field') return !String(action.field || '').trim()
   if (action.type === 'add_follower' || action.type === 'remove_follower') return !String(action.follower || '').trim()
@@ -100,6 +102,12 @@ export function simReducer(state, action) {
         ...c,
         unread: false,
         messages: [...c.messages, { dir: 'out', body: String(action.body).trim(), at: action.at || new Date().toISOString() }],
+      }))
+    case 'receive_message':
+      return updateConversation(state, action.contact_id, c => ({
+        ...c,
+        unread: true,
+        messages: [...c.messages, { dir: 'in', body: String(action.body).trim(), at: action.at || new Date().toISOString() }],
       }))
     case 'add_tag': {
       const tag = String(action.tag).trim()
