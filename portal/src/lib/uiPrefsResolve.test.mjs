@@ -107,3 +107,20 @@ test('a stale non-hex org-default accent (left over from a retired accent featur
   assert.equal(r.prefs.accent, 'signal_red')
   assert.equal(normalizeAccent(r.prefs.accent), normalizeAccent(undefined))
 })
+
+test('forced look overrides a saved theme and is written back', () => {
+  const r = resolveHydration({ remote: { theme: 'classic', pinned: ['tool:x'] }, orgDefault: { force: 'wcs' }, local: LOCAL })
+  assert.equal(r.action, 'adopt')
+  assert.equal(r.prefs.theme, 'wcs')
+  assert.deepEqual(r.prefs.pinned, ['tool:x'])
+})
+
+test('forced look already saved: nothing to write', () => {
+  const r = resolveHydration({ remote: { theme: 'wcs' }, orgDefault: { force: 'wcs' }, local: LOCAL })
+  assert.equal(r.action, 'apply')
+})
+
+test('forced look wins over the new-staff default for someone with no row', () => {
+  const r = resolveHydration({ remote: {}, orgDefault: { theme: 'press', force: 'wcs' }, local: LOCAL })
+  assert.equal(r.prefs.theme, 'wcs')
+})

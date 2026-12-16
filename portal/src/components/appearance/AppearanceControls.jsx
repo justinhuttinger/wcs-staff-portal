@@ -3,6 +3,7 @@ import { THEME_OPTIONS } from './themeOptions'
 import ThemePreview from './ThemePreview'
 import ThemePreviewModal from './ThemePreviewModal'
 import AccentPicker from './AccentPicker'
+import { THEME_LOCK_KEY } from '../../lib/theme'
 
 /**
  * The theme picker, with no opinion about where the prefs come from or go.
@@ -32,9 +33,18 @@ export default function AppearanceControls({ prefs, onPatch }) {
     cardRefs.current[key]?.focus()
   }
 
+  let locked = null
+  try { locked = localStorage.getItem(THEME_LOCK_KEY) } catch { /* private mode */ }
+  const lockedName = locked && (THEME_OPTIONS.find(o => o.key === locked)?.name || locked)
+
   return (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {locked && (
+        <p className="text-sm text-text-muted mb-4">
+          Everyone uses the {lockedName} look, so there's no theme to choose here.
+        </p>
+      )}
+      <div className={`grid grid-cols-1 sm:grid-cols-2 gap-4${locked ? ' hidden' : ''}`}>
         {THEME_OPTIONS.map((opt) => {
           const active = prefs.theme === opt.key
           return (

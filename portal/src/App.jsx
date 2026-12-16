@@ -102,6 +102,9 @@ const initialRecovery = (() => {
 export default function App() {
   const loginStyle = useLoginStyle()
   const [user, setUser] = useState(null)
+  // A saved session is being checked: show a quiet screen, not the sign-in
+  // page, so signed-in staff never see it flash on load.
+  const [restoring, setRestoring] = useState(() => !!getToken())
   const [recovery, setRecovery] = useState(initialRecovery)
   const [loading, setLoading] = useState(false)
   const abcUrl = getParam('abc_url')
@@ -351,7 +354,9 @@ export default function App() {
         }
       }).catch(() => {
         clearToken()
-      })
+      }).finally(() => setRestoring(false))
+    } else {
+      setRestoring(false)
     }
   }, [])
 
@@ -695,6 +700,14 @@ export default function App() {
         bgImage={clubPhoto}
         onDone={() => setRecovery(null)}
       />
+    )
+  }
+
+  if (!user && restoring && kioskMode !== 'dayone') {
+    return (
+      <div className="min-h-screen bg-bg flex items-center justify-center" aria-busy="true">
+        <img src="/wcs-logo.png" alt="" className="w-16 h-16 opacity-90" />
+      </div>
     )
   }
 

@@ -3,8 +3,8 @@
  *
  * The sign-in page renders before anyone is signed in, so it can't read the
  * authenticated /config/app-settings. Exposes one value only: app_config
- * `login_style`, set from Admin -> Appearance. 'new' shows the WCS sign-in
- * page to everyone; anything else (or a failed read) keeps the classic one.
+ * `login_style`, set from Admin -> Appearance. 'classic' brings back the old
+ * sign-in page; anything else (unset, 'new', or a failed read) is the new one.
  *
  * GET /public/login-style -> { style: 'new' | 'classic' }
  */
@@ -21,11 +21,11 @@ router.get('/', async (req, res) => {
     const { data, error } = await supabaseAdmin
       .from('app_config').select('value').eq('key', 'login_style').maybeSingle()
     if (error) throw error
-    const style = data?.value === 'new' ? 'new' : 'classic'
+    const style = data?.value === 'classic' ? 'classic' : 'new'
     cached = { at: Date.now(), style }
     res.json({ style })
   } catch {
-    res.json({ style: 'classic' })
+    res.json({ style: 'new' })
   }
 })
 

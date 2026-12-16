@@ -15,7 +15,7 @@
 // Classic and switches once hydrate() returns. Only the first load, and only
 // on a machine that person has never used.
 
-import { getPrefs, setPrefs, THEME_EVENT, getBackgroundPrefs, setBackgroundPrefs } from './theme'
+import { getPrefs, setPrefs, THEME_EVENT, getBackgroundPrefs, setBackgroundPrefs, THEMES as THEMES_FORCEABLE, THEME_LOCK_KEY } from './theme'
 import { getPinned, setPinned, PINNED_EVENT } from './pinnedTabs'
 import { getFavorites, setFavorites, FAVORITES_EVENT } from './analyticsFavorites'
 import { getUiPreferences, saveUiPreferences, getAppSettings } from './api'
@@ -95,7 +95,14 @@ export async function hydrateUiPrefs() {
     orgDefault = {
       theme: settings?.appearance_default_theme,
       accent: settings?.appearance_default_accent,
+      // Set from Admin -> Appearance -> Everyone's look. A theme key forces
+      // that look on everyone; empty leaves each person's own choice.
+      force: THEMES_FORCEABLE.includes(settings?.appearance_default_force) ? settings.appearance_default_force : null,
     }
+    try {
+      if (orgDefault.force) localStorage.setItem(THEME_LOCK_KEY, orgDefault.force)
+      else localStorage.removeItem(THEME_LOCK_KEY)
+    } catch { /* private mode */ }
   } catch {
     // Offline or API down: the mirror already painted, so there is nothing to
     // do and nothing to report. Pushes are released anyway — see `hydrated`.
