@@ -89,6 +89,14 @@ function DayOneIcon({ active }) {
   )
 }
 
+function ToolsIcon({ active }) {
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={`w-6 h-6 ${active ? 'text-wcs-red' : 'text-text-muted'}`}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
+    </svg>
+  )
+}
+
 function CalendarIcon({ active }) {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className={`w-6 h-6 ${active ? 'text-wcs-red' : 'text-text-muted'}`}>
@@ -115,13 +123,16 @@ function StandaloneMessage({ children }) {
   )
 }
 
+const TOOL_ROUTES = ['calendar', 'tours', 'dayone', 'leaderboard', 'marketing-tracker', 'inventory', 'receipts', 'ticketing', 'hr', 'coaching', 'render-status']
+
 function getActiveTab(route) {
   if (route === 'home' || route === '') return 'home'
   // Analytics is reached from the Reports hub (it sits under Reporting, as on
   // desktop), so it lights the Reports tab. Its own manager+ gate still holds.
   if (route.startsWith('analytics')) return 'reports'
   if (route.startsWith('reports')) return 'reports'
-  if (route === 'calendar' || route === 'tours' || route === 'dayone') return 'calendar'
+  // Calendar and every other tool live under the Tools tab now.
+  if (route === 'tools' || TOOL_ROUTES.some(r => route === r || route.startsWith(r + '/'))) return 'tools'
   return 'home'
 }
 
@@ -449,6 +460,8 @@ export default function MobileApp({ onReady }) {
       case 'home':
       case '':
         return <HomeScreen user={user} navigate={navigate} onLogout={handleLogout} topNav={press} theme={theme} />
+      case 'tools':
+        return <HomeScreen user={user} navigate={navigate} onLogout={handleLogout} topNav={press} theme={theme} view="tools" />
       case 'reports':
         return (
           <div className="pt-4 px-4">
@@ -780,9 +793,9 @@ export default function MobileApp({ onReady }) {
 
   const tabs = [
     { key: 'home', label: 'Home', Icon: HomeIcon },
-    // Reports is manager+; leads get Home + Calendar.
+    // Calendar and the rest sit under Tools; Reports is manager+.
+    { key: 'tools', label: 'Tools', Icon: ToolsIcon },
     ...(roleIdx >= ROLE_LEVELS.manager ? [{ key: 'reports', label: 'Reports', Icon: ReportsIcon }] : []),
-    { key: 'calendar', label: 'Calendar', Icon: CalendarIcon },
   ]
 
   // Press is a white-ground theme taken from the website, and a full-bleed club

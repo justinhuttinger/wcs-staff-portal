@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react'
 import { getLeaderboard } from '../../lib/api'
 import { marketingAccess } from '../../config/marketingAccess'
 import ShellHome from './ShellHome'
-import BrandHome from '../brand/BrandHome'
+import BrandHome, { TileIcon } from '../brand/BrandHome'
+import MobileHeader from './MobileHeader'
 import InstancePicker, { openInstance } from '../../components/InstancePicker'
 import { availableInstances } from '../../config/instances'
 
@@ -126,7 +127,7 @@ function ordinal(n) {
   return n + (s[(v - 20) % 10] || s[v] || s[0])
 }
 
-export default function HomeScreen({ user, navigate, onLogout, topNav = false, theme }) {
+export default function HomeScreen({ user, navigate, onLogout, topNav = false, theme, view = 'home' }) {
   const staff = user?.staff || {}
   const displayName = staff.display_name || staff.first_name || staff.email || 'Staff'
   const role = staff.role || ''
@@ -213,6 +214,43 @@ export default function HomeScreen({ user, navigate, onLogout, topNav = false, t
     if (tile.label === 'Marketing' && !canMarketing) return false
     return true
   })
+
+  // The Tools tab: every tool this person can open, on its own page.
+  if (view === 'tools') {
+    const open = tile => (tile.url ? window.open(tile.url, '_blank') : navigate(tile.route))
+    if (theme === 'wcs') {
+      return (
+        <div className="b-home b-tools">
+          <MobileHeader title="Tools" subtitle={`${tiles.length} tools`} />
+          <div className="b-tiles">
+            {tiles.map(t => (
+              <button key={t.route || t.label} type="button" className="b-tile" onClick={() => open(t)}>
+                <TileIcon label={t.label} icon={t.icon} />
+                <span className="b-tile__label">{t.label}</span>
+                {t.desc && <span className="b-tile__desc">{t.desc}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )
+    }
+    return (
+      <div className="pt-4 px-4 pb-6">
+        <MobileHeader title="Tools" />
+        <div className="grid grid-cols-2 gap-4">
+          {tiles.map(tile => (
+            <button key={tile.route || tile.label} onClick={() => open(tile)} className="mobile-home-tile bg-surface border border-border rounded-2xl p-6 flex flex-col items-center justify-center gap-3 active:scale-95 transition-transform">
+              <div className="mobile-home-tile__icon w-14 h-14 rounded-full bg-bg flex items-center justify-center">{tile.icon}</div>
+              <div className="text-center">
+                <span className="mobile-home-tile__label block font-semibold text-text-primary text-sm">{tile.label}</span>
+                {tile.desc && <span className="block text-[10px] text-text-muted uppercase tracking-wide mt-0.5">{tile.desc}</span>}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   // WCS gets the member-app Home; Press and Athletic the shift-first Home;
   // Classic keeps this board. All of them are handed the same gated tiles.

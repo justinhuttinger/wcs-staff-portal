@@ -69,7 +69,7 @@ export function AccountMenu({ staff, location, onLogout, current = 'ops' }) {
 
 // Two-tone icon in the tool's own colour on a white circle, like the desktop
 // Tools page; a tile with no entry in toolGlyphs keeps its own icon.
-function TileIcon({ label, icon }) {
+export function TileIcon({ label, icon }) {
   const g = toolGlyph(label)
   if (!g) return <span className="b-tile__icon">{icon}</span>
   return (
@@ -159,6 +159,8 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
 
       <HomeActions
         location={location}
+        clubs={hc.clubs}
+        club={hc.scope !== 'all' ? hc.clubs.find(c => c.slug === hc.scope)?.name : null}
         variant="phone"
         extra={[
           tiles.some(t => t.route === 'ticketing') && { key: 'ticket', label: 'New ticket', icon: 'ticket', onClick: () => navigate('ticketing') },

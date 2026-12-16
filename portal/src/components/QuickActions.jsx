@@ -1,3 +1,4 @@
+import { tourUrl } from './home/HomeActions'
 import { useState, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import ActionPopup from './ActionPopup'
@@ -43,7 +44,7 @@ export default function QuickActions({ location }) {
     let live = true
     const pull = (key) => getAppSettings(key).then(s => s[key] || null).catch(() => null)
     Promise.all([
-      pull('tour_url_' + slug),
+      Promise.resolve(tourUrl(slug)),
       pull('dayone_url_' + slug),
       pull('vip_url_' + slug),
     ]).then(([tour, dayone, vip]) => {
