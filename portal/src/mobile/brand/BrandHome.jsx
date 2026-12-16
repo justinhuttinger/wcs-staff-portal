@@ -162,7 +162,7 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
         variant="phone"
         extra={[
           tiles.some(t => t.route === 'ticketing') && { key: 'ticket', label: 'New ticket', icon: 'ticket', onClick: () => navigate('ticketing') },
-          tiles.some(t => t.route === 'receipts') && { key: 'receipt', label: 'Snap a receipt', icon: 'receipt', onClick: () => navigate('receipts') },
+          tiles.some(t => t.route === 'receipts') && { key: 'receipt', label: 'Receipt', icon: 'receipt', onClick: () => navigate('receipts') },
         ]}
       />
 
@@ -179,8 +179,8 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
       </section>
 
 
-      <WorkingToday compact slug={scoped ? scoped.map(c => c.slug).join(',') : (hc.ready ? slug : null)} showClub={hc.multi} />
-      <WinsFeed limit={5} />
+      <WorkingToday slug={scoped ? scoped.map(c => c.slug).join(',') : (hc.ready ? slug : null)} grouped={hc.multi} />
+      <WinsFeed slug={hc.clubs.length > 1 && scoped ? scoped.map(c => c.slug).join(',') : ''} scopeLabel={hc.clubs.length > 1 ? scopeName : 'All clubs'} />
 
       <section className="b-card">
         <div className="b-card__head"><h2 className="b-card__title">Tools</h2></div>

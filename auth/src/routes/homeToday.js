@@ -101,6 +101,34 @@ async function vips(loc, bounds) {
     }))
 }
 
+// VIPs added today with who added them, when, and the contact's details.
+// '2026-12-18' -> 'Fri, Dec 18' (a plain calendar date, so read it in UTC).
+function shortDay(ymd) {
+  const d = new Date(`${String(ymd).slice(0, 10)}T12:00:00Z`)
+  if (Number.isNaN(d.getTime())) return ymd
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
+}
+
+async function vipRows(loc, bounds) {
+  if (!loc.id) return []
+  const { data: defs } = await supabaseAdmin
+    .from('ghl_custom_field_defs').select('id')
+    .eq('field_key', 'contact.vip_team_member').eq('location_id', loc.id).limit(1)
+  const fid = defs?.[0]?.id
+  if (!fid) return []
+  const { data, error } = await supabaseAdmin
+    .from('ghl_contacts_v2')
+    .select('id, full_name, first_name, last_name, email, phone, custom_fields, created_at_ghl')
+    .eq('location_id', loc.id)
+    .gte('created_at_ghl', bounds.startISO).lte('created_at_ghl', bounds.endISO)
+    .limit(1000)
+  if (error) throw error
+  return (data || [])
+    .filter(r => r.custom_fields && String(r.custom_fields[fid] ?? '').trim())
+    .map(r => ({ id: r.id, name: r.full_name || fullName(r.first_name, r.last_name) || null, email: r.email, phone: r.phone,
+      by: String(r.custom_fields[fid]).trim(), at: r.created_at_ghl }))
+}
+
 async function ptSold(loc, date, bounds) {
   const { data, error } = await supabaseAdmin
     .from('day_one_appointments')
@@ -166,60 +194,117 @@ router.get('/', async (req, res) => {
   }
 })
 
-// GET /home/today/wins — today's sales across every club, for the wins feed.
-// Names the seller (front desk or trainer) and the club, never the member: the
-// feed is for cheering each other on, and it goes to every role.
+// GET /home/today/wins[?location_slug=a,b] — today's wins for the feed:
+// memberships sold, PT sold, Day Ones booked and VIPs added, each with a time.
+// Without location_slug it covers every club.
+//
+// Anyone may see who made each sale and where. The member's name and the
+// links between wins ("also booked a Day One") are only filled in for clubs
+// the viewer can already see on Home; elsewhere the feed stays seller-only.
 const LOCATIONS_ALL = require('../config/ghlLocations').LOCATIONS
-let winsCache = null
+const { centralToISO, personKeys, linkWins } = require('../lib/wins')
+const winsCache = new Map()
+
+async function collectWins(locs, bounds) {
+  const byCode = new Map(locs.map(l => [String(l.clubCode), l]))
+  const bySlug = new Map(locs.map(l => [l.slug, l]))
+  const skip = await getSkipList()
+  const d0 = new Date(Date.parse(bounds.date + 'T12:00:00Z') - 30 * 86400000).toISOString().slice(0, 10)
+  const d1 = new Date(Date.parse(bounds.date + 'T12:00:00Z') + 30 * 86400000).toISOString().slice(0, 10)
+
+  const [mem, pt, booked, d1All, vipParts] = await Promise.all([
+    supabaseAdmin.from('abc_members')
+      .select('member_id, club_number, first_name, last_name, email, mobile_phone, primary_phone, membership_type, sales_person_name, create_timestamp')
+      .eq('sign_date', bounds.date).in('club_number', locs.map(l => l.clubCode)).limit(1000),
+    supabaseAdmin.from('day_one_appointments')
+      .select('id, location_slug, contact_name, contact_email, contact_phone, trainer_name, pt_sale_type, outcome_recorded_at')
+      .eq('outcome', 'Sale').in('location_slug', locs.map(l => l.slug))
+      .gte('outcome_recorded_at', bounds.startISO).lte('outcome_recorded_at', bounds.endISO).limit(500),
+    supabaseAdmin.from('day_one_appointments')
+      .select('id, location_slug, contact_name, contact_email, contact_phone, booked_by_name, trainer_name, scheduled_date, booked_at')
+      .in('location_slug', locs.map(l => l.slug))
+      .gte('booked_at', bounds.startISO).lte('booked_at', bounds.endISO).limit(500),
+    supabaseAdmin.from('day_one_appointments')
+      .select('id, contact_name, contact_email, contact_phone, trainer_name, scheduled_date, status, outcome')
+      .in('location_slug', locs.map(l => l.slug))
+      .gte('scheduled_date', d0).lte('scheduled_date', d1).limit(4000),
+    Promise.all(locs.map(loc => vipRows(loc, bounds).then(rows => rows.map(r => ({ ...r, loc }))).catch(() => []))),
+  ])
+  for (const r of [mem, pt, booked, d1All]) if (r.error) throw r.error
+
+  const wins = []
+  for (const r of mem.data || []) {
+    if (skip.has((r.membership_type || '').toLowerCase())) continue
+    const loc = byCode.get(String(r.club_number))
+    if (!loc) continue
+    const created = String(r.create_timestamp || '').slice(0, 10) === bounds.date ? centralToISO(r.create_timestamp) : null
+    const person = fullName(r.first_name, r.last_name)
+    wins.push({ id: 'm' + r.member_id, kind: 'membership', who: (r.sales_person_name || '').trim() || null, club: loc.name, club_slug: loc.slug,
+      detail: r.membership_type || null, at: created, person,
+      keys: personKeys({ email: r.email, phone: r.mobile_phone || r.primary_phone, name: person }) })
+  }
+  for (const r of pt.data || []) {
+    const loc = bySlug.get(r.location_slug)
+    if (!loc) continue
+    wins.push({ id: 'p' + r.id, kind: 'pt', who: (r.trainer_name || '').trim() || null, club: loc.name, club_slug: loc.slug,
+      detail: r.pt_sale_type || null, at: r.outcome_recorded_at, person: r.contact_name || null,
+      keys: personKeys({ email: r.contact_email, phone: r.contact_phone, name: r.contact_name }) })
+  }
+  for (const r of booked.data || []) {
+    const loc = bySlug.get(r.location_slug)
+    if (!loc) continue
+    wins.push({ id: 'd' + r.id, kind: 'dayone', who: (r.booked_by_name || '').trim() || null, club: loc.name, club_slug: loc.slug,
+      detail: [r.scheduled_date && `for ${shortDay(r.scheduled_date)}`, r.trainer_name && `with ${r.trainer_name}`].filter(Boolean).join(' · ') || null,
+      at: r.booked_at, person: r.contact_name || null,
+      keys: personKeys({ email: r.contact_email, phone: r.contact_phone, name: r.contact_name }) })
+  }
+  for (const r of vipParts.flat()) {
+    wins.push({ id: 'v' + r.id, kind: 'vip', who: r.by || null, club: r.loc.name, club_slug: r.loc.slug,
+      detail: null, at: r.at, person: r.name,
+      keys: personKeys({ email: r.email, phone: r.phone, name: r.name }) })
+  }
+
+  const dayOnes = (d1All.data || []).map(d => ({ id: d.id, date: d.scheduled_date, trainer: d.trainer_name, status: d.status, outcome: d.outcome,
+    keys: personKeys({ email: d.contact_email, phone: d.contact_phone, name: d.contact_name }) }))
+  const linked = linkWins(wins, dayOnes)
+  // Newest first; a membership with no known time sits after the timed ones.
+  linked.sort((a, b) => (b.at ? Date.parse(b.at) : 0) - (a.at ? Date.parse(a.at) : 0))
+  return linked
+}
+
 router.get('/wins', async (req, res) => {
   try {
     const bounds = pacificToday()
-    if (winsCache && winsCache.date === bounds.date && winsCache.expires > Date.now()) return res.json(winsCache.body)
-    const locs = LOCATIONS_ALL.filter(l => l.slug && l.clubCode)
-    const byCode = new Map(locs.map(l => [String(l.clubCode), l]))
-    const bySlug = new Map(locs.map(l => [l.slug, l]))
-    const skip = await getSkipList()
+    const all = LOCATIONS_ALL.filter(l => l.slug && l.clubCode)
+    const asked = [...new Set(String(req.query.location_slug || '').toLowerCase().split(',').map(s => s.trim()).filter(Boolean))]
+    const locs = asked.length ? all.filter(l => asked.includes(l.slug)) : all
+    if (asked.length && locs.length !== asked.length) return res.status(400).json({ error: 'Unknown location' })
 
-    const [{ data: mem, error: e1 }, { data: pt, error: e2 }] = await Promise.all([
-      supabaseAdmin.from('abc_members')
-        .select('member_id, club_number, membership_type, sales_person_name')
-        .eq('sign_date', bounds.date)
-        .in('club_number', locs.map(l => l.clubCode))
-        .limit(1000),
-      supabaseAdmin.from('day_one_appointments')
-        .select('id, location_slug, trainer_name, pt_sale_type, outcome_recorded_at')
-        .eq('outcome', 'Sale')
-        .gte('outcome_recorded_at', bounds.startISO)
-        .lte('outcome_recorded_at', bounds.endISO)
-        .limit(500),
-    ])
-    if (e1) throw e1
-    if (e2) throw e2
-
-    const wins = []
-    for (const r of mem || []) {
-      if (skip.has((r.membership_type || '').toLowerCase())) continue
-      const loc = byCode.get(String(r.club_number))
-      if (!loc) continue
-      wins.push({ id: 'm' + r.member_id, kind: 'membership', who: (r.sales_person_name || '').trim() || null, club: loc.name, detail: r.membership_type || null, at: null })
+    const ck = bounds.date + '|' + locs.map(l => l.slug).sort().join(',')
+    let wins
+    const hit = winsCache.get(ck)
+    if (hit && hit.expires > Date.now()) wins = hit.wins
+    else {
+      wins = await collectWins(locs, bounds)
+      winsCache.set(ck, { wins, expires: Date.now() + 90 * 1000 })
+      if (winsCache.size > 50) winsCache.delete(winsCache.keys().next().value)
     }
-    for (const r of pt || []) {
-      const loc = bySlug.get(r.location_slug)
-      if (!loc) continue
-      wins.push({ id: 'p' + r.id, kind: 'pt', who: (r.trainer_name || '').trim() || null, club: loc.name, detail: r.pt_sale_type || null, at: r.outcome_recorded_at })
-    }
-    // PT closes carry a time; memberships only a date. Timed wins lead.
-    wins.sort((a, b) => (b.at ? Date.parse(b.at) : 0) - (a.at ? Date.parse(a.at) : 0))
 
-    const clubs = locs.map(l => ({
-      name: l.name,
-      memberships: wins.filter(w => w.club === l.name && w.kind === 'membership').length,
-      pt: wins.filter(w => w.club === l.name && w.kind === 'pt').length,
-    })).filter(c => c.memberships + c.pt > 0).sort((a, b) => (b.memberships + b.pt) - (a.memberships + a.pt))
+    // Member names and links only for clubs this person can already see.
+    const seeAll = canSeeAllLocations(req.staff.role)
+    const mine = seeAll ? null : new Set(await allowedSlugs(req.staff))
+    const shaped = wins.map(w => (seeAll || mine.has(w.club_slug)) ? w : { ...w, person: null, related: [] })
 
-    const body = { date: bounds.date, wins: wins.slice(0, 60), total: wins.length, clubs }
-    winsCache = { date: bounds.date, body, expires: Date.now() + 2 * 60 * 1000 }
-    res.json(body)
+    const clubs = locs.map(l => {
+      const c = { name: l.name, slug: l.slug, membership: 0, pt: 0, dayone: 0, vip: 0 }
+      for (const w of wins) if (w.club_slug === l.slug) c[w.kind]++
+      c.total = c.membership + c.pt + c.dayone + c.vip
+      return c
+    }).filter(c => c.total > 0).sort((a, b) => b.total - a.total)
+
+    const counts = { membership: 0, pt: 0, dayone: 0, vip: 0 }
+    for (const w of wins) counts[w.kind]++
+    res.json({ date: bounds.date, wins: shaped.slice(0, 80), total: wins.length, counts, clubs })
   } catch (err) {
     console.error('[home-today] wins:', err.message)
     res.status(500).json({ error: 'wins failed' })

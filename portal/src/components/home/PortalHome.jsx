@@ -9,6 +9,7 @@ import WorkingToday from './WorkingToday'
 import WinsFeed from './WinsFeed'
 import HomeActions from './HomeActions'
 import ClubSwitch from './ClubSwitch'
+import ClubMenu from './ClubMenu'
 import DayStrip from './DayStrip'
 import useHomeClubs from '../../lib/useHomeClubs'
 
@@ -114,15 +115,22 @@ export default function PortalHome({
         <div className="home-hero__actions">
           {wcs && hc.clubs.length > 1 && (
             <div className="home-scope">
-              <span className="home-scope__hint">{hc.multi ? `Adding up ${hc.scopeClubs.length} clubs` : `Just ${hc.label}`}</span>
-              <ClubSwitch clubs={hc.clubs} scope={hc.scope} onChange={hc.setScope} allLabel={hc.clubs.length > 3 ? 'All clubs' : 'All my clubs'} />
+              <ClubMenu clubs={hc.clubs} scope={hc.scope} onChange={hc.setScope} allLabel={hc.clubs.length > 3 ? 'All clubs' : 'All my clubs'} />
             </div>
           )}
           <button type="button" className="home-search" onClick={onSearch}>
             <Icon name="search" size={20} />
             <span>What do you need?</span>
           </button>
-          {quickActions && <div className="home-quick">{quickActions}</div>}
+          {wcs ? (
+            <HomeActions
+              location={location}
+              extra={[
+                catalog?.find(c => c.key === 'tool:ticketing') && { key: 'ticket', label: 'New ticket', icon: 'ticket', onClick: () => catalog.find(c => c.key === 'tool:ticketing').open() },
+                catalog?.find(c => c.key === 'tool:receipts') && { key: 'receipt', label: 'Receipt', icon: 'receipt', onClick: () => catalog.find(c => c.key === 'tool:receipts').open() },
+              ]}
+            />
+          ) : quickActions && <div className="home-quick">{quickActions}</div>}
         </div>
       </section>
 
@@ -165,17 +173,7 @@ export default function PortalHome({
       </section>
       )}
 
-      {wcs && (
-        <HomeActions
-          location={location}
-          extra={[
-            catalog?.find(c => c.key === 'tool:ticketing') && { key: 'ticket', label: 'New ticket', icon: 'ticket', onClick: () => catalog.find(c => c.key === 'tool:ticketing').open() },
-            catalog?.find(c => c.key === 'tool:receipts') && { key: 'receipt', label: 'Snap a receipt', icon: 'receipt', onClick: () => catalog.find(c => c.key === 'tool:receipts').open() },
-          ]}
-        />
-      )}
-
-      <div className="home-grid">
+      <div className={`home-grid${wcs ? ' home-grid--quad' : ''}`}>
         <div className="home-main">
         <section className="home-card home-today">
           <header className="home-card__head">
@@ -213,7 +211,7 @@ export default function PortalHome({
             </ol>
           )}
         </section>
-        {wcs && <WorkingToday slug={scoped ? scoped.map(c => c.slug).join(',') : (hc.ready ? (location || '').toLowerCase() : null)} showClub={hc.multi} />}
+        {wcs && <WorkingToday slug={scoped ? scoped.map(c => c.slug).join(',') : (hc.ready ? (location || '').toLowerCase() : null)} grouped={hc.multi} />}
         </div>
 
         <div className="home-side">
@@ -245,7 +243,7 @@ export default function PortalHome({
           )}
 
           {wcs && <CalendarCard />}
-          {wcs && <WinsFeed />}
+          {wcs && <WinsFeed slug={hc.clubs.length > 1 && scoped ? scoped.map(c => c.slug).join(',') : ''} scopeLabel={hc.clubs.length > 1 ? scopeName : 'All clubs'} />}
           {wcs ? null : (
           <section className="home-card">
             <header className="home-card__head">

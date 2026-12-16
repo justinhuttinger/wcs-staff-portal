@@ -791,7 +791,7 @@ export default function MobileApp({ onReady }) {
   const bgImage = press ? null : LOCATION_BACKGROUNDS[userLocation.toLowerCase()]
 
   return (
-    <div className="h-screen bg-bg text-text-primary relative flex flex-col overflow-hidden">
+    <div className="m-shell h-screen bg-bg text-text-primary relative flex flex-col overflow-hidden">
       <GlobalProgressBar />
       {/* Location background image */}
       {bgImage && (
