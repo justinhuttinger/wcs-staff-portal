@@ -8,26 +8,17 @@
 // Nothing is dialled and nothing reaches the real GHL: the "lead" is an AI.
 // Lead settings (call type, difficulty, objection) are kept in this browser
 // and apply from the next call.
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { trainingApi } from '../trainingApi'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { GModal, Field, Select } from './Form'
 import { Icon } from './icons'
 import { Avatar } from './ui'
 import { fieldValue, fullName } from './crmData'
-import { startVoiceCall } from './voiceCall'
 import { getCallsConfig } from './callsConfig'
 import { loadSettings, saveSettings } from './practiceSettings'
-
-const OBJECTION_LABELS = {
-  random: 'Any', cost: 'Price', time: 'No time', spouse: 'Has to ask their partner', intimidated: 'Intimidated by gyms',
-  shopping: 'Shopping other gyms', past_gym: 'Never used their last gym', contract: 'No contracts',
-}
-const PERSONALITY_LABELS = {
-  random: 'Any', chatty: 'Chatty', skeptical: 'Skeptical', rushed: 'In a rush', price_first: 'Price first', nervous: 'Nervous beginner',
-  ex_athlete: 'Ex-athlete', parent: 'Busy parent', polite_maybe: 'Polite but noncommittal', detail: 'Lots of questions',
-}
-const DIM_LABEL = (k) => k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase())
-const clock = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.round(s) % 60).padStart(2, '0')}`
+import { useAiCall, clock } from '../calls/useAiCall'
+import { OBJECTION_LABELS, PERSONALITY_LABELS, DIM_LABEL, shortType } from '../calls/labels'
+import { getScripts } from '../calls/clubScripts'
+import { pickScript, fillScript } from '../calls/scripts'
 
 function guessType(contact) {
   const tags = (contact.tags || []).map(t => String(t).toLowerCase())
@@ -43,9 +34,9 @@ const MicIcon = ({ off }) => (
     {off && <path d="M4 4l16 16" />}
   </svg>
 )
-const KeypadIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    {[5, 12, 19].flatMap(y => [5, 12, 19].map(x => <circle key={`${x}${y}`} cx={x} cy={y} r="1.6" />))}
+const ScriptIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M8 13h8M8 17h5" />
   </svg>
 )
 const HangIcon = () => (
@@ -113,114 +104,71 @@ function Review({ result, contact, typeLabel, notes, onAgain, onDone, doneLabel 
 // onLog(outcome, note) records the call; onClose leaves. With onNext (the
 // Manual Actions queue) the review's main button moves to the next contact.
 // The phone icon first asks what kind of call it is (setup); the queue passes
-// autoDial and rings straight away with the last choices.
+// autoDial and rings straight away with the last choices. The Script button
+// shows the club's call script for this kind of call (calls/scripts.js).
 export default function PracticeCall({ contact, onClose, onLog, onNext, autoDial = false }) {
   const [cfg, setCfg] = useState(null)
-  const [phase, setPhase] = useState(autoDial ? 'connecting' : 'setup') // setup | connecting | live | grading | result | error
+  const [setup, setSetup] = useState(!autoDial)
   const [settings, setSettings] = useState(loadSettings)
   const [showSet, setShowSet] = useState(false)
-  const [muted, setMuted] = useState(false)
   const [showNotes, setShowNotes] = useState(false)
+  const [showScript, setShowScript] = useState(false)
+  const [scripts, setScripts] = useState([])
   const [notes, setNotes] = useState('')
-  const [secs, setSecs] = useState(0)
-  const [result, setResult] = useState(null)
-  const [err, setErr] = useState('')
-  const [typeLabel, setTypeLabel] = useState('')
-  const call = useRef(null)
-  const ids = useRef({ call: null, conv: null })
-  const alive = useRef(true)
+  const [typeKey, setTypeKey] = useState('')
   const logged = useRef(false)
+  const c = useAiCall()
 
-  const fail = (m) => { if (alive.current) { setErr(m); setPhase('error') } }
+  const typeLabel = shortType(((cfg?.call_types || []).find(t => t.key === typeKey) || {}).label || '')
 
-  // ElevenLabs needs a few seconds after hang-up to finish the transcript.
-  const grade = async () => {
-    setPhase('grading')
-    const { call: id, conv } = ids.current
-    if (!id || !conv) return fail('The call never connected, so there is nothing to score.')
-    for (let i = 0; i < 30 && alive.current; i++) {
-      try {
-        const r = await trainingApi.finishCall(id, conv)
-        if (r && r.status !== 'processing') { if (alive.current) { setResult(r); setPhase('result') } return }
-      } catch (e) { return fail(e.message || 'Could not score the call.') }
-      await new Promise(r => setTimeout(r, 2000))
-    }
-    fail('Scoring is taking too long. Your call is saved; try again in a minute.')
-  }
-
-  const dial = useCallback(async (c) => {
+  const dial = () => {
     const s = loadSettings()
     const callType = s.call_type === 'auto' ? guessType(contact) : s.call_type
-    setTypeLabel(((c.call_types.find(t => t.key === callType) || {}).label || '').replace(/\s*\(.*\)/, ''))
-    setPhase('connecting'); setSecs(0); setErr(''); setMuted(false); setResult(null)
+    setTypeKey(callType); setSetup(false)
     logged.current = false
-    try {
-      const st = await trainingApi.startCall({
-        call_type: callType, difficulty: s.difficulty, objection: s.objection === 'random' ? undefined : s.objection, personality: s.personality === 'random' ? undefined : s.personality,
-        contact: { first_name: contact.first_name, last_name: contact.last_name, tags: contact.tags || [], source: fieldValue(contact, 'utm_source', new Date()) || fieldValue(contact, 'contact_source', new Date()) || '' },
-      })
-      if (!alive.current) return
-      ids.current = { call: st.call_id, conv: null }
-      call.current = await startVoiceCall({
-        signedUrl: st.signed_url,
-        dynamicVariables: st.dynamic_variables,
-        voiceId: st.voice_id,
-        onStatus: (x) => {
-          if (!alive.current) return
-          if (x === 'live') setPhase('live')
-          if (x === 'ended') { call.current = null; grade() }
-        },
-        onConversationId: (id) => { ids.current.conv = id },
-        onError: (m) => { call.current?.end(); fail(m) },
-      })
-      if (!alive.current) call.current?.end()
-    } catch (e) {
-      call.current?.end()
-      fail(e?.name === 'NotAllowedError' ? 'Allow the microphone to make practice calls.' : (e.message || 'Could not start the call.'))
-    }
-  }, [contact]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Ring as soon as the dialer opens, like GHL.
-  useEffect(() => {
-    alive.current = true
-    getCallsConfig().then(c => {
-      if (!alive.current) return
-      setCfg(c)
-      if (c.enabled && autoDial) dial(c)
+    c.start({
+      call_type: callType, difficulty: s.difficulty, objection: s.objection === 'random' ? undefined : s.objection, personality: s.personality === 'random' ? undefined : s.personality,
+      contact: { first_name: contact.first_name, last_name: contact.last_name, tags: contact.tags || [], source: fieldValue(contact, 'utm_source', new Date()) || fieldValue(contact, 'contact_source', new Date()) || '' },
     })
-    return () => { alive.current = false; call.current?.end() }
-  }, [dial, autoDial])
-  useEffect(() => {
-    if (phase !== 'live') return undefined
-    const t = setInterval(() => setSecs(s => s + 1), 1000)
-    return () => clearInterval(t)
-  }, [phase])
+  }
 
-  const hangUp = () => { if (call.current) call.current.end(); else if (phase === 'connecting') onClose() }
-  const toggleMute = () => { const v = !muted; setMuted(v); call.current?.setMuted?.(v) }
+  // Ring as soon as the dialer opens when the queue asks for it, like GHL.
+  useEffect(() => {
+    let live = true
+    getCallsConfig().then(x => { if (!live) return; setCfg(x); if (x.enabled && autoDial) dial() })
+    getScripts().then(x => { if (live) setScripts(x) })
+    return () => { live = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const script = useMemo(() => pickScript(scripts, typeKey || (settings.call_type === 'auto' ? guessType(contact) : settings.call_type)), [scripts, typeKey, settings.call_type, contact])
+  const scriptText = fillScript(script.script, { lead: fullName(contact), rep: (c.lead && c.lead.trainee_name) || '' })
+
+  const hangUp = () => { if (!c.hangUp() && c.phase === 'connecting') onClose() }
   const changeSettings = (s) => setSettings(saveSettings(s))
 
   // An AI lead always answers, so a scored call is logged as Answer.
   const logOnce = () => {
-    if (logged.current || !result) return
+    if (logged.current || !c.result) return
     logged.current = true
-    const scored = result.grade && result.status !== 'too_short' ? `Practice call, scored ${result.grade.overall_score}` : 'Practice call'
+    const r = c.result
+    const scored = r.grade && r.status !== 'too_short' ? `Practice call, scored ${r.grade.overall_score}` : 'Practice call'
     onLog('Answer', notes.trim() ? `${scored}. ${notes.trim()}` : scored)
   }
   const done = () => { logOnce(); if (onNext) onNext(); else onClose() }
-  const again = () => { setNotes(''); setShowNotes(false); setResult(null); if (autoDial) dial(cfg); else setPhase('setup') }
+  const again = () => { setNotes(''); setShowNotes(false); if (autoDial) dial(); else { c.reset(); setSetup(true) } }
 
-  if (phase === 'result' && result) {
-    return <Review result={result} contact={contact} typeLabel={typeLabel} notes={notes} onAgain={again} onDone={done} doneLabel={onNext ? 'Next contact' : 'Done'} />
+  if (c.phase === 'result' && c.result) {
+    return <Review result={c.result} contact={contact} typeLabel={typeLabel} notes={notes} onAgain={again} onDone={done} doneLabel={onNext ? 'Next contact' : 'Done'} />
   }
 
+  const phase = setup ? 'setup' : c.phase === 'idle' ? 'connecting' : c.phase
   const status = !cfg ? 'Loading…'
     : !cfg.enabled ? 'Calling is off'
       : phase === 'setup' ? 'Practice call with an AI lead'
-      : phase === 'connecting' ? 'Calling…'
-        : phase === 'live' ? clock(secs)
-          : phase === 'grading' ? 'Call ended · scoring…'
-            : 'Call failed'
+        : phase === 'connecting' ? 'Calling…'
+          : phase === 'live' ? clock(c.secs)
+            : phase === 'grading' ? 'Call ended · scoring…'
+              : 'Call failed'
 
   return (
     <div className="pd" role="dialog" aria-label={`Call with ${fullName(contact)}`}>
@@ -248,23 +196,24 @@ export default function PracticeCall({ contact, onClose, onLog, onNext, autoDial
         <>
           <LeadSettings cfg={cfg} settings={settings} onChange={changeSettings} contact={contact} setup />
           <div className="pd-end">
-            <button type="button" className="pd-dial" onClick={() => dial(cfg)}><Icon n="phone" size={16} /> Call</button>
+            <button type="button" className="pd-dial" onClick={dial}><Icon n="phone" size={16} /> Call</button>
           </div>
         </>
       ) : phase === 'error' ? (
         <div className="pd-msg pd-err">
-          <p>{err || 'Something went wrong.'}</p>
-          <button type="button" className="ghl-btn" onClick={() => dial(cfg)}>Call again</button>
+          <p>{c.err || 'Something went wrong.'}</p>
+          <button type="button" className="ghl-btn" onClick={dial}>Call again</button>
         </div>
       ) : phase === 'grading' ? (
         <p className="pd-msg"><span className="pc-spin" /> Scoring your call…</p>
       ) : (
         <>
           <div className="pd-keys">
-            <button type="button" className={muted ? 'on' : ''} onClick={toggleMute} disabled={phase !== 'live'}><MicIcon off={muted} /><span>{muted ? 'Unmute' : 'Mute'}</span></button>
-            <button type="button" disabled title="Not used in practice"><KeypadIcon /><span>Keypad</span></button>
+            <button type="button" className={c.muted ? 'on' : ''} onClick={() => c.setMuted(!c.muted)} disabled={phase !== 'live'}><MicIcon off={c.muted} /><span>{c.muted ? 'Unmute' : 'Mute'}</span></button>
+            <button type="button" className={showScript ? 'on' : ''} onClick={() => setShowScript(v => !v)}><ScriptIcon /><span>Script</span></button>
             <button type="button" className={showNotes ? 'on' : ''} onClick={() => setShowNotes(v => !v)}><Icon n="note" size={20} /><span>Notes</span></button>
           </div>
+          {showScript && <div className="pd-script"><b>{script.name}</b>{scriptText}</div>}
           {showNotes && <textarea className="pd-notes" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Notes for this call" rows={3} />}
           <div className="pd-end">
             <button type="button" className="pd-hang" aria-label="Hang up" onClick={hangUp}><HangIcon /></button>

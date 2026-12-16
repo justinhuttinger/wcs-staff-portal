@@ -7,12 +7,18 @@ import '../index.css'
 import { applyPrefs, getPrefs } from '../lib/theme'
 import { getToken } from '../lib/api'
 import PracticeSession from '../components/training/PracticeSession'
+import TrainingApp from '../components/training/TrainingApp'
+import { setTrainingContext } from '../components/training/trainingApi'
 
 applyPrefs(getPrefs())
 
-const system = new URLSearchParams(window.location.search).get('system')
+const params = new URLSearchParams(window.location.search)
+const system = params.get('system')
+const link = params.get('link')
 const LABEL = { abc: 'ABC practice', crm: 'GHL practice' }
 if (LABEL[system]) document.title = LABEL[system]
+else if (link) document.title = 'WCS Training'
+setTrainingContext({ traineeId: params.get('trainee'), link })
 
 // Browsers only let a page close a window that a script opened. When practice
 // was opened in a plain tab (a bookmark, a pasted link, the browser turning
@@ -20,7 +26,7 @@ if (LABEL[system]) document.title = LABEL[system]
 // portal's Training tile instead.
 function exitPractice() {
   window.close()
-  setTimeout(() => { if (!window.closed) window.location.assign('/#training') }, 250)
+  setTimeout(() => { if (!window.closed) window.location.assign(link ? `/training.html?link=${encodeURIComponent(link)}` : '/#training') }, 250)
 }
 
 function Message({ children }) {
@@ -28,8 +34,11 @@ function Message({ children }) {
 }
 
 function TrainingWindow() {
+  if (link && !LABEL[system]) {
+    return <div style={{ minHeight: '100vh', background: 'var(--color-bg)' }}><TrainingApp link={link} /></div>
+  }
   if (!LABEL[system]) return <Message>Open practice from the Training tile in the portal.</Message>
-  if (!getToken()) return <Message>Sign in to the portal first, then open practice from the Training tile.</Message>
+  if (!getToken() && !link) return <Message>Sign in to the portal first, then open practice from the Training tile.</Message>
   return <PracticeSession system={system} onExit={exitPractice} />
 }
 
