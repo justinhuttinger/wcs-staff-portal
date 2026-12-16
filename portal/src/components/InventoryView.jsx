@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, Fragment } from 'react'
+import { useState, useEffect, useMemo, useCallback, useDeferredValue, Fragment } from 'react'
 import {
   getInventoryItems, getInventoryCategories, getInventoryItemMovements,
   adjustInventoryItem, updateInventoryItem, lookupInventoryUpc,
@@ -78,6 +78,7 @@ const REORDER_THRESHOLDS = { Drinks: 12, Snacks: 12, Supplements: 4 }
 // How far back a depleted (0 / oversold) item must have sold to still count as
 // worth reordering — dead stock that hasn't moved drops off the list.
 const REORDER_SOLD_WINDOW_DAYS = 30
+const ROW_PAGE = 100 // rows drawn before "Show more"
 
 // Audit issue metadata — label + severity styling + what it means.
 const AUDIT_ISSUES = {
@@ -988,10 +989,15 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
   // up a sale ABC has, but stock says we didn't have it — a count/theft flag.
   // For a consolidated row, any club going negative flags the whole product so
   // summing across clubs can't mask it.
+  // The catalog runs to thousands of rows, so the table filters off a deferred
+  // copy of the search box (typing stays instant) and draws a page at a time.
+  const deferredSearch = useDeferredValue(search)
+  const [shown, setShown] = useState(ROW_PAGE)
+  useEffect(() => { setShown(ROW_PAGE) }, [deferredSearch, category, sort, oversoldOnly, slug, tab, auditSearch])
   const oversoldCount = useMemo(() => itemRows.filter(r => r._oversold).length, [itemRows])
 
   const filteredItems = useMemo(() => {
-    const term = search.trim().toLowerCase()
+    const term = deferredSearch.trim().toLowerCase()
     let list = itemRows.filter(r => {
       if (oversoldOnly && !r._oversold) return false
       if (category && r.category !== category) return false
@@ -1011,7 +1017,7 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
       })
     }
     return list
-  }, [itemRows, search, category, sort, oversoldOnly])
+  }, [itemRows, deferredSearch, category, sort, oversoldOnly])
 
   // The reorder point in effect for an item's club + category: a saved per-club
   // level if one exists, else the category default (REORDER_THRESHOLDS). Null =
@@ -1360,7 +1366,7 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredItems.map(i => {
+                    {filteredItems.slice(0, shown).map(i => {
                       const qty = Number(i.qty_on_hand) || 0
                       const par = rowPar(i)
                       const st = itemStatus(i, par, canSeeFinancials)
@@ -1400,6 +1406,13 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                     })}
                   </tbody>
                 </table>
+                {filteredItems.length > shown && (
+                  <div className="inv-more">
+                    <span>Showing {shown.toLocaleString()} of {filteredItems.length.toLocaleString()}</span>
+                    <button type="button" className="tp-btn" onClick={() => setShown(n => n + ROW_PAGE * 2)}>Show more</button>
+                    <button type="button" className="tp-btn" onClick={() => setShown(filteredItems.length)}>Show all</button>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -1590,7 +1603,7 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredAuditRows
+                        {filteredAuditRows.slice(0, shown)
                           .map(i => (
                             <tr key={i.id}>
                               <td>
@@ -1627,6 +1640,13 @@ export default function InventoryView({ onBack, location, isAdmin, user }) {
                           ))}
                       </tbody>
                     </table>
+                    {filteredAuditRows.length > shown && (
+                      <div className="inv-more">
+                        <span>Showing {shown.toLocaleString()} of {filteredAuditRows.length.toLocaleString()}</span>
+                        <button type="button" className="tp-btn" onClick={() => setShown(n => n + ROW_PAGE * 2)}>Show more</button>
+                        <button type="button" className="tp-btn" onClick={() => setShown(filteredAuditRows.length)}>Show all</button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

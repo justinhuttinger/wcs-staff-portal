@@ -56,3 +56,4 @@
 .inv-link:hover { color: var(--color-text-primary); text-decoration: underline; }
 .inv-link--red { color: var(--color-wcs-red); margin-right: 12px; }
 .inv-link--red:hover { color: var(--color-wcs-red); }
+.inv-more { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px; border-top: 1px solid var(--color-border); font-size: 13px; color: var(--color-text-muted); }

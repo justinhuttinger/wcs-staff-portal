@@ -136,9 +136,10 @@ function Scanner({ onDetected, onClose }) {
   // traps any z-index inside it below the z-50 tab bar.
   return createPortal(
     <div className="fixed inset-0 z-[60] bg-black flex flex-col">
-      <div className="flex items-center justify-between px-4 py-3">
+      {/* Header sits below the notch / status bar, with a big tap target. */}
+      <div className="flex items-center justify-between px-4 pb-3" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}>
         <p className="text-white text-sm font-semibold">{failed ? 'Camera unavailable' : 'Point at a barcode'}</p>
-        <button onClick={onClose} className="text-white/80 text-sm font-semibold px-3 py-1.5 rounded-lg border border-white/30">Close</button>
+        <button onClick={onClose} aria-label="Close scanner" className="text-white text-sm font-semibold min-h-[44px] px-4 rounded-full bg-white/15 border border-white/30">Close</button>
       </div>
       <div className="relative flex-1 overflow-hidden [&_video]:w-full [&_video]:h-full [&_video]:object-cover [&_canvas]:hidden">
         <div ref={videoRef} className="absolute inset-0" />
@@ -152,6 +153,9 @@ function Scanner({ onDetected, onClose }) {
             Could not start the camera. Close and use manual UPC entry instead.
           </p>
         )}
+      </div>
+      <div className="px-4 pt-3" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 16px)' }}>
+        <button onClick={onClose} className="w-full min-h-[48px] rounded-xl bg-white text-black text-sm font-bold">Cancel scan</button>
       </div>
     </div>,
     document.body
