@@ -138,9 +138,9 @@ function finalStatus(platforms, results) {
 
 // Media submitted through an upload link must sit under that assignment's own
 // folder, so one link cannot attach someone else's files.
-function cleanMedia(list, prefix) {
+function cleanMedia(list, prefix, max = CAROUSEL_MAX) {
   if (!Array.isArray(list)) return []
-  return list.slice(0, CAROUSEL_MAX).map(m => ({
+  return list.slice(0, max).map(m => ({
     path: String(m.path || ''),
     url: String(m.url || ''),
     type: m.type === 'video' ? 'video' : 'image',
@@ -152,7 +152,27 @@ function cleanMedia(list, prefix) {
   })).filter(m => m.path && (!prefix || m.path.startsWith(prefix)) && !m.path.includes('..'))
 }
 
+// Extra uploads kept on a post to choose from.
+const OPTIONS_MAX = 30
+
+// Where newly sent files go. A carousel takes them in order (up to 10, the
+// rest become options). Any single-item post keeps what it has, takes the
+// first file only if it has nothing yet, and keeps the others as options to
+// pick from: several photos never turn it into a carousel on their own.
+function splitUploads(postType, media, options, incoming) {
+  const cur = [...(media || [])]
+  const opts = [...(options || [])]
+  if (postType === 'carousel') {
+    const all = [...cur, ...incoming]
+    return { media: all.slice(0, CAROUSEL_MAX), options: [...opts, ...all.slice(CAROUSEL_MAX)].slice(0, OPTIONS_MAX) }
+  }
+  const rest = [...incoming]
+  if (!cur.length && rest.length) cur.push(rest.shift())
+  return { media: cur, options: [...opts, ...rest].slice(0, OPTIONS_MAX) }
+}
+
 module.exports = {
+  OPTIONS_MAX, splitUploads,
   PLATFORMS, POST_TYPES, STATUSES, EDITABLE, IG_CAPTION_MAX, IG_HASHTAG_MAX, CAROUSEL_MAX,
   isVideo, hashtagCount, postProblems, igPlan, fbPlan, finalStatus, cleanMedia,
 }

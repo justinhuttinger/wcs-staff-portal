@@ -211,13 +211,15 @@ function Review({ posts, onOpen, meta }) {
       {list.map(p => (
         <div key={p.id} className={`${cardCls} overflow-hidden flex flex-col`}>
           <div className="grid grid-cols-3 gap-0.5 bg-border">
-            {(p.media || []).slice(0, 3).map(m => <Thumb key={m.path} m={m} className="w-full aspect-square rounded-none" />)}
+            {[...(p.media || []), ...(p.options || [])].slice(0, 3).map(m => <Thumb key={m.path} m={m} className="w-full aspect-square rounded-none" />)}
           </div>
           <div className="p-3 flex-1 flex flex-col">
             <div className="flex items-center justify-between text-xs text-text-muted">
-              <span>{p.submitted_by || 'Someone'} · {clubName(meta, p.location_slug)}</span>
-              <span>{(p.media || []).length} file{(p.media || []).length === 1 ? '' : 's'}</span>
+              <span>From {p.submitted_by || 'someone'} · {clubName(meta, p.location_slug)}</span>
+              <span>{(() => { const n = (p.media || []).length + (p.options || []).length; return `${n} file${n === 1 ? '' : 's'}` })()}</span>
             </div>
+            {p.title && <p className="text-sm font-bold text-text-primary mt-1 truncate">{p.title}</p>}
+            {(p.options || []).length > 0 && <p className="text-xs font-semibold text-wcs-red mt-1">{(p.options || []).length + 1} options to pick from</p>}
             {p.submitter_note && <p className="text-xs text-text-muted mt-1 line-clamp-2">“{p.submitter_note}”</p>}
             <p className="text-sm text-text-primary mt-2 line-clamp-3 flex-1">{p.caption || <span className="text-text-muted">No caption suggested</span>}</p>
             <button type="button" onClick={() => onOpen(p)} className={`${btnPrimary} mt-3 self-start`}>Review</button>

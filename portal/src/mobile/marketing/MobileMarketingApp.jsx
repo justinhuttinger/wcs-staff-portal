@@ -291,7 +291,7 @@ function MarketingHome({ user, navigate, onLogout }) {
         {!data && !error && <p className="text-sm text-text-muted">Loading…</p>}
         {data && data.upcoming.length === 0 && <p className="text-sm text-text-muted">Nothing on the calendar.</p>}
         {data && data.upcoming.length > 0 && (
-          <ul>{data.upcoming.slice(0, 6).map(e => <ListRow key={e.id + e.occurrence} title={e.title} meta={`${fmtDay(e.starts_at)} · ${words(e.kind)}`} color={e.color} />)}</ul>
+          <ul>{data.upcoming.slice(0, 6).map(e => <ListRow key={e.id + e.occurrence} title={e.done ? `✓ ${e.title}` : e.title} meta={`${fmtDay(e.starts_at)} · ${({ projects: 'Project task', tracker: 'Marketing tracker', needs: 'Request', social: 'Social post' })[e.source] || words(e.kind)}`} color={e.color} />)}</ul>
         )}
       </Card>
 

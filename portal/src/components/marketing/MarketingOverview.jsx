@@ -15,6 +15,15 @@ function QuickBtn({ icon, label, onClick }) {
   )
 }
 
+const SOURCE_LABEL = { projects: 'Project task', tracker: 'Marketing tracker', needs: 'Request', social: 'Social post' }
+const SOURCE_COLOR = { projects: '#2563eb', tracker: '#7c3aed', needs: '#d97706', social: '#db2777' }
+const relDay = (iso) => {
+  const day = (d) => d.toLocaleDateString('en-CA')
+  const d = new Date(iso); const now = new Date()
+  if (day(d) <= day(now)) return 'Today'
+  if (day(d) === day(new Date(now.getTime() + 86400000))) return 'Tomorrow'
+  return fmtDay(iso)
+}
 const fmtDay = (iso) => new Date(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 const fmtDate = (d) => (d ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'No date')
 
@@ -69,7 +78,9 @@ export default function MarketingOverview({ go, userName }) {
             <Panel title="Next two weeks" action="Open calendar" onAction={() => go('calendar')}>
               {data.upcoming.length === 0 && <Empty>Nothing on the calendar.</Empty>}
               {data.upcoming.map(e => (
-                <Row key={e.id + e.occurrence} title={e.title} meta={`${fmtDay(e.starts_at)} · ${e.kind.replace(/_/g, ' ')}`} color={e.color} />
+                <Row key={e.id + e.occurrence} title={e.title} done={e.done}
+                  meta={`${relDay(e.starts_at)} · ${SOURCE_LABEL[e.source] || String(e.kind || '').replace(/_/g, ' ')}`}
+                  color={e.color || SOURCE_COLOR[e.source]} />
               ))}
             </Panel>
             <Panel title="Open requests" action="Needs list" onAction={() => go('needs')}>
@@ -142,12 +153,14 @@ function Panel({ title, action, onAction, children }) {
     </div>
   )
 }
-function Row({ title, meta, color, flag }) {
+function Row({ title, meta, color, flag, done }) {
   return (
     <div className="py-2 flex items-start gap-2">
-      <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ background: color || (flag ? '#C8102E' : '#a1a1aa') }} />
+      {done
+        ? <span className="mt-0.5 w-3.5 h-3.5 -ml-[3px] rounded-full shrink-0 bg-emerald-600 text-white text-[9px] leading-[14px] text-center" aria-label="Done">✓</span>
+        : <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ background: color || (flag ? '#C8102E' : '#a1a1aa') }} />}
       <div className="min-w-0">
-        <p className="text-sm text-text-primary truncate">{title}</p>
+        <p className={`text-sm truncate ${done ? 'text-text-muted line-through' : 'text-text-primary'}`}>{title}</p>
         <p className="text-xs text-text-muted capitalize">{meta}</p>
       </div>
     </div>
