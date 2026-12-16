@@ -1,3 +1,4 @@
 /mobile /mobile.html 200
 /mobile/* /mobile.html 200
+/app /app/ 301
 /* /index.html 200
