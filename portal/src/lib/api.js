@@ -1,4 +1,5 @@
 import * as apiCache from './apiCache'
+import { clearSnapshots } from './homeSnapshot'
 import { downscaleImage } from './downscaleImage'
 import { saveNativeSession } from './nativeSession'
 
@@ -100,6 +101,7 @@ export function clearToken() {
   // Drop any cached responses from the previous session so the next user
   // doesn't see leftover data.
   apiCache.clear()
+  clearSnapshots()
 }
 
 // Listeners for auth expiry (refresh failed) so the UI can redirect to login
@@ -723,9 +725,9 @@ export async function getAppointments(params = {}) {
 }
 
 // Tours
-export async function getTours(params = {}) {
+export async function getTours(params = {}, options = {}) {
   const qs = new URLSearchParams(params).toString()
-  return api('/tours' + (qs ? '?' + qs : ''))
+  return api('/tours' + (qs ? '?' + qs : ''), options)
 }
 
 // Reports
@@ -1187,10 +1189,24 @@ export async function setTillFloat(location_slug, standard_float) {
 
 // Transformation Challenge report (seasonal; on/off in Admin -> Challenge Report).
 export async function getChallengeSettings() {
-  return api('/reports/challenge/settings')
+  const res = await api('/reports/challenge/settings')
+  try { localStorage.setItem(CHALLENGE_ON_KEY, res?.settings?.enabled ? '1' : '0') } catch { /* ignore */ }
+  return res
+}
+
+// Whether the Challenge report was on last time this device checked, so the
+// report list can draw with or without it straight away instead of shifting
+// once the setting arrives. null = never checked here.
+const CHALLENGE_ON_KEY = 'wcs-challenge-on'
+export function lastKnownChallengeOn() {
+  try {
+    const v = localStorage.getItem(CHALLENGE_ON_KEY)
+    return v === '1' ? true : v === '0' ? false : null
+  } catch { return null }
 }
 
 export async function saveChallengeSettings(settings) {
+  try { if (settings && 'enabled' in settings) localStorage.setItem(CHALLENGE_ON_KEY, settings.enabled ? '1' : '0') } catch { /* ignore */ }
   return api('/reports/challenge/settings', { method: 'PUT', body: JSON.stringify(settings) })
 }
 
@@ -1328,9 +1344,9 @@ export async function getInventoryComplianceActivity(params = {}) {
 }
 
 // Day One Tracker
-export async function getDayOneTrackerAppointments(params = {}) {
+export async function getDayOneTrackerAppointments(params = {}, options = {}) {
   const qs = new URLSearchParams(params).toString()
-  return api('/day-one-tracker/appointments' + (qs ? '?' + qs : ''))
+  return api('/day-one-tracker/appointments' + (qs ? '?' + qs : ''), options)
 }
 
 // submitDayOneResult and getDayOneFieldOptions are deliberately gone.
@@ -1651,8 +1667,8 @@ export async function getCalendarConnectUrl() {
   return api('/google-calendar/authorize-url', { method: 'POST' })
 }
 
-export async function getHomeToday(locationSlug) {
-  return api('/home/today?location_slug=' + encodeURIComponent(locationSlug))
+export async function getHomeToday(locationSlug, options = {}) {
+  return api('/home/today?location_slug=' + encodeURIComponent(locationSlug), options)
 }
 
 // Who is on shift today (Operandio) and, for managers up, trainers' sessions
@@ -1666,9 +1682,9 @@ export async function getHomeWins(locationSlug = '') {
   return api('/home/today/wins' + (locationSlug ? '?location_slug=' + encodeURIComponent(locationSlug) : ''))
 }
 
-export async function getLeaderboard(params = {}) {
+export async function getLeaderboard(params = {}, options = {}) {
   const qs = new URLSearchParams(params).toString()
-  return api('/reports/leaderboard' + (qs ? '?' + qs : ''))
+  return api('/reports/leaderboard' + (qs ? '?' + qs : ''), options)
 }
 
 // Meta Ads

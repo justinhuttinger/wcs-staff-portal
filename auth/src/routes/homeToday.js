@@ -145,6 +145,9 @@ async function ptSold(loc, date, bounds) {
   }))
 }
 
+const todayCache = new Map() // `${date}|${slugs}` -> { body, expires }
+const TODAY_TTL_MS = 60 * 1000
+
 router.get('/', async (req, res) => {
   try {
     // One club, or several as a comma list (location_slug=salem,keizer): the
@@ -161,6 +164,12 @@ router.get('/', async (req, res) => {
     }
 
     const bounds = pacificToday()
+    // The four numbers come from ABC and the tracker live, which takes a few
+    // seconds. Every caller allowed to see these clubs gets the same answer, so
+    // one 60-second copy per club list serves them all.
+    const todayKey = bounds.date + '|' + slugs.slice().sort().join(',')
+    const cached = todayCache.get(todayKey)
+    if (cached && cached.expires > Date.now()) return res.json(cached.body)
     const errors = {}
     const safe = (key, p) => p.catch(err => {
       console.error(`[home-today] ${key}:`, err.message)
@@ -179,7 +188,7 @@ router.get('/', async (req, res) => {
     ])
     const slug = slugs.join(',')
 
-    res.json({
+    const body = {
       date: bounds.date,
       location_slug: slug,
       memberships: m,
@@ -187,7 +196,13 @@ router.get('/', async (req, res) => {
       vips: v,
       pt_sold: p,
       errors: Object.keys(errors).length ? errors : undefined,
-    })
+    }
+    // Only a clean answer is kept, so a failed source is retried next time.
+    if (!body.errors) {
+      todayCache.set(todayKey, { body, expires: Date.now() + TODAY_TTL_MS })
+      if (todayCache.size > 100) todayCache.delete(todayCache.keys().next().value)
+    }
+    res.json(body)
   } catch (err) {
     console.error('[home-today] fatal:', err.message)
     res.status(500).json({ error: 'home today failed' })
