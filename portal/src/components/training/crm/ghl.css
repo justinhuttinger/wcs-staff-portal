@@ -779,3 +779,5 @@
 .pd-bar u { display: block; height: 100%; background: var(--gray-500); text-decoration: none; }
 .pd-rv-fb b { font: 600 13px/18px var(--inter); color: var(--gray-900); }
 .pd-rv-fb p { margin: 2px 0 0; font: 400 13px/20px var(--inter); color: var(--gray-700); }
+.pd-dial { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 28px; border-radius: 20px; background: #079455; color: #fff; font: 600 14px/20px var(--inter); }
+.pd-dial:hover { background: #067647; }

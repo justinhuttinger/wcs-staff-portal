@@ -6,6 +6,7 @@
 // If the browser blocks the new window, the same practice opens filling this
 // screen instead.
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { trainingApi } from './trainingApi'
 import PracticeSession from './PracticeSession'
 
@@ -128,7 +129,13 @@ export default function TrainingApp({ onBack }) {
   }
 
   if (inline) {
-    return <div className="fixed inset-0 z-[100]"><PracticeSession system={inline} onExit={() => { setInline(null); load() }} /></div>
+    // Rendered on <body>: inside the portal's page area (which animates with a
+    // transform) a fixed full-screen box is clipped to nothing and the page
+    // looks blank.
+    return createPortal(
+      <div className="fixed inset-0 z-[100]"><PracticeSession system={inline} onExit={() => { setInline(null); load() }} /></div>,
+      document.body,
+    )
   }
 
   const openNames = Object.keys(opened).map(k => SYSTEMS[k].label)

@@ -261,10 +261,11 @@ export function simReducer(state, action) {
         birth_year: Number(String(a.dob || '').slice(0, 4)) || null, past_due: 0, next_due: Number(a.dues) || 0, join_months_ago: 0,
         email: a.email || null, phone: a.phone || null, plan: a.plan_name || null,
       }
-      // Convert (a prospect) and Rewrite (a former member) update that person;
-      // a walk-in becomes a new member.
+      // Convert (a prospect) and Rewrite (a current or former member) update
+      // that person, replacing their old agreement (and any freeze); a walk-in
+      // becomes a new member.
       s1 = (s1.members || []).some(m => m.id === memberId)
-        ? updateMember(s1, memberId, m => ({ ...m, ...fields, alerts: (m.alerts || []).filter(al => !/PROSPECT|EXPIRED|CANCELLED/i.test(al.text || '')) }))
+        ? updateMember(s1, memberId, m => ({ ...m, ...fields, freeze: null, alerts: (m.alerts || []).filter(al => !/PROSPECT|EXPIRED|CANCELLED|FROZEN/i.test(al.text || '')) }))
         : { ...s1, members: [...(s1.members || []), { id: memberId, ...fields, alerts: [] }] }
       const items = Array.isArray(a.product_items) && a.product_items.length
         ? a.product_items.map(it => ({ id: it.id, name: it.name, category: 'Agreements', price: Number(it.price) || 0, agreement_id: rec.id }))

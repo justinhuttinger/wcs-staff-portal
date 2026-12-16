@@ -1,7 +1,8 @@
 // The agreement button on a member's page, as in the walkthroughs:
 // a prospect's Personal tab has "Convert" -> Convert to Primary Member, and a
-// former member's Agreement tab has "Change Agreement" -> Rewrite. Both open
-// New Agreement with the person's details filled in.
+// member's Agreement tab (current or former) has "Change Agreement" -> Rewrite,
+// which sells them a new agreement in place of the old one. Both open New
+// Agreement with the person's details filled in.
 import { useState } from 'react'
 
 export const isFormer = (m) => m.status === 'cancelled' || m.status === 'expired'
@@ -11,7 +12,7 @@ export default function AgreementActions({ member, tab, act }) {
   let label = null
   let items = []
   if (tab === 'Personal' && member.status === 'prospect') { label = 'Convert'; items = [['Convert to Primary Member', 'convert']] }
-  if (tab === 'Agreement' && isFormer(member)) { label = 'Change Agreement'; items = [['Rewrite', 'rewrite']] }
+  if (tab === 'Agreement' && member.status !== 'prospect') { label = 'Change Agreement'; items = [['Rewrite', 'rewrite']] }
   if (!label) return null
   return (
     <div style={{ display: 'flex', justifyContent: 'flex-end', margin: '-8px 0 16px', position: 'relative' }} onMouseLeave={() => setOpen(false)}>
