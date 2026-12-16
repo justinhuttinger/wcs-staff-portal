@@ -5,8 +5,9 @@
 // Posted is the history with links and stats.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { marketingSocial } from '../../../lib/api'
-import { inputCls, btnPrimary, btnGhost, cardCls, ErrorNote, Field, Modal, PageHeader, Tabs, clubName, useHubMeta } from '../ui'
+import { inputCls, btnPrimary, btnGhost, cardCls, ErrorNote, Field, Modal, PageHeader, Tabs, clubName, useHubMeta, RangePicker, rangeFor } from '../ui'
 import SocialComposer, { StatusPill, PlatformIcons, Thumb } from './SocialComposer'
+import SocialReport from './SocialReport'
 
 const pad = n => String(n).padStart(2, '0')
 const dayKey = d => { const x = new Date(d); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}` }
@@ -315,6 +316,7 @@ export default function SocialManager() {
   const [error, setError] = useState('')
   const [open, setOpen] = useState(null)   // { post } | { day } | {}
   const [refreshKey, setRefreshKey] = useState(0)
+  const [range, setRange] = useState(() => ({ key: 'last_30', ...rangeFor('last_30') }))
 
   useEffect(() => { marketingSocial.accounts().then(setAccounts).catch(e => setAccounts({ connected: false, pages: [], warnings: [e.message] })) }, [])
   const load = useCallback(() => {
@@ -340,7 +342,7 @@ export default function SocialManager() {
   const tabs = [
     { key: 'calendar', label: 'Calendar' }, { key: 'queue', label: 'Queue' },
     { key: 'review', label: inReview ? `Review (${inReview})` : 'Review' },
-    { key: 'assignments', label: 'Assignments' }, { key: 'posted', label: 'Posted' },
+    { key: 'assignments', label: 'Assignments' }, { key: 'posted', label: 'Posted' }, { key: 'results', label: 'Results' },
   ]
 
   return (
@@ -365,6 +367,12 @@ export default function SocialManager() {
       {tab === 'review' && <Review posts={posts} onOpen={p => setOpen({ post: p })} meta={meta} />}
       {tab === 'assignments' && <Assignments meta={meta} onOpenPost={openById} refreshKey={refreshKey} />}
       {tab === 'posted' && <Posted posts={posts} onOpen={p => setOpen({ post: p })} meta={meta} />}
+      {tab === 'results' && (
+        <div>
+          <div className="mb-3"><RangePicker value={range} onChange={setRange} /></div>
+          <SocialReport start={range.start} end={range.end} clubs={club === 'all' ? [] : [club]} />
+        </div>
+      )}
       {open && (
         <SocialComposer key={open.post?.id || 'new'} post={open.post} startDay={open.day} accounts={accounts}
           onClose={() => setOpen(null)}

@@ -333,6 +333,189 @@ async function refreshStats(post) {
   return data
 }
 
+
+// ---------- Analytics ----------
+//
+// Page and Instagram account results plus per-post numbers, read live from
+// the Graph API and cached for 15 minutes. Needs read_insights and
+// pages_read_engagement (Facebook) and instagram_manage_insights (Instagram).
+// Meta retires insight metrics from time to time, so each one is asked for on
+// its own and a refused metric is skipped rather than failing the report.
+
+const DAY_MS = 86400000
+const dstr = d => new Date(d).toISOString().slice(0, 10)
+const unix = day => Math.floor(new Date(day + 'T00:00:00Z').getTime() / 1000)
+
+// [since, until) windows of at most `days` days (Instagram allows 30).
+function windows(start, end, days) {
+  const out = []
+  let s = new Date(start + 'T00:00:00Z').getTime()
+  const stop = new Date(end + 'T00:00:00Z').getTime() + DAY_MS
+  while (s < stop) { const e = Math.min(stop, s + days * DAY_MS); out.push([dstr(s), dstr(e)]); s = e }
+  return out
+}
+
+async function pool(items, n, fn) {
+  const out = new Array(items.length)
+  let i = 0
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const k = i++; out[k] = await fn(items[k], k) }
+  }))
+  return out
+}
+
+const FB_METRICS = {
+  reach: ['page_impressions_unique'],
+  views: ['page_media_view', 'page_impressions'],
+  engagements: ['page_post_engagements'],
+  video_views: ['page_video_views'],
+  new_follows: ['page_daily_follows_unique', 'page_fan_adds_unique'],
+  page_views: ['page_views_total'],
+}
+
+// One metric (first name Meta accepts), daily, over the range.
+async function fbDaily(pageId, names, start, end, token) {
+  for (const name of names) {
+    try {
+      const byDay = {}
+      for (const [since, until] of windows(start, end, 90)) {
+        const r = await graph(`/${pageId}/insights`, { params: { metric: name, period: 'day', since: unix(since), until: unix(until) }, token, platform: 'facebook' })
+        for (const v of r.data?.[0]?.values || []) {
+          // end_time is the end of the day it counts (next midnight, Pacific).
+          const day = dstr(new Date(v.end_time).getTime() - DAY_MS / 2)
+          byDay[day] = (byDay[day] || 0) + (Number(v.value) || 0)
+        }
+      }
+      return { name, byDay }
+    } catch (e) { if (e.scope || !/metric|valid|deprecat|support/i.test(e.message)) throw e }
+  }
+  return null
+}
+
+async function fbAccount(page, start, end) {
+  const out = { followers: null, totals: {}, daily: {}, metrics: {}, posts: [], errors: [] }
+  let token
+  try { token = await pageToken(page.id) } catch (e) { out.errors.push(e.message); return out }
+  try {
+    const p = await graph(`/${page.id}`, { params: { fields: 'followers_count,fan_count' }, token, platform: 'facebook' })
+    out.followers = p.followers_count ?? p.fan_count ?? null
+  } catch (e) { out.errors.push(e.message) }
+  await Promise.all(Object.entries(FB_METRICS).map(async ([key, names]) => {
+    try {
+      const r = await fbDaily(page.id, names, start, end, token)
+      if (!r) return
+      out.metrics[key] = r.name
+      out.totals[key] = Object.values(r.byDay).reduce((a, b) => a + b, 0)
+      for (const [day, v] of Object.entries(r.byDay)) (out.daily[day] ||= {})[key] = v
+    } catch (e) { out.errors.push(`${key}: ${e.message}`) }
+  }))
+  try {
+    const base = 'id,message,created_time,permalink_url,full_picture,status_type,shares,reactions.summary(total_count).limit(0),comments.summary(total_count).limit(0)'
+    const since = unix(start); const until = unix(end) + 86400
+    let r
+    try { r = await graph(`/${page.id}/published_posts`, { params: { fields: base + ',insights.metric(post_impressions_unique,post_clicks){name,values}', since, until, limit: 100 }, token, platform: 'facebook' }) }
+    catch { r = await graph(`/${page.id}/published_posts`, { params: { fields: base, since, until, limit: 100 }, token, platform: 'facebook' }) }
+    out.posts = (r.data || []).map(x => {
+      const ins = Object.fromEntries((x.insights?.data || []).map(m => [m.name, m.values?.[0]?.value]))
+      const reactions = x.reactions?.summary?.total_count || 0
+      const comments = x.comments?.summary?.total_count || 0
+      const shares = x.shares?.count || 0
+      return {
+        platform: 'facebook', id: x.id, date: x.created_time, caption: x.message || '', permalink: x.permalink_url, thumb: x.full_picture || null,
+        type: x.status_type || 'post', reach: ins.post_impressions_unique ?? null, clicks: ins.post_clicks ?? null,
+        likes: reactions, comments, shares, saves: null, views: null, interactions: reactions + comments + shares,
+      }
+    })
+  } catch (e) { out.errors.push(`posts: ${e.message}`) }
+  return out
+}
+
+const IG_TOTALS = ['reach', 'views', 'accounts_engaged', 'total_interactions', 'likes', 'comments', 'shares', 'saves', 'profile_links_taps', 'follows_and_unfollows']
+
+async function igAccount(page, start, end) {
+  const out = { username: page.ig_username, followers: null, totals: {}, daily: {}, posts: [], errors: [] }
+  const token = await pageToken(page.id).catch(() => systemToken())
+  const ig = page.ig_user_id
+  try {
+    const a = await graph(`/${ig}`, { params: { fields: 'followers_count,media_count,username' }, token, platform: 'instagram' })
+    out.followers = a.followers_count ?? null
+    out.username = a.username || out.username
+  } catch (e) { out.errors.push(e.message) }
+  const wins = windows(start, end, 30)
+  await Promise.all(IG_TOTALS.map(async (metric) => {
+    try {
+      let total = 0
+      for (const [since, until] of wins) {
+        const r = await graph(`/${ig}/insights`, { params: { metric, period: 'day', metric_type: 'total_value', since: unix(since), until: unix(until) }, token, platform: 'instagram' })
+        const tv = r.data?.[0]?.total_value
+        if (metric === 'follows_and_unfollows') {
+          const bd = tv?.breakdowns?.[0]?.results || []
+          total += bd.filter(b => (b.dimension_values || []).includes('FOLLOWER')).reduce((a, b) => a + (b.value || 0), 0) || (tv?.value || 0)
+        } else total += Number(tv?.value) || 0
+      }
+      out.totals[metric === 'follows_and_unfollows' ? 'follows' : metric] = total
+    } catch (e) { if (e.scope) out.errors.push(e.message) }
+  }))
+  try {
+    for (const [since, until] of wins) {
+      const r = await graph(`/${ig}/insights`, { params: { metric: 'reach', period: 'day', since: unix(since), until: unix(until) }, token, platform: 'instagram' })
+      for (const v of r.data?.[0]?.values || []) {
+        const day = dstr(new Date(v.end_time).getTime() - DAY_MS / 2)
+        ;(out.daily[day] ||= {}).reach = Number(v.value) || 0
+      }
+    }
+  } catch { /* the daily line is optional */ }
+  try {
+    const media = []
+    let r = await graph(`/${ig}/media`, { params: { fields: 'id,caption,media_type,media_product_type,timestamp,permalink,thumbnail_url,media_url,like_count,comments_count', since: unix(start), until: unix(end) + 86400, limit: 100 }, token, platform: 'instagram' })
+    media.push(...(r.data || []))
+    out.posts = await pool(media.slice(0, 100), 6, async (m) => {
+      const kind = m.media_product_type === 'REELS' ? 'reel' : m.media_product_type === 'STORY' ? 'story' : m.media_type === 'CAROUSEL_ALBUM' ? 'carousel' : 'post'
+      const row = {
+        platform: 'instagram', id: m.id, date: m.timestamp, caption: m.caption || '', permalink: m.permalink, type: kind,
+        thumb: m.thumbnail_url || (m.media_type === 'VIDEO' ? null : m.media_url) || null,
+        likes: m.like_count ?? 0, comments: m.comments_count ?? 0, shares: null, saves: null, reach: null, views: null, interactions: null, clicks: null,
+      }
+      try {
+        const ins = await graph(`/${m.id}/insights`, { params: { metric: kind === 'story' ? 'reach,views,replies' : 'reach,views,saved,shares,total_interactions' }, token, platform: 'instagram' })
+        for (const x of ins.data || []) {
+          const v = x.values?.[0]?.value ?? x.total_value?.value
+          if (x.name === 'saved') row.saves = v; else if (x.name === 'total_interactions') row.interactions = v; else row[x.name] = v
+        }
+      } catch { /* older media may not have insights */ }
+      if (row.interactions == null) row.interactions = (row.likes || 0) + (row.comments || 0) + (row.shares || 0) + (row.saves || 0)
+      return row
+    })
+  } catch (e) { out.errors.push(`posts: ${e.message}`) }
+  return out
+}
+
+const analyticsCache = new Map()
+async function analytics({ start, end, clubs = [] }) {
+  const key = `${start}|${end}|${clubs.join(',')}`
+  const hit = analyticsCache.get(key)
+  if (hit && Date.now() - hit.at < 15 * 60 * 1000) return hit.value
+  const { pages, warnings } = await accounts()
+  const picked = pages.filter(p => !clubs.length || clubs.includes(p.location_slug))
+  const rows = await pool(picked, 3, async (page) => {
+    const [fb, ig] = await Promise.all([
+      fbAccount(page, start, end).catch(e => ({ errors: [e.message], totals: {}, daily: {}, posts: [] })),
+      page.ig_user_id ? igAccount(page, start, end).catch(e => ({ errors: [e.message], totals: {}, daily: {}, posts: [] })) : null,
+    ])
+    return { page_id: page.id, page_name: page.name, location_slug: page.location_slug, ig_username: page.ig_username, fb, ig }
+  })
+  const posts = []
+  for (const a of rows) {
+    for (const p of a.fb.posts || []) posts.push({ ...p, account: a.page_name, location_slug: a.location_slug })
+    for (const p of a.ig?.posts || []) posts.push({ ...p, account: '@' + (a.ig.username || a.ig_username || 'instagram'), location_slug: a.location_slug })
+    delete a.fb.posts
+    if (a.ig) delete a.ig.posts
+  }
+  const value = { start, end, generated_at: new Date().toISOString(), accounts: rows, posts, warnings }
+  analyticsCache.set(key, { at: Date.now(), value })
+  return value
+}
+
 // ---------- Media ----------
 
 function publicUrl(path) {
@@ -370,5 +553,5 @@ async function removeMedia(paths) {
 }
 
 module.exports = {
-  ready, accounts, publishPost, claim, tick, startSocialWorker, refreshStats, signUploads, removeMedia, publicUrl, BUCKET,
+  ready, accounts, analytics, publishPost, claim, tick, startSocialWorker, refreshStats, signUploads, removeMedia, publicUrl, BUCKET,
 }

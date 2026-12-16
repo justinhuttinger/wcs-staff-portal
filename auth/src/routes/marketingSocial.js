@@ -78,6 +78,22 @@ router.get('/accounts', async (req, res) => {
   } catch (e) { fail(res, e, 'accounts') }
 })
 
+// ---------- Analytics ----------
+
+router.get('/analytics', async (req, res) => {
+  try {
+    if (!social.ready()) return res.json({ connected: false, accounts: [], posts: [], warnings: ['Meta is not connected (META_ACCESS_TOKEN is not set).'] })
+    const today = new Date().toISOString().slice(0, 10)
+    const end = DATE_RE.test(req.query.end || '') && req.query.end <= today ? req.query.end : today
+    const start = DATE_RE.test(req.query.start || '') ? req.query.start : new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10)
+    if (start > end) throw bad('start must be before end')
+    // Instagram keeps account insights for about two years.
+    if (new Date(start) < new Date(Date.now() - 730 * 86400000)) throw bad('Instagram and Facebook only keep about two years of results')
+    const clubs = String(req.query.clubs || '').split(',').filter(c => CLUBS.some(x => x.slug === c))
+    res.json({ connected: true, ...(await social.analytics({ start, end, clubs })) })
+  } catch (e) { fail(res, e, 'analytics') }
+})
+
 // ---------- Posts ----------
 
 router.get('/posts', async (req, res) => {

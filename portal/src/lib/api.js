@@ -2975,6 +2975,7 @@ export const marketingHub = {
 // Marketing → Social (Facebook + Instagram posting). See auth/src/routes/marketingSocial.js.
 export const marketingSocial = {
   accounts: (fresh) => api('/marketing-hub/social/accounts' + mhQs({ fresh: fresh ? 1 : undefined })),
+  analytics: (params) => api('/marketing-hub/social/analytics' + mhQs(params)),
   posts: (params) => api('/marketing-hub/social/posts' + mhQs(params)),
   signMedia: (files) => api('/marketing-hub/social/media/sign', mhJson('POST', { files })),
   createPost: (body) => api('/marketing-hub/social/posts', mhJson('POST', body)),
