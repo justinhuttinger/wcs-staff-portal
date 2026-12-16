@@ -1655,6 +1655,17 @@ export async function getHomeToday(locationSlug) {
   return api('/home/today?location_slug=' + encodeURIComponent(locationSlug))
 }
 
+// Who is on shift today (Operandio) and, for managers up, trainers' sessions
+// from their own Google Calendars. location_slug may be a comma list.
+export async function getHomeStaff(locationSlug) {
+  return api('/home/staff?location_slug=' + encodeURIComponent(locationSlug))
+}
+
+// Today's sales across every club: seller + club, never the member.
+export async function getHomeWins() {
+  return api('/home/today/wins')
+}
+
 export async function getLeaderboard(params = {}) {
   const qs = new URLSearchParams(params).toString()
   return api('/reports/leaderboard' + (qs ? '?' + qs : ''))

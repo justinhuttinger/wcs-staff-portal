@@ -166,4 +166,64 @@ router.get('/', async (req, res) => {
   }
 })
 
+// GET /home/today/wins — today's sales across every club, for the wins feed.
+// Names the seller (front desk or trainer) and the club, never the member: the
+// feed is for cheering each other on, and it goes to every role.
+const LOCATIONS_ALL = require('../config/ghlLocations').LOCATIONS
+let winsCache = null
+router.get('/wins', async (req, res) => {
+  try {
+    const bounds = pacificToday()
+    if (winsCache && winsCache.date === bounds.date && winsCache.expires > Date.now()) return res.json(winsCache.body)
+    const locs = LOCATIONS_ALL.filter(l => l.slug && l.clubCode)
+    const byCode = new Map(locs.map(l => [String(l.clubCode), l]))
+    const bySlug = new Map(locs.map(l => [l.slug, l]))
+    const skip = await getSkipList()
+
+    const [{ data: mem, error: e1 }, { data: pt, error: e2 }] = await Promise.all([
+      supabaseAdmin.from('abc_members')
+        .select('member_id, club_number, membership_type, sales_person_name')
+        .eq('sign_date', bounds.date)
+        .in('club_number', locs.map(l => l.clubCode))
+        .limit(1000),
+      supabaseAdmin.from('day_one_appointments')
+        .select('id, location_slug, trainer_name, pt_sale_type, outcome_recorded_at')
+        .eq('outcome', 'Sale')
+        .gte('outcome_recorded_at', bounds.startISO)
+        .lte('outcome_recorded_at', bounds.endISO)
+        .limit(500),
+    ])
+    if (e1) throw e1
+    if (e2) throw e2
+
+    const wins = []
+    for (const r of mem || []) {
+      if (skip.has((r.membership_type || '').toLowerCase())) continue
+      const loc = byCode.get(String(r.club_number))
+      if (!loc) continue
+      wins.push({ id: 'm' + r.member_id, kind: 'membership', who: (r.sales_person_name || '').trim() || null, club: loc.name, detail: r.membership_type || null, at: null })
+    }
+    for (const r of pt || []) {
+      const loc = bySlug.get(r.location_slug)
+      if (!loc) continue
+      wins.push({ id: 'p' + r.id, kind: 'pt', who: (r.trainer_name || '').trim() || null, club: loc.name, detail: r.pt_sale_type || null, at: r.outcome_recorded_at })
+    }
+    // PT closes carry a time; memberships only a date. Timed wins lead.
+    wins.sort((a, b) => (b.at ? Date.parse(b.at) : 0) - (a.at ? Date.parse(a.at) : 0))
+
+    const clubs = locs.map(l => ({
+      name: l.name,
+      memberships: wins.filter(w => w.club === l.name && w.kind === 'membership').length,
+      pt: wins.filter(w => w.club === l.name && w.kind === 'pt').length,
+    })).filter(c => c.memberships + c.pt > 0).sort((a, b) => (b.memberships + b.pt) - (a.memberships + a.pt))
+
+    const body = { date: bounds.date, wins: wins.slice(0, 60), total: wins.length, clubs }
+    winsCache = { date: bounds.date, body, expires: Date.now() + 2 * 60 * 1000 }
+    res.json(body)
+  } catch (err) {
+    console.error('[home-today] wins:', err.message)
+    res.status(500).json({ error: 'wins failed' })
+  }
+})
+
 module.exports = router

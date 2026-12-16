@@ -33,6 +33,7 @@ import MobileSessionFrequency from './components/reports/MobileSessionFrequency'
 import MobileDeactivatedPT from './components/reports/MobileDeactivatedPT'
 import MobilePTHealth from './components/reports/MobilePTHealth'
 import MobilePayroll from './components/reports/MobilePayroll'
+import MobileChallenge from './components/reports/MobileChallenge'
 import MobileRevenue from './components/reports/MobileRevenue'
 import MobileMarketingTracker from './components/MobileMarketingTracker'
 import MobileInventory from './components/MobileInventory'
@@ -662,6 +663,21 @@ export default function MobileApp({ onReady }) {
               {({ locationSlug }) => (
                 <div className="px-4 pb-4">
                   <MobilePayroll locationSlug={locationSlug} />
+                </div>
+              )}
+            </MobileReportShell>
+          </div>
+        )
+      case 'reports/challenge':
+        return (
+          <div className="pt-2">
+            <div className="px-4">
+              <MobileHeader title="Challenge" info={getReportInfo('challenge')} onBack={() => navigate('reports')} />
+            </div>
+            <MobileReportShell title="Challenge" user={user} hideDateRange>
+              {({ locationSlug }) => (
+                <div className="px-4 pb-4">
+                  <MobileChallenge locationSlug={locationSlug} />
                 </div>
               )}
             </MobileReportShell>

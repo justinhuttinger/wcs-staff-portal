@@ -5,6 +5,9 @@ import { useTodayBoard, greeting, timeLabel, ordinal } from '../../lib/useTodayB
 import useHomeToday from '../../lib/useHomeToday'
 import BrandSheet from '../../mobile/brand/BrandSheet'
 import CalendarCard from './CalendarCard'
+import WorkingToday from './WorkingToday'
+import WinsFeed from './WinsFeed'
+import HomeActions from './HomeActions'
 import ClubSwitch from './ClubSwitch'
 import DayStrip from './DayStrip'
 import useHomeClubs from '../../lib/useHomeClubs'
@@ -162,7 +165,18 @@ export default function PortalHome({
       </section>
       )}
 
+      {wcs && (
+        <HomeActions
+          location={location}
+          extra={[
+            catalog?.find(c => c.key === 'tool:ticketing') && { key: 'ticket', label: 'New ticket', icon: 'ticket', onClick: () => catalog.find(c => c.key === 'tool:ticketing').open() },
+            catalog?.find(c => c.key === 'tool:receipts') && { key: 'receipt', label: 'Snap a receipt', icon: 'receipt', onClick: () => catalog.find(c => c.key === 'tool:receipts').open() },
+          ]}
+        />
+      )}
+
       <div className="home-grid">
+        <div className="home-main">
         <section className="home-card home-today">
           <header className="home-card__head">
             <h2>Today{wcs && scopeName ? <span className="home-card__scope"> · {scopeName}</span> : null}</h2>
@@ -199,6 +213,8 @@ export default function PortalHome({
             </ol>
           )}
         </section>
+        {wcs && <WorkingToday slug={scoped ? scoped.map(c => c.slug).join(',') : (hc.ready ? (location || '').toLowerCase() : null)} showClub={hc.multi} />}
+        </div>
 
         <div className="home-side">
           {/* WCS Home has no leaderboard card; the Leaderboard page has it. */}
@@ -228,7 +244,9 @@ export default function PortalHome({
             </section>
           )}
 
-          {wcs ? <CalendarCard /> : (
+          {wcs && <CalendarCard />}
+          {wcs && <WinsFeed />}
+          {wcs ? null : (
           <section className="home-card">
             <header className="home-card__head">
               <h2>{pins && pins.length ? 'Your shortcuts' : 'Popular tools'}</h2>

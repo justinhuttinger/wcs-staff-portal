@@ -8,6 +8,9 @@ import ClubSwitch from '../../components/home/ClubSwitch'
 import DayStrip from '../../components/home/DayStrip'
 import InstancePicker, { openInstance, instanceLabel } from '../../components/InstancePicker'
 import { availableInstances } from '../../config/instances'
+import WorkingToday from '../../components/home/WorkingToday'
+import WinsFeed from '../../components/home/WinsFeed'
+import HomeActions from '../../components/home/HomeActions'
 
 // The WCS theme's phone Home, laid out like the member app's: logo and an
 // account menu up top, a welcome over the name, six of today's numbers (each
@@ -154,6 +157,15 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
         })}
       </section>
 
+      <HomeActions
+        location={location}
+        variant="phone"
+        extra={[
+          tiles.some(t => t.route === 'ticketing') && { key: 'ticket', label: 'New ticket', icon: 'ticket', onClick: () => navigate('ticketing') },
+          tiles.some(t => t.route === 'receipts') && { key: 'receipt', label: 'Snap a receipt', icon: 'receipt', onClick: () => navigate('receipts') },
+        ]}
+      />
+
       <section className="b-card">
         <div className="b-card__head">
           <h2 className="b-card__title">Today{hc.multi ? <span className="b-card__scope"> · {scopeName}</span> : null}</h2>
@@ -166,6 +178,9 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
         }} emptyText="Nothing booked yet today." />
       </section>
 
+
+      <WorkingToday compact slug={scoped ? scoped.map(c => c.slug).join(',') : (hc.ready ? slug : null)} showClub={hc.multi} />
+      <WinsFeed limit={5} />
 
       <section className="b-card">
         <div className="b-card__head"><h2 className="b-card__title">Tools</h2></div>
