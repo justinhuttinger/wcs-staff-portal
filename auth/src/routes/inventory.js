@@ -122,16 +122,24 @@ function shapeInvoice(inv) {
 // Supabase/PostgREST caps a single response (~1000 rows) regardless of .limit(),
 // which was truncating the catalog (the item list cut off mid-alphabet). Fetch
 // in pages. `makeQuery` must return a FRESH ordered query on every call.
-async function fetchAllRows(makeQuery, pageSize = 1000) {
+// Pages are fetched PARALLEL pages at a time (the catalog is ~12k rows, which
+// one-after-another took a dozen round trips), stopping at the first short page.
+async function fetchAllRows(makeQuery, pageSize = 1000, parallel = 4) {
   const all = []
-  for (let from = 0; ; from += pageSize) {
-    const { data, error } = await makeQuery().range(from, from + pageSize - 1)
-    if (error) throw error
-    const batch = data || []
-    all.push(...batch)
-    if (batch.length < pageSize) break
+  for (let start = 0; ; start += pageSize * parallel) {
+    const pages = await Promise.all(Array.from({ length: parallel }, (_, k) => {
+      const from = start + k * pageSize
+      return makeQuery().range(from, from + pageSize - 1)
+    }))
+    for (const { data, error } of pages) if (error) throw error
+    let done = false
+    for (const { data } of pages) {
+      const batch = data || []
+      all.push(...batch)
+      if (batch.length < pageSize) { done = true; break }
+    }
+    if (done) return all
   }
-  return all
 }
 
 // Returns a Set of all UPC variants across all non-archived catalog items.

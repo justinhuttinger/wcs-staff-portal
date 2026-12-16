@@ -272,6 +272,18 @@ export default function MobileApp({ onReady }) {
     setRoute(path)
   }
 
+  // A bottom-tab tap always lands on that section's first screen, scrolled to
+  // the top, even when you were already inside that tab further down.
+  function selectTab(key) {
+    navigate(key)
+    const top = () => {
+      document.querySelector('.b-main')?.scrollTo?.({ top: 0, behavior: 'auto' })
+      window.scrollTo(0, 0)
+    }
+    top()
+    requestAnimationFrame(top)
+  }
+
   function handleLogin(userData) {
     setUser(userData)
     navigate('home')
@@ -823,7 +835,7 @@ export default function MobileApp({ onReady }) {
 
       {/* Bottom tab bar */}
       {theme === 'wcs' ? (
-        <BrandTabBar tabs={tabs} activeTab={activeTab} onSelect={(key) => navigate(key)} />
+        <BrandTabBar tabs={tabs} activeTab={activeTab} onSelect={selectTab} />
       ) : (
       <>
       {/* Bottom tab bar */}
@@ -837,7 +849,7 @@ export default function MobileApp({ onReady }) {
           return (
             <button
               key={key}
-              onClick={() => navigate(key === 'home' ? 'home' : key)}
+              onClick={() => selectTab(key)}
               className={`mobile-tab${isActive ? ' is-active' : ''} flex flex-col items-center justify-center gap-0.5 flex-1 py-1 transition-colors ${isActive ? 'text-wcs-red' : 'text-text-muted'}`}
             >
               <Icon active={isActive} />
