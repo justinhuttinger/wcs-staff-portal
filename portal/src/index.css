@@ -1991,6 +1991,8 @@ html.wcs-boot, html.wcs-boot body { background: #f6f6f4; }
 .bl-brand__photo { position: absolute; inset: 0; background: url('/login-medford.jpg') 30% center / cover no-repeat; }
 .bl-brand::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,10,12,.55) 0%, rgba(10,10,12,.15) 30%, rgba(10,10,12,.35) 60%, rgba(10,10,12,.92) 100%); }
 .bl-brand > div:not(.bl-brand__photo) { position: relative; z-index: 1; }
+.bl-brand__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 55%; opacity: 0; transition: opacity .9s ease; pointer-events: none; }
+.bl-brand__video.is-on { opacity: 1; }
 .bl-brand__top { display: flex; align-items: center; gap: 12px; }
 .bl-logo { width: 96px; height: 96px; display: block; border-radius: 50%; background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.35); object-fit: contain; }
 .bl-word { font: 800 13px 'Inter', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,255,255,.9); }
