@@ -11,7 +11,7 @@
 // Point Of Sale.
 //
 // Opened three ways: New Agreement (a walk-in), Convert to Primary Member
-// (a prospect, Personal tab) and Rewrite (a former member, Agreement tab).
+// (a prospect, Personal tab) and Rewrite (a current or former member, Agreement tab).
 // The last two start with that person's details filled in.
 import { useMemo, useState } from 'react'
 import './na.css'

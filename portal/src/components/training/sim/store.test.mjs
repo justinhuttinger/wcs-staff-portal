@@ -366,3 +366,13 @@ test('receive_message adds an unread inbound text; an empty one is ignored', () 
   const same = dispatchSim(sim, { type: 'receive_message', contact_id: 'c1', body: '  ' })
   assert.equal(same, sim)
 })
+
+test('new_agreement: Rewrite on a current (frozen) member replaces their agreement in place', () => {
+  const m = { id: 'm1', first_name: 'Jo', last_name: 'Park', status: 'frozen', membership_type: 'SINGLE', plan: 'Old plan', next_due: 30, agreement_number: '100',
+    freeze: { months: 2 }, alerts: [{ text: 'MEMBERSHIP FROZEN', level: 'danger' }] }
+  const a = { plan_id: 'monthly-12', plan_name: 'Single 1 Year', membership_type: 'SINGLE', dues: 45, first_name: 'Jo', last_name: 'Park', agreement_number: '200', member_id: 'm1' }
+  const s = simReducer({ members: [m], products: [] }, { type: 'new_agreement', agreement: a, pay: true })
+  assert.equal(s.members.length, 1)
+  const r = s.members[0]
+  assert.deepEqual([r.status, r.plan, r.next_due, r.agreement_number, r.freeze, r.alerts.length], ['active', 'Single 1 Year', 45, '200', null, 0])
+})
