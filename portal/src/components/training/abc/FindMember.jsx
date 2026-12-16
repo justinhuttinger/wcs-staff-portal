@@ -1,7 +1,8 @@
 // "Find Member" dialog (opened over the whole window, as in ABC). Search runs
 // on Enter in any field or the Search button, ANDing every filled field. Up
-// to 100 rows; the pinned right column says "Check In" (from Club Check In)
-// or "Select" (from Point Of Sale).
+// to 100 rows; the pinned right column says "Check In" (from Club Check In),
+// "Select" (from Point Of Sale and other pickers) or "Manage" (from the
+// Members tab: opens the member).
 import { useEffect, useRef, useState } from 'react'
 import { Modal, Button, Loading } from './ui'
 import { Glyph, NoPhoto, SortUp } from './icons'
@@ -11,8 +12,9 @@ const FIELDS = [
   ['last', 'Last Name'], ['first', 'First Name'], ['barcode', 'Barcode'], ['agreement', 'Agreement #'],
   ['phone', 'Primary Phone'], ['email', 'Email'], ['state', 'State'], ['year', 'Birth Year'],
 ]
-const STATUS = { active: 'OK', past_due: 'OK', frozen: 'Freeze / Member Request', expired: 'Expired' }
+const STATUS = { active: 'OK', past_due: 'OK', frozen: 'Freeze / Member Request', expired: 'Expired', prospect: 'Expired', cancelled: 'Cancelled' }
 const MAX_ROWS = 100
+const ACTIONS = { checkin: 'Check In', select: 'Select', view: 'Manage' }
 const COLS = [
   ['NAME', 239], ['AGREEMENT #', 110], ['PRIMARY PHONE', 126], ['BIRTHDATE', 89],
   ['MEMBERSHIP TYPE', 136], ['BARCODE', 150], ['STATUS/REASON', 153],
@@ -60,7 +62,7 @@ export default function FindMember({ members, mode, prefill, onPick, onView, onC
     return () => clearTimeout(timer.current)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const action = mode === 'select' ? 'Select' : 'Check In'
+  const action = ACTIONS[mode] || 'Select'
   const n = rows ? rows.length : 0
 
   return (

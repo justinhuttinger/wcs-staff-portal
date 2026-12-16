@@ -5,6 +5,7 @@ const { supabaseAdmin } = require('../supabase')
 const { loadCatalog } = require('./catalog')
 
 const MISSION_COLS = 'key, system, title, config, sort, is_active'
+const CALL_COLS = 'id, staff_id, call_type, difficulty, persona, conversation_id, status, transcript, grade, duration_secs, created_at, graded_at'
 const HISTORY_COLS = 'id, mission_key, score, passed, results, status, started_at, submitted_at'
 
 function unwrap({ data, error }) {
@@ -44,6 +45,20 @@ const store = {
       .order('submitted_at', { ascending: false }).limit(50)
     if (missionKey) q = q.eq('mission_key', missionKey)
     return unwrap(await q)
+  },
+  // Practice sales calls (voice.js). Only the server writes these.
+  async createCall(row) {
+    return unwrap(await supabaseAdmin.from('training_calls').insert(row).select(CALL_COLS).single())
+  },
+  async getCall(id) {
+    return unwrap(await supabaseAdmin.from('training_calls').select(CALL_COLS).eq('id', id).maybeSingle())
+  },
+  async updateCall(id, patch) {
+    return unwrap(await supabaseAdmin.from('training_calls').update(patch).eq('id', id).select(CALL_COLS).single())
+  },
+  async listCalls(staffId) {
+    return unwrap(await supabaseAdmin.from('training_calls').select(CALL_COLS)
+      .eq('staff_id', staffId).order('created_at', { ascending: false }).limit(50))
   },
   async bestByMission(staffId) {
     const rows = unwrap(await supabaseAdmin.from('training_attempts').select('mission_key, score, passed')

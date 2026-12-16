@@ -213,12 +213,18 @@ const FRONT_DESK = {
   },
 }
 
+// `ref` is a walk-in contact (a new member) or a prospect / former member
+// already in ABC; for those the agreement must be written on their own record
+// (Convert to Primary Member / Rewrite), not as a second, new member.
 function agreementFor(seedWorld, state, check) {
   const c = arr(seedWorld && seedWorld.contacts).find(x => x.ref === check.ref)
-  if (!c) return null
+  const m = c ? null : memberByRef(seedWorld, check.ref)
+  const who = c || m
+  if (!who) return null
   const same = (x, y) => lower(String(x || '').trim()) === lower(y)
   return added(seedWorld, state, 'agreements').filter(a => a && a.status === 'pending_payment' &&
-    same(a.first_name, c.first_name) && same(a.last_name, c.last_name) &&
+    same(a.first_name, who.first_name) && same(a.last_name, who.last_name) &&
+    (!m || a.member_id === m.id) &&
     (!check.plan || a.plan_id === check.plan)).at(-1) || null
 }
 

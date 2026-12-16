@@ -1,16 +1,24 @@
 // The right-hand "Club Check In" panel, as in ABC: a last name / barcode box
-// and the live feed of check-ins (newest on top) with one red pill per alert.
+// and the live feed of check-ins (newest on top) with one pill per alert: red
+// warning sign for problems, light-blue bell for messages such as NEED PHOTO or
+// a nickname, green / orange for alerts made in those colours.
 // Enter with a scanned barcode checks in straight away; anything else opens
 // Find Member with the text prefilled and searched; an empty Enter (or the
 // magnifier) opens Find Member empty.
 import { useEffect, useState } from 'react'
 import { clock, fullName, minutesAgo } from './people'
 import { Glyph, NoPhoto, SearchIcon } from './icons'
+import { alertKind, liveAlerts } from './memberInfo'
 
-export function AlertPill({ text }) {
+const Bell = () => (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.5a4.5 4.5 0 0 0-4.5 4.5v3.5L4 14h12l-1.5-2.5V8A4.5 4.5 0 0 0 10 3.5zM8.5 16a1.5 1.5 0 0 0 3 0" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>
+)
+
+export function AlertPill({ text, alert }) {
+  const kind = alert ? alertKind(alert) : 'danger'
   return (
-    <div className="abc-pill">
-      <Glyph name="warn" />
+    <div className={`abc-pill ${kind === 'danger' ? '' : kind}`}>
+      {kind === 'info' ? <Bell /> : <Glyph name="warn" />}
       <div>{String(text).toUpperCase()}</div>
     </div>
   )
@@ -64,7 +72,7 @@ export default function CheckInPanel({ state, onBarcode, onFind, onOpenMember, f
                     <span>{m.membership_type}</span>
                     <span style={{ whiteSpace: 'nowrap', marginLeft: 8 }}>{minutesAgo(c.at)}</span>
                   </div>
-                  {(m.alerts || []).map((a, i) => <AlertPill key={i} text={a.text} />)}
+                  {liveAlerts(m.alerts).map(a => <AlertPill key={a.i} text={a.text} alert={a} />)}
                 </div>
               </div>
             )

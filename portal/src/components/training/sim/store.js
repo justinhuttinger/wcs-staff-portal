@@ -9,7 +9,8 @@
 // skip_manual_action (CRM). log_call is the Manual Actions "Log call": it sets
 // Last Call Outcome, adds a contact note and, with action_id, completes that action;
 // check_in, complete_sale, take_payment, freeze_member, cancel_member,
-// add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event, set_member_udf,
+// add_member_alert (custom text, colour, note, when made and an optional
+// yyyy-mm-dd expiry), dismiss_member_alert, add_member_note, enroll_event, unenroll_event, set_member_udf,
 // block_time, remove_blocked_time, save_snippet, delete_snippet, save_trigger_link,
 // delete_trigger_link (CRM tools; snippets and links start from sim/defaults.js);
 // new_agreement (front desk). new_agreement saves an agreement; with Save and Pay
@@ -226,6 +227,7 @@ export function simReducer(state, action) {
       return updateMember(state, action.member_id, m => ({ ...m, alerts: [...(m.alerts || []), {
         text: String(action.text).trim(), level: action.level === 'danger' ? 'danger' : 'info',
         ...(action.color ? { color: String(action.color) } : null), ...(action.note ? { note: String(action.note) } : null),
+        ...(action.at ? { at: String(action.at) } : null), ...(/^\d{4}-\d{2}-\d{2}$/.test(action.expires || '') ? { expires: action.expires } : null),
       }] }))
     case 'dismiss_member_alert':
       return updateMember(state, action.member_id, m => ({ ...m, alerts: (m.alerts || []).filter((a, i) => !(i === Number(action.index) && a.level !== 'danger')) }))
@@ -245,13 +247,21 @@ export function simReducer(state, action) {
       let s1 = { ...state, agreements: [...(state.agreements || []), rec] }
       if (!action.pay) return s1
       const memberId = a.member_id || `new-member-${n}`
-      s1 = { ...s1, members: [...(s1.members || []), {
-        id: memberId, first_name: a.first_name.trim(), last_name: a.last_name.trim(), barcode: String(a.barcode || ''),
+      const fields = {
+        first_name: a.first_name.trim(), last_name: a.last_name.trim(), barcode: String(a.barcode || ''),
         agreement_number: String(a.agreement_number || ''), membership_type: a.membership_type || 'SINGLE', status: 'active',
-        birth_year: Number(String(a.dob || '').slice(0, 4)) || null, past_due: 0, next_due: Number(a.dues) || 0, join_months_ago: 0, alerts: [],
+        birth_year: Number(String(a.dob || '').slice(0, 4)) || null, past_due: 0, next_due: Number(a.dues) || 0, join_months_ago: 0,
         email: a.email || null, phone: a.phone || null, plan: a.plan_name || null,
-      }] }
-      if (a.product_id) s1 = { ...s1, products: [...(s1.products || []), { id: a.product_id, name: `New Agreement: ${a.plan_name}`, category: 'Agreements', price: Number(a.due_today) || 0, agreement_id: rec.id }] }
+      }
+      // Convert (a prospect) and Rewrite (a former member) update that person;
+      // a walk-in becomes a new member.
+      s1 = (s1.members || []).some(m => m.id === memberId)
+        ? updateMember(s1, memberId, m => ({ ...m, ...fields, alerts: (m.alerts || []).filter(al => !/PROSPECT|EXPIRED|CANCELLED/i.test(al.text || '')) }))
+        : { ...s1, members: [...(s1.members || []), { id: memberId, ...fields, alerts: [] }] }
+      const items = Array.isArray(a.product_items) && a.product_items.length
+        ? a.product_items.map(it => ({ id: it.id, name: it.name, category: 'Agreements', price: Number(it.price) || 0, agreement_id: rec.id }))
+        : a.product_id ? [{ id: a.product_id, name: `New Agreement: ${a.plan_name}`, category: 'Agreements', price: Number(a.due_today) || 0, agreement_id: rec.id }] : []
+      if (items.length) s1 = { ...s1, products: [...(s1.products || []), ...items] }
       return s1
     }
     default:

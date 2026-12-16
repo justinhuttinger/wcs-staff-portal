@@ -13,7 +13,7 @@ import AbcShell, { ComingSoon, ABC_TABS } from './abc/AbcShell'
 import { MorePage } from './abc/MorePages'
 import CheckInPanel from './abc/CheckInPanel'
 import ClubHome from './abc/ClubHome'
-import MemberDetails from './abc/MemberDetails'
+import MemberDetails, { personal } from './abc/MemberDetails'
 import AbcCalendar from './abc/Calendar'
 import NewAgreement from './abc/NewAgreement'
 import { AddNoteModal, CancelModal, CreateAlertModal, FreezeModal, PaymentModal, QuickEnrollModal } from './abc/MemberDialogs'
@@ -151,6 +151,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   const [cart, cartDispatch] = useReducer(cartReducer, undefined, () => emptyCart())
   const [posItem, setPosItem] = useState(null) // an item tile -> POS with it added
   const [agreementKey, setAgreementKey] = useState(0) // a fresh New Agreement after each save
+  const [agreementFor, setAgreementFor] = useState(null) // { person, mode } for Convert / Rewrite
   const { toasts, push, fade } = useToasts()
   const timer = useRef(null)
   const now = state.now || new Date().toISOString()
@@ -205,6 +206,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
     if (kind === 'pos') return toPos(m, extra)
     if (kind === 'calendar') { setCalMember(m.id); setTab('calendar'); busy(600); return }
     if (kind === 'details') return openMember(m.id, extra || 'Dashboard')
+    if (kind === 'convert' || kind === 'rewrite') { setAgreementFor({ person: agreementPerson(m), mode: kind }); setAgreementKey(k => k + 1); setTab('agreement'); busy(900); return }
     if (kind === 'udf') { busy(500, () => { dispatch({ type: 'set_member_udf', member_id: m.id, fields: extra }); push('User defined fields saved.', 'success') }); return }
     setDialog({ kind, member_id: m.id })
   }
@@ -243,7 +245,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
     body = (
       <PointOfSale key={posItem?.n || 'pos'} initialItemId={posItem?.id || null} state={state} cart={cart} cartDispatch={cartDispatch} busy={busy} toast={push}
         openFindMember={(mode, prefill, onPick) => openFind(mode, prefill, (m) => { setFind(null); onPick(m) })}
-        completeSale={(sale) => dispatch({ ...sale, type: 'complete_sale' })} />
+        completeSale={(sale) => dispatch({ ...sale, type: 'complete_sale' })} onOpenMember={(id) => openMember(id)} />
     )
   } else if (tab === 'calendar') {
     body = <AbcCalendar state={state} now={now} member={byId(calMember)} setMember={(m) => setCalMember(m ? m.id : null)}
@@ -251,18 +253,26 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
       onEnroll={enroll} dispatch={dispatch} toast={push} busy={busy} onOpenMember={(id) => openMember(id)} />
   } else if (tab === 'agreement') {
     body = <NewAgreement key={agreementKey} state={state} now={now} toast={push} busy={busy}
+      person={agreementFor?.person || null} mode={agreementFor?.mode || 'new'}
       onCheckIn={() => nav('checkin')}
       onOpenFind={(prefill) => openFind('view', prefill, (m) => { setFind(null); openMember(m.id) })}
       onSaved={(a, pay) => {
+        setAgreementFor(null)
         if (!pay) { dispatch({ type: 'new_agreement', agreement: a, pay: false }); setAgreementKey(k => k + 1); return }
         const n = (state.agreements || []).length + 1
-        const member_id = `new-member-${n}-${Date.now()}`
-        const product_id = `agreement-item-${n}-${Date.now()}`
-        dispatch({ type: 'new_agreement', agreement: { ...a, member_id, product_id }, pay: true })
+        const stamp = Date.now()
+        const member_id = a.member_id || `new-member-${n}-${stamp}`
+        // One POS item per amount due today (Dues Payment, Enrollment Fee),
+        // with the sales person's commission already on them.
+        const product_items = (a.due_lines || []).map((l, i) => ({ id: `agreement-item-${n}-${i}-${stamp}`, name: l.name, price: l.amount }))
+        const product_id = product_items[0]?.id || `agreement-item-${n}-${stamp}`
+        dispatch({ type: 'new_agreement', agreement: { ...a, member_id, product_id, product_items }, pay: true })
         setAgreementKey(k => k + 1)
         cartDispatch({ type: 'clear' })
         cartDispatch({ type: 'set_member', member_id })
-        setPosItem({ id: product_id, n: Date.now() })
+        const commissions = a.sales_person ? [{ employee: a.sales_person, pct: 100 }] : []
+        for (const it of product_items) cartDispatch({ type: 'add_item', product_id: it.id, commissions })
+        setPosItem({ id: null, n: stamp }) // a fresh register showing the cart
         setTab('pos')
         push(`Agreement saved. ${a.first_name} ${a.last_name} is ready to pay in Point Of Sale.`, 'success')
       }} />
@@ -270,7 +280,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
     body = morePage
       ? <MorePage page={morePage} state={state} onOpenMember={(id) => { setMorePage(null); openMember(id) }} />
       : <MoreMenu onPick={(i) => {
-        if (i === 'New Agreement') { setTab('agreement'); busy(800); return }
+        if (i === 'New Agreement') { setAgreementFor(null); setAgreementKey(k => k + 1); setTab('agreement'); busy(800); return }
         if (i === 'Manage Members') { nav('members'); return }
         busy(500, () => setMorePage(i))
       }} />
@@ -279,7 +289,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
   }
 
   return (
-    <AbcShell club={state.club} active={tab === 'agreement' ? 'more' : tab} onNav={nav} onNewAgreement={() => { setFind(null); setTab('agreement'); busy(800) }}
+    <AbcShell club={state.club} active={tab === 'agreement' ? 'more' : tab} onNav={nav} onNewAgreement={() => { setFind(null); setAgreementFor(null); setAgreementKey(k => k + 1); setTab('agreement'); busy(800) }}
       panel={(
         <CheckInPanel state={state} fresh={fresh}
           onBarcode={(m) => checkIn(m, 'barcode')}
@@ -291,7 +301,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
           {blocked && <Blocker />}
           {dialogEl}
           {find && (
-            <FindMember key={JSON.stringify(find.prefill) + find.mode} members={state.members || []} mode={find.mode === 'checkin' ? 'checkin' : 'select'}
+            <FindMember key={JSON.stringify(find.prefill) + find.mode} members={state.members || []} mode={find.mode}
               prefill={find.prefill} onPick={find.onPick} onView={(m) => openMember(m.id)} onClose={() => setFind(null)} />
           )}
           <Toasts toasts={toasts} fade={fade} />
@@ -300,6 +310,13 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
       {body}
     </AbcShell>
   )
+}
+
+// Who a Convert / Rewrite agreement starts with: the person's own details.
+function agreementPerson(m) {
+  const p = personal(m)
+  const [street, city] = String(p.address || '').split(',').map(x => x.trim())
+  return { id: m.id, first_name: m.first_name, last_name: m.last_name, email: p.email, phone: p.phone, street: street || '', city: city || '' }
 }
 
 // More: the menu ABC opens from the More tab.

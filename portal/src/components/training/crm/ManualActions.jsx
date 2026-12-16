@@ -10,6 +10,7 @@ import { Avatar, Menu } from './ui'
 import { ME, fullName } from './crmData'
 import { clubParts } from '../sim/clubTime'
 import { CALL_OUTCOMES } from '../sim/store'
+import PracticeCall from './PracticeCall'
 import { callScript, contactLabel, pendingActions, workflowChips } from './manualActions'
 
 const PAGE = 20
@@ -131,6 +132,7 @@ export function CallBar({ action, contact, left, dispatch, onLogged, onExit }) {
   const [phase, setPhase] = useState('dialling')
   const [secs, setSecs] = useState(0)
   const [showScript, setShowScript] = useState(true)
+  const [practice, setPractice] = useState(false)
   useEffect(() => {
     if (phase === 'ended') return undefined
     const t = setInterval(() => setSecs(s => s + 1), 1000)
@@ -159,6 +161,7 @@ export function CallBar({ action, contact, left, dispatch, onLogged, onExit }) {
             <button key={o} type="button" className={o === 'Not Interested' ? 'ni' : o === 'Answer' ? 'an' : ''} onClick={() => log(o)}>{o}</button>
           ))}
         </span>
+        <button type="button" className="gx-cb-ai" onClick={() => setPractice(true)}>Practice with AI lead</button>
         <span className="gx-cb-left">{left} left</span>
         <button type="button" className="gx-cb-x" onClick={onExit}>Exit queue</button>
       </div>
@@ -168,6 +171,8 @@ export function CallBar({ action, contact, left, dispatch, onLogged, onExit }) {
           {showScript && <p>{script}</p>}
         </div>
       ) : null}
+      {practice && <PracticeCall contact={contact} onClose={() => setPractice(false)}
+        onLog={(outcome, note) => { dispatch({ type: 'log_call', contact_id: contact.id, action_id: action.id, outcome, note }); onLogged(outcome) }} />}
     </div>
   )
 }
