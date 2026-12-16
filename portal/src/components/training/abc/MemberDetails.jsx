@@ -10,11 +10,12 @@ import { Silhouette } from './icons'
 import { Button, Modal, Select } from './ui'
 import { UDF_FIELDS, memberActivity, memberDocuments, memberServices, memberUdf } from './memberInfo'
 import { upcomingInvoices } from './MemberDialogs'
+import AgreementActions from './AgreementActions'
 import { Ic } from './ClubHome'
 
 export const DETAIL_TABS = ['Dashboard', 'Personal', 'Agreement', 'Services', 'Billing', 'Notes', 'Invoices', 'Events', 'Member Alerts', 'Activities', 'Check In History', 'User Defined Fields', 'Documents']
 
-const STATUS = { active: 'Active', past_due: 'Active', frozen: 'Frozen', expired: 'Expired', cancelled: 'Cancelled' }
+const STATUS = { active: 'Active', past_due: 'Active', frozen: 'Frozen', expired: 'Expired', cancelled: 'Cancelled', prospect: 'Expired' }
 export const statusLabel = (m) => STATUS[m.status] || 'Active'
 
 // Invented contact details, stable per member (555-01xx, example.com).
@@ -298,6 +299,7 @@ export default function MemberDetails({ member, state, act, now, tab, setTab, on
       <div className="md-body abc-scroll">
         <div className="md-crumb"><a className="abc-link" onClick={onBack}>Manage Members</a> › {fullName(member)}</div>
         <MemberHeader member={member} act={act} />
+        <AgreementActions member={member} tab={tab} act={act} />
         {tab === 'Dashboard' && <Dashboard member={member} act={act} go={setTab} state={state} />}
         {tab === 'Invoices' && <Invoices member={member} act={act} now={now} />}
         {tab !== 'Dashboard' && tab !== 'Invoices' && <SimpleTab tab={tab} member={member} act={act} state={state} now={now} />}

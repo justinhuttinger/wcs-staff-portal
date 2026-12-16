@@ -104,18 +104,22 @@ function buildMember(spec, rand, used, codes, lastName) {
   if (status === 'past_due') alerts.unshift({ text: `PAYMENT OVERDUE ${spec.days_overdue || 3} DAYS`, level: 'danger' })
   if (status === 'frozen') alerts.unshift({ text: 'MEMBERSHIP FROZEN', level: 'danger' })
   if (status === 'expired') alerts.unshift({ text: 'MEMBERSHIP EXPIRED', level: 'danger' })
+  if (status === 'cancelled') alerts.unshift({ text: 'MEMBERSHIP CANCELLED', level: 'danger' })
+  // A prospect: in ABC from a tour or guest pass, never signed an agreement.
+  if (status === 'prospect') alerts.unshift({ text: 'PROSPECT', level: 'danger' })
+  const prospect = status === 'prospect'
   return {
     id: crypto.randomUUID(),
     ref: spec.ref || null,
     first_name: first,
     last_name: last,
     barcode: code,
-    agreement_number: String(3000000000 + pickIndex(99999999, rand)),
-    membership_type: spec.membership_type || pick(MEMBERSHIP_TYPES, rand),
+    agreement_number: prospect ? `${10000 + pickIndex(89999, rand)}PROSP` : String(3000000000 + pickIndex(99999999, rand)),
+    membership_type: prospect ? 'Prospect' : spec.membership_type || pick(MEMBERSHIP_TYPES, rand),
     status,
     birth_year: 1960 + pickIndex(45, rand),
     past_due: pastDue,
-    next_due: Number(spec.next_due || 39.99),
+    next_due: prospect || status === 'cancelled' ? 0 : Number(spec.next_due || 39.99),
     join_months_ago: spec.join_months_ago != null ? Number(spec.join_months_ago) : pickIndex(48, rand),
     alerts,
   }
@@ -138,6 +142,9 @@ function buildMembers(seed, rand, used) {
   members.sort((a, b) => specs.findIndex(s => s.ref === a.ref) - specs.findIndex(s => s.ref === b.ref))
   const extra = Number(seed.feed || 0) + Number(seed.extra_members || 0)
   for (let i = 0; i < extra; i++) members.push(buildMember({}, rand, used, codes))
+  // Prospects and former members, for Convert to Primary Member / Rewrite.
+  for (let i = 0; i < Number(seed.extra_prospects || 0); i++) members.push(buildMember({ status: 'prospect' }, rand, used, codes))
+  for (let i = 0; i < Number(seed.extra_former || 0); i++) members.push(buildMember({ status: 'cancelled' }, rand, used, codes))
   return members
 }
 

@@ -11,7 +11,7 @@ const FIELDS = [
   ['last', 'Last Name'], ['first', 'First Name'], ['barcode', 'Barcode'], ['agreement', 'Agreement #'],
   ['phone', 'Primary Phone'], ['email', 'Email'], ['state', 'State'], ['year', 'Birth Year'],
 ]
-const STATUS = { active: 'OK', past_due: 'OK', frozen: 'Freeze / Member Request', expired: 'Expired' }
+const STATUS = { active: 'OK', past_due: 'OK', frozen: 'Freeze / Member Request', expired: 'Expired', prospect: 'Expired', cancelled: 'Cancelled' }
 const MAX_ROWS = 100
 const COLS = [
   ['NAME', 239], ['AGREEMENT #', 110], ['PRIMARY PHONE', 126], ['BIRTHDATE', 89],

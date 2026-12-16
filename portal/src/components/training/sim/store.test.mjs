@@ -264,6 +264,18 @@ test('new_agreement: Save & Hold stores the agreement only; Save and Pay adds th
   assert.equal(simReducer(base, { type: 'new_agreement', agreement: { ...a, first_name: ' ' }, pay: true }), base)
 })
 
+test('new_agreement: one POS item per amount due, and Convert / Rewrite update the same person', () => {
+  const prospect = { id: 'pr1', first_name: 'Avery', last_name: 'Lane', status: 'prospect', membership_type: 'Prospect', alerts: [{ text: 'PROSPECT', level: 'danger' }, { text: 'NICKNAME: AJ', level: 'info' }] }
+  const base = { members: [prospect], products: [] }
+  const a = { plan_id: 'monthly-m2m', plan_name: '1. Single - Month to Month - CC', membership_type: 'SINGLE', dues: 60, first_name: 'Avery', last_name: 'Lane', barcode: '777001',
+    member_id: 'pr1', product_id: 'p-d', product_items: [{ id: 'p-d', name: 'DUES PAYMENT', price: 60 }, { id: 'p-e', name: 'ENROLLMENT FEE', price: 40 }] }
+  const s = simReducer(base, { type: 'new_agreement', agreement: a, pay: true })
+  assert.equal(s.members.length, 1)
+  assert.deepEqual([s.members[0].status, s.members[0].membership_type, s.members[0].barcode], ['active', 'SINGLE', '777001'])
+  assert.deepEqual(s.members[0].alerts.map(x => x.text), ['NICKNAME: AJ'])
+  assert.deepEqual(s.products.map(p => [p.id, p.price]), [['p-d', 60], ['p-e', 40]])
+})
+
 test('book_appointment keeps a title and a valid status', () => {
   const sim = dispatchSim(initSim({ contacts: [], conversations: [] }), { type: 'book_appointment', appointment_id: 'b1', contact_id: 'c1', calendar: 'tour', start: '2026-12-16T18:00:00.000Z', status: 'showed', title: 'Tour with Jo' })
   assert.deepEqual([sim.state.appointments[0].status, sim.state.appointments[0].title], ['showed', 'Tour with Jo'])

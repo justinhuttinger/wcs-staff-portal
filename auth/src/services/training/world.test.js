@@ -208,3 +208,15 @@ test('manual actions: pinned refs, tagged leads and background calls, oldest fir
   assert.deepEqual(t, [...t].sort((a, b) => a - b))
   assert.deepEqual(w.call_logs, [])
 })
+
+test('prospects and former members for Convert / Rewrite', () => {
+  const w = buildWorld({ members: [{ ref: 'p', status: 'prospect' }, { ref: 'f', status: 'cancelled', membership_type: 'SINGLE' }], extra_prospects: 3, extra_former: 2 }, Math.random, new Date('2026-12-16T18:00:00Z'))
+  const p = w.members.find(m => m.ref === 'p')
+  assert.equal(p.membership_type, 'Prospect')
+  assert.match(p.agreement_number, /^\d{5}PROSP$/)
+  assert.equal(p.alerts[0].text, 'PROSPECT')
+  assert.equal(p.next_due, 0)
+  assert.equal(w.members.find(m => m.ref === 'f').alerts[0].text, 'MEMBERSHIP CANCELLED')
+  assert.equal(w.members.filter(m => m.status === 'prospect').length, 4)
+  assert.equal(w.members.filter(m => m.status === 'cancelled').length, 3)
+})

@@ -236,3 +236,16 @@ test('agreement graders: saved to pay for the walk-in on the right plan, paid on
   assert.equal(gradeAttempt(m, seed, { ...ok, agreements: [{ ...agr, plan_id: 'monthly-m2m' }] }, []).score, 0)
   assert.equal(gradeAttempt(m, seed, { ...ok, agreements: [{ ...agr, last_name: 'Nash' }] }, []).score, 0)
 })
+
+test('agreement graders: a prospect is converted on their own record, not added as a new member', () => {
+  const seed = { contacts: [], members: [{ id: 'pr1', ref: 'prospect', first_name: 'Nina', last_name: 'Vale', status: 'prospect' }], products: [], sales: [] }
+  const m = { checks: [
+    { id: 'saved', type: 'agreement_saved', ref: 'prospect', plan: 'monthly-m2m', weight: 50, label: 'Saved' },
+    { id: 'paid', type: 'agreement_paid', ref: 'prospect', plan: 'monthly-m2m', weight: 50, label: 'Paid' },
+  ] }
+  const agr = { status: 'pending_payment', first_name: 'Nina', last_name: 'Vale', plan_id: 'monthly-m2m', member_id: 'pr1', product_id: 'p-d' }
+  const sale = { member_id: 'pr1', lines: [{ product_id: 'p-d', qty: 1 }, { product_id: 'p-e', qty: 1 }], tender: 'cash' }
+  assert.equal(gradeAttempt(m, seed, { ...seed, agreements: [agr], sales: [sale] }, []).score, 100)
+  // A New Agreement for the same name makes a second member: not a convert.
+  assert.equal(gradeAttempt(m, seed, { ...seed, agreements: [{ ...agr, member_id: 'new-1' }], sales: [{ ...sale, member_id: 'new-1' }] }, []).score, 0)
+})

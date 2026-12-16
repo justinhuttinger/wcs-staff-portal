@@ -52,7 +52,12 @@ const ABC_SANDBOX = {
     { ref: 'frozen', membership_type: 'SINGLE', status: 'frozen' },
     { ref: 'expired', membership_type: 'STUDENT', status: 'expired' },
     { ref: 'welcome', membership_type: 'PREMIUM', alerts: ['WELCOME'] },
+    { ref: 'prospect1', status: 'prospect' },
+    { ref: 'prospect2', status: 'prospect' },
+    { ref: 'former', membership_type: 'SINGLE', status: 'cancelled' },
   ],
+  extra_prospects: 30,
+  extra_former: 12,
   feed: 12,
   extra_members: 350,
   products: [
