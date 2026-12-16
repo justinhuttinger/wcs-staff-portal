@@ -13,6 +13,8 @@ const MISSION = {
   },
 }
 
+const own = (row, o) => (o.trainee_id ? row.trainee_id === o.trainee_id : row.staff_id === o.staff_id && !row.trainee_id)
+
 function fakeStore() {
   const attempts = new Map()
   return {
@@ -21,17 +23,17 @@ function fakeStore() {
     getMission: async (key) => (key === MISSION.key ? MISSION : null),
     createAttempt: async (row) => { const a = { id: crypto.randomUUID(), status: 'open', ...row }; attempts.set(a.id, a); return a },
     getAttempt: async (id) => attempts.get(id) || null,
-    gradeAttemptIfOpen: async (id, staffId, patch) => {
+    gradeAttemptIfOpen: async (id, patch) => {
       const a = attempts.get(id)
-      if (!a || a.staff_id !== staffId || a.status !== 'open') return null
+      if (!a || a.status !== 'open') return null
       Object.assign(a, patch, { status: 'graded' })
       return a
     },
-    listAttempts: async (staffId, key) => [...attempts.values()].filter(a => a.staff_id === staffId && (!key || a.mission_key === key)),
-    bestByMission: async (staffId) => {
+    listAttempts: async (o, key) => [...attempts.values()].filter(a => own(a, o) && (!key || a.mission_key === key)),
+    bestByMission: async (o) => {
       const out = {}
       for (const a of attempts.values()) {
-        if (a.staff_id !== staffId || a.status !== 'graded') continue
+        if (!own(a, o) || a.status !== 'graded') continue
         const b = out[a.mission_key] || { best_score: 0, attempts: 0, passed: false }
         b.attempts++
         b.best_score = Math.max(b.best_score, a.score)

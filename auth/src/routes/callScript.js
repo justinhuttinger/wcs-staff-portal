@@ -26,7 +26,7 @@
  * the GHL origins (the global whitelist would otherwise swallow the preflight).
  */
 const express = require('express')
-const { getLocationById } = require('../config/ghlLocations')
+const { getLocationById, getLocationByClubCode } = require('../config/ghlLocations')
 
 const router = express.Router()
 
@@ -126,6 +126,26 @@ router.get('/ghl/call-script', async (req, res) => {
   }
 })
 
+// Training tile: every call script a club has ("... Script" custom values
+// with text), in workflow-name order where a workflow uses it. The practice
+// dialer shows the one that fits the call type and fills the merge fields.
+function callScriptsFrom(customValues) {
+  return (customValues || [])
+    .filter(v => /script$/.test(normalize(v.name)) && String(v.value || '').trim())
+    .map(v => ({ name: String(v.name).trim(), script: String(v.value).trim().slice(0, 8000) }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
+}
+
+const trainingScripts = {
+  async forClub(clubNumber) {
+    const location = getLocationByClubCode(clubNumber)
+    if (!location) return []
+    return callScriptsFrom((await loadLocation(location)).customValues)
+  },
+}
+
 module.exports = router
+module.exports.trainingScripts = trainingScripts
+module.exports.callScriptsFrom = callScriptsFrom
 module.exports.scriptKeys = scriptKeys
 module.exports.findScript = findScript

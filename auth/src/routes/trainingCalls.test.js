@@ -12,7 +12,7 @@ function fakeStore() {
     createCall: async (row) => { const c = { id: crypto.randomUUID(), created_at: new Date().toISOString(), ...row }; calls.set(c.id, c); return c },
     getCall: async (id) => calls.get(id) || null,
     updateCall: async (id, patch) => Object.assign(calls.get(id), patch),
-    listCalls: async (staffId) => [...calls.values()].filter(c => c.staff_id === staffId),
+    listCalls: async (o) => [...calls.values()].filter(c => (o.trainee_id ? c.trainee_id === o.trainee_id : c.staff_id === o.staff_id && !c.trainee_id)),
   }
 }
 

@@ -10,6 +10,7 @@ import { trainingApi } from './trainingApi'
 import { initSim, dispatchSim } from './sim/store'
 import { singleFlight, latestOnly } from './sim/guard'
 import { clearDayWorld, loadDayWorld, saveDayWorld } from './sim/dayWorld'
+import { trainingContext } from './trainingApi'
 import ResultPanel from './ResultPanel'
 import PracticeWorkspace from './PracticeWorkspace'
 import { TypingContext } from './crm/leadReplies'
@@ -88,6 +89,9 @@ function PracticeMenu({ system, missions, onStart, onReset, onExit, onClose }) {
 }
 
 export default function PracticeSession({ system, onExit }) {
+  // Each trainee keeps their own practice world on a shared computer.
+  const who = trainingContext()
+  const worldId = who.traineeId ? `${system}-${who.traineeId}` : who.link ? `${system}-link` : system
   const [missions, setMissions] = useState([])
   const [error, setError] = useState('')
   const [sandbox, setSandbox] = useState(null)
@@ -109,9 +113,9 @@ export default function PracticeSession({ system, onExit }) {
     setError('')
     setMenu(false)
     setSandbox(null)
-    if (fresh) clearDayWorld(system)
+    if (fresh) clearDayWorld(worldId)
     else {
-      const saved = loadDayWorld(system)
+      const saved = loadDayWorld(worldId)
       if (saved) { setSandbox(initSim(saved)); setSandboxKey(n => n + 1); return }
     }
     try {
@@ -120,15 +124,15 @@ export default function PracticeSession({ system, onExit }) {
       setSandbox(initSim(value.world))
       setSandboxKey(n => n + 1)
     } catch (e) { setError(e.message) }
-  }, [latestSandbox, system])
+  }, [latestSandbox, system, worldId])
   useEffect(() => { reset(false) }, [reset])
   // Keep today's free play (texts, notes, bookings) across refreshes.
   const sandboxState = sandbox && sandbox.state
   useEffect(() => {
     if (!sandboxState) return undefined
-    const t = setTimeout(() => saveDayWorld(system, sandboxState), 600)
+    const t = setTimeout(() => saveDayWorld(worldId, sandboxState), 600)
     return () => clearTimeout(t)
-  }, [sandboxState, system])
+  }, [sandboxState, worldId])
 
   const start = async (key) => {
     setError('')
