@@ -87,7 +87,6 @@ function WinSheet({ win, onClose }) {
 
 export default function WinsFeed({ slug = '', scopeLabel = '' }) {
   const [data, setData] = useState(undefined)
-  const [kind, setKind] = useState('all')
   const [open, setOpen] = useState(null)
 
   useEffect(() => {
@@ -100,8 +99,7 @@ export default function WinsFeed({ slug = '', scopeLabel = '' }) {
   }, [slug])
 
   const wins = data?.wins || []
-  const counts = data?.counts || {}
-  const shown = kind === 'all' ? wins : wins.filter(w => w.kind === kind)
+  const shown = wins
   const lead = !slug.includes(',') && slug ? null : data?.clubs?.[0]
 
   return (
@@ -110,16 +108,6 @@ export default function WinsFeed({ slug = '', scopeLabel = '' }) {
         <h2>Wins today{scopeLabel ? <span className="home-card__scope"> · {scopeLabel}</span> : null}</h2>
         {data && data.total > 0 && <span className="wins-total">{data.total}</span>}
       </header>
-
-      {data && data.total > 0 && (
-        <div className="wins-tabs" role="tablist" aria-label="Kind of win">
-          {['all', 'membership', 'pt', 'dayone', 'vip'].map(k => (
-            <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? 'is-on' : ''} onClick={() => setKind(k)} disabled={k !== 'all' && !counts[k]}>
-              {k === 'all' ? 'All' : KINDS[k].tab}<span>{k === 'all' ? data.total : counts[k] || 0}</span>
-            </button>
-          ))}
-        </div>
-      )}
 
       <div className="wins-body">
         {data === undefined ? (
@@ -130,7 +118,7 @@ export default function WinsFeed({ slug = '', scopeLabel = '' }) {
           <p className="home-muted">No wins logged yet today. First one's yours.</p>
         ) : (
           <>
-            {lead && kind === 'all' && <p className="wins-lead"><span className="wins-lead__club">{lead.name}</span> leads with {lead.total}</p>}
+            {lead && <p className="wins-lead"><span className="wins-lead__club">{lead.name}</span> leads with {lead.total}</p>}
             <ul className="wins-list">
               {shown.map(w => (
                 <li key={w.id}>

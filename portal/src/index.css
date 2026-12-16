@@ -2648,3 +2648,12 @@ button.wins-row:hover .wins-line b { color: var(--b-red, #e10600); }
 .cmenu__sep { height: 1px; margin: 4px 6px; background: var(--color-border); }
 /* Phone: keep the two feeds from running the page long. */
 .b-home .wk-body, .b-home .wins-body { max-height: 340px; overflow-y: auto; }
+
+/* ── WCS Home hero: quick actions take the search box's place ── */
+[data-theme='wcs'] .home-hero { grid-template-columns: minmax(0, 1fr) minmax(320px, 470px); }
+[data-theme='wcs'] .home-hero__actions { gap: 12px; }
+[data-theme='wcs'] .home-hero .home-scope { justify-content: flex-end; }
+[data-theme='wcs'] .home-hero .hq--desk { border-radius: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 28px rgb(0 0 0 / 0.06); }
+[data-theme='wcs'] .home-hero .hq--desk .hq-btn { padding: 16px 6px 14px; gap: 9px; font-size: 13px; font-weight: 600; line-height: 1.2; }
+[data-theme='wcs'] .home-hero .hq--desk .hq-btn__ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgb(225 6 0 / 0.08); color: var(--color-wcs-red); }
+[data-theme='wcs'] .home-hero .hq--desk .hq-btn:hover .hq-btn__ic { background: var(--color-wcs-red); color: #fff; }
