@@ -45,6 +45,8 @@ let pendingVersion = null
 let installTimer = null
 let mode = null          // { selfInstall, taskName } once start() has run
 let installRequested = false
+// Set by forceUpdate() while the feed check it started is in flight.
+let forceRequested = false
 
 // What the portal's bell shows. state: 'none' | 'available' (newer build on
 // the feed) | 'downloading' | 'ready' (downloaded, self-install only) |
@@ -124,7 +126,11 @@ function start(logger) {
   autoUpdater.autoInstallOnAppQuit = selfInstall
 
   autoUpdater.on('checking-for-update', () => log('[Updater] Checking for updates...'))
-  autoUpdater.on('update-not-available', () => log('[Updater] App is up to date'))
+  autoUpdater.on('update-not-available', () => {
+    log('[Updater] App is up to date')
+    if (forceRequested) log('[Updater] Forced update asked for, but the feed has nothing newer yet')
+    forceRequested = false
+  })
   autoUpdater.on('download-progress', (p) => {
     log('[Updater] Downloading: ' + Math.round(p.percent) + '%')
     setStatus({ state: 'downloading', percent: Math.round(p.percent) })
@@ -140,6 +146,13 @@ function start(logger) {
   autoUpdater.on('update-available', (info) => {
     log('[Updater] Update available: v' + info.version)
     if (status.state !== 'installing') setStatus({ state: selfInstall ? 'downloading' : 'available', version: info.version, percent: null })
+    if (forceRequested) {
+      forceRequested = false
+      log('[Updater] Forced update - installing v' + info.version + ' now')
+      const r = installNow()
+      if (!r.ok) log('[Updater] Forced update could not start: ' + r.error)
+      return
+    }
     if (selfInstall || !taskName) return
     pendingVersion = info.version
     whenQuiet(() => runSystemTask(taskName))
@@ -195,7 +208,21 @@ function installNow() {
   return { ok: true }
 }
 
+// An admin pinned a minimum version above this one (version-check.js): look
+// at the feed now and install whatever is newest straight away, without
+// waiting for a quiet moment. Same install as Update now: on a club PC the
+// SYSTEM task closes the app, installs silently and opens it again.
+function forceUpdate() {
+  if (!mode) return
+  if (installRequested || status.state === 'installing') return
+  forceRequested = true
+  autoUpdater.checkForUpdates().catch(err => {
+    forceRequested = false
+    log('[Updater] Forced update check failed: ' + err.message)
+  })
+}
+
 function getStatus() { return status }
 function onStatus(fn) { listeners.add(fn); return () => listeners.delete(fn) }
 
-module.exports = { start, installNow, getStatus, onStatus }
+module.exports = { start, installNow, forceUpdate, getStatus, onStatus }

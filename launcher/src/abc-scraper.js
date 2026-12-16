@@ -422,7 +422,8 @@ function ensureDisplayFont(doc) {
     doc.__wcsFont = true
     if (displayFontBytes === undefined) displayFontBytes = ipcRenderer.sendSync('wcs-display-font') || null
     if (!displayFontBytes) return
-    const face = new doc.defaultView.FontFace('WCS Prohibition', displayFontBytes)
+    // Regular, upright Prohibition only: no italic or oblique (Justin, 2026-12-16).
+    const face = new doc.defaultView.FontFace('WCS Prohibition', displayFontBytes, { style: 'normal' })
     doc.fonts.add(face)
     face.load().catch((err) => console.log('[WCS font] load failed in ' + doc.location.pathname + ': ' + err))
   } catch (e) { console.log('[WCS font] error: ' + e.message) }
@@ -430,25 +431,43 @@ function ensureDisplayFont(doc) {
 
 // Actions toolbar: a collapsed "Actions" tab that expands into a list of member
 // actions. Add future actions to TOOLBAR_ACTIONS.
+// Line icons for the Quick Links tiles and the Actions menu, in the portal's
+// WCS look (Justin, 2026-12-16: red line icons in place of emoji). Constant
+// markup: never build these from page data.
+const WCS_ICON_PATHS = {
+  shield: 'M10 2.5 4 5v4.5c0 3.8 2.6 6.6 6 8 3.4-1.4 6-4.2 6-8V5zM7.5 10l1.8 1.8L12.8 8',
+  star: 'm10 2.8 2.2 4.6 5 .6-3.7 3.4 1 5-4.5-2.5-4.5 2.5 1-5L2.8 8l5-.6z',
+  calPlus: 'M3.5 5h13v12h-13zM3.5 8.5h13M7 3v3.5M13 3v3.5M10 11v4M8 13h4',
+  tour: 'M2.5 10h2M15.5 10h2M4.5 7v6M15.5 7v6M6.5 5.5v9M13.5 5.5v9M6.5 10h7',
+  cal: 'M3.5 5h13v12h-13zM3.5 8.5h13M7 3v3.5M13 3v3.5M7 11.5h1.5M11.5 11.5H13M7 14.5h1.5',
+  cancel: 'M5 2.5h7l3.5 3.5v11.5H5zM12 2.5V6h3.5M8 10.5l4 4M12 10.5l-4 4',
+  briefcase: 'M3 7h14v9.5H3zM7.5 7V5h5v2M3 11h14',
+  wrench: 'M12.5 3a3.5 3.5 0 0 0-3.3 4.6L3.5 13.3a1.4 1.4 0 0 0 2 2l5.7-5.7A3.5 3.5 0 0 0 16 6.3l-2 2-2-.3-.3-2 2-2a3.5 3.5 0 0 0-1.2-1',
+}
+function wcsIcon(name) {
+  return '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + WCS_ICON_PATHS[name] + '"/></svg>'
+}
+
 const TOOLBAR_ACTIONS = [
   {
-    id: 'dayone', icon: '📅', label: 'Book Day One',
+    id: 'dayone', icon: 'calPlus', label: 'Book Day One',
     title: 'Open the Day One booking widget prefilled with this member',
     run(data) { ipcRenderer.send('abc-book-day-one', data) },
   },
   {
-    id: 'vip', icon: '⭐', label: 'VIPs',
+    id: 'vip', icon: 'star', label: 'VIPs',
     title: "Open this club's staff VIP referral form with this member as the referrer",
     run(data) { ipcRenderer.send('abc-open-vip', data) },
   },
   {
-    id: 'cancel', icon: '📝', label: 'Cancel Tool',
+    id: 'cancel', icon: 'cancel', label: 'Cancel Tool',
     title: "Open the Cancel Tool with this member's barcode, email and home club filled in",
     run(data) { ipcRenderer.send('abc-open-cancel-tool', data) },
   },
   // WCS ABC admin: only on ABC's Settings page, only for ADMIN_ABC_NAMES.
   {
-    id: 'admin', icon: '🔧', label: 'Admin', admin: true,
+    id: 'admin', icon: 'wrench', label: 'Admin', admin: true,
     title: "Change this PC's club and ABC URL",
     run() { ipcRenderer.send('abc-open-admin') },
   },
@@ -484,25 +503,34 @@ function ensureToolbar() {
   root.innerHTML = `
     <style>
       /* Font on .bar, not :host: ABC's page CSS targets the host div from
-         outside and beats a :host rule, which is why Actions kept ABC's font. */
-      .bar{display:flex;flex-direction:column;align-items:flex-end;gap:10px;
-        font:400 21px ${DISPLAY_FONT};letter-spacing:.03em}
-      .actions{display:none;flex-direction:column;gap:8px;padding:10px;border-radius:16px;
-        background:#1f2937;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+         outside and beats a :host rule, which is why Actions kept ABC's font.
+         The portal's WCS look (2026-12-16): ink, white, one red, near-square
+         edges, hairlines, red line icons. */
+      .bar,.bar *{font-style:normal;font-synthesis:none}
+      .bar{display:flex;flex-direction:column;align-items:flex-end;gap:8px;
+        font:400 20px ${DISPLAY_FONT};letter-spacing:.03em;color:#16181d}
+      .actions{display:none;flex-direction:column;min-width:230px;background:#fff;
+        border:1px solid #16181d;border-radius:4px;box-shadow:0 10px 30px rgba(0,0,0,.18);overflow:hidden}
       .bar.open .actions{display:flex}
-      .action{display:flex;align-items:center;gap:10px;padding:14px 20px;border:0;border-radius:12px;min-width:200px;
-        background:#ff0000;color:#fff;font:inherit;cursor:pointer;white-space:nowrap;text-align:left}
-      .action:hover{background:#d60000}
-      .toggle{display:flex;align-items:center;gap:8px;padding:14px 24px;border:0;border-radius:999px;
-        background:#ff0000;color:#fff;font:inherit;letter-spacing:.04em;cursor:pointer;
-        box-shadow:0 6px 20px rgba(0,0,0,.25)}
-      .toggle:hover{background:#d60000}
-      .chev{display:inline-block;transition:transform .15s}
-      .bar.open .chev{transform:rotate(180deg)}
+      .who{padding:10px 14px 8px;border-bottom:2px solid #16181d;font:800 10.5px/1.2 'Inter','Segoe UI',Arial,sans-serif;
+        letter-spacing:.14em;text-transform:uppercase;color:rgba(22,24,29,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:300px}
+      .who:empty{display:none}
+      .action{display:flex;align-items:center;gap:12px;padding:10px 16px 10px 10px;border:0;border-bottom:1px solid rgba(0,0,0,.08);
+        background:#fff;color:#16181d;font:inherit;text-transform:uppercase;cursor:pointer;white-space:nowrap;text-align:left}
+      .action:last-child{border-bottom:0}
+      .action:hover,.action:focus-visible{background:#f4f4f2;outline:none}
+      .ico{width:36px;height:36px;border-radius:4px;background:#f4f4f2;color:#ff0000;display:grid;place-items:center;flex:none}
+      .action:hover .ico{background:#fff}
+      .toggle{display:flex;align-items:center;gap:10px;height:48px;padding:0 20px;border:0;border-radius:4px;
+        background:#16181d;color:#fff;font:inherit;font-size:21px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+      .toggle:hover{background:#000}
+      .mark{width:8px;height:8px;background:#ff0000}
+      .chev{display:inline-flex;transition:transform .15s;transform:rotate(180deg)}
+      .bar.open .chev{transform:none}
     </style>
     <div class="bar">
-      <div class="actions"></div>
-      <button type="button" class="toggle" title="Member actions"><span>Actions</span><span class="chev">▲</span></button>
+      <div class="actions"><div class="who"></div></div>
+      <button type="button" class="toggle" title="Member actions"><span class="mark"></span><span>ACTIONS</span><span class="chev"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 9l4-5 4 5" fill="none" stroke="#fff" stroke-width="2"/></svg></span></button>
     </div>`
   const bar = root.querySelector('.bar')
   const actions = root.querySelector('.actions')
@@ -513,8 +541,8 @@ function ensureToolbar() {
     btn.className = 'action'
     btn.dataset.admin = a.admin ? '1' : ''
     btn.title = a.title
-    btn.innerHTML = `<span aria-hidden="true">${a.icon}</span>`
-    btn.appendChild(document.createTextNode(' ' + a.label))
+    btn.innerHTML = '<span class="ico">' + wcsIcon(a.icon) + '</span>'
+    btn.appendChild(document.createTextNode(a.label))
     btn.addEventListener('click', () => {
       const data = scrapeProfile()
       const staffName = scrapeStaffName()
@@ -528,6 +556,7 @@ function ensureToolbar() {
     buttons.push(btn)
   }
   toolbarHost._buttons = buttons
+  toolbarHost._who = root.querySelector('.who')
   toolbarHost._mode = null
   root.querySelector('.toggle').addEventListener('click', () => {
     toolbarOpen = !toolbarOpen
@@ -583,6 +612,9 @@ function updateToolbar() {
   const show = memberMode || adminMode
   host.style.display = show ? 'block' : 'none'
   if (!show) return
+  // Which member the menu acts on; textContent only. Blank on the admin menu.
+  const who = memberMode ? ('For ' + d.firstName + ' ' + d.lastName) : ''
+  if (host._who && host._who.textContent !== who) host._who.textContent = who
   // Member pages show the member actions; the Settings page shows only Admin.
   if (host._mode !== adminMode) {
     host._mode = adminMode
@@ -598,13 +630,13 @@ function updateToolbar() {
 // (its class names are generated), re-attached if ABC re-renders the card, and
 // simply absent if ABC ever drops it.
 const CLUB_HOME_BUTTONS = [
-  { label: 'Insurance Verification', icon: '🛡️', run: () => ipcRenderer.send('abc-open-link', 'insurance') },
-  { label: 'VIPs', icon: '⭐', run: () => ipcRenderer.send('abc-open-vip', withStaff({})) },
-  { label: 'Book Day One', icon: '📅', run: () => ipcRenderer.send('abc-book-day-one', withStaff({})) },
-  { label: 'Book Tour', icon: '🏋️', run: () => ipcRenderer.send('abc-book-tour', withStaff({})) },
-  { label: 'See Calendar', icon: '🗓️', run: () => ipcRenderer.send('abc-open-calendar') },
-  { label: 'Cancel Form', icon: '📝', run: () => ipcRenderer.send('abc-open-cancel-tool', withStaff({})) },
-  { label: 'Paychex', icon: '💼', run: () => ipcRenderer.send('abc-open-link', 'paychex') },
+  { label: 'Insurance Verification', icon: 'shield', run: () => ipcRenderer.send('abc-open-link', 'insurance') },
+  { label: 'VIPs', icon: 'star', run: () => ipcRenderer.send('abc-open-vip', withStaff({})) },
+  { label: 'Book Day One', icon: 'calPlus', primary: true, run: () => ipcRenderer.send('abc-book-day-one', withStaff({})) },
+  { label: 'Book Tour', icon: 'tour', run: () => ipcRenderer.send('abc-book-tour', withStaff({})) },
+  { label: 'See Calendar', icon: 'cal', run: () => ipcRenderer.send('abc-open-calendar') },
+  { label: 'Cancel Form', icon: 'cancel', run: () => ipcRenderer.send('abc-open-cancel-tool', withStaff({})) },
+  { label: 'Paychex', icon: 'briefcase', run: () => ipcRenderer.send('abc-open-link', 'paychex') },
 ]
 
 function updateClubHomeButtons() {
@@ -632,28 +664,41 @@ function updateClubHomeButtons() {
   const root = host.attachShadow({ mode: 'closed' })
   root.innerHTML = '<style>' +
     ':host{font-family:' + DISPLAY_FONT + '}' +
+    // The portal's WCS look (Justin, 2026-12-16): white tiles, hairline
+    // border, red line icon in a grey square, display-font label; the one
+    // primary tile (Book Day One) is ink with a red icon square.
+    '.panel,.panel *{font-style:normal;font-synthesis:none;}' +
     '.panel{box-sizing:border-box;height:100%;overflow-y:auto;background:#fff;border-radius:inherit;padding:20px 24px;display:flex;flex-direction:column;gap:14px;font-family:' + DISPLAY_FONT + ';}' +
-    '.title{margin:0;font-size:24px;font-weight:400;letter-spacing:.04em;color:#1a1a2e;}' +
-    '.grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:78px;gap:12px;align-content:start;}' +
-    // Pure red (#FF0000), per Justin: "as red as it can be".
-    '.btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:10px;' +
-    'background:#ff0000;color:#fff;font-weight:400;font-size:21px;letter-spacing:.03em;line-height:1.1;font-family:inherit;cursor:pointer;padding:6px 8px;text-align:center;' +
-    'box-shadow:0 3px 10px rgba(255,0,0,.28);transition:background .1s,transform .1s;}' +
-    '.btn:hover{background:#d60000;}.btn:active{transform:scale(.97);}' +
-    '.btn .i{font-size:20px;line-height:1;}' +
-    '.btn[disabled]{background:#cbd5e0;color:#4a5568;box-shadow:none;cursor:not-allowed;}' +
+    '.title{margin:0;padding-bottom:8px;border-bottom:2px solid #16181d;font-size:24px;font-weight:400;line-height:1;letter-spacing:.04em;color:#16181d;}' +
+    '.grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:78px;gap:10px;align-content:start;}' +
+    '.btn{display:flex;align-items:center;gap:12px;min-width:0;border:1px solid rgba(0,0,0,.14);border-radius:4px;' +
+    'background:#fff;color:#16181d;font-weight:400;font-size:19px;letter-spacing:.03em;line-height:1;text-transform:uppercase;font-family:inherit;cursor:pointer;padding:10px 14px;text-align:left;' +
+    'transition:background .12s,border-color .12s;}' +
+    '.btn:hover,.btn:focus-visible{background:#f4f4f2;border-color:#16181d;outline:none;}.btn:active{transform:scale(.98);}' +
+    '.i{width:40px;height:40px;border-radius:4px;background:#f4f4f2;color:#ff0000;display:grid;place-items:center;flex:none;}' +
+    '.btn:hover .i{background:#fff;}' +
+    '.btn.primary{background:#16181d;border-color:#16181d;color:#fff;}.btn.primary:hover{background:#000;}' +
+    '.btn.primary .i{background:#ff0000;color:#fff;}' +
+    '.lbl{min-width:0;}' +
+    // Narrow card (small screens): smaller label and icon so words never split.
+    '.grid{container-type:inline-size;}' +
+    '@container (max-width:780px){.btn{font-size:16px;gap:9px;padding:8px 10px;}.i{width:32px;height:32px;}}' +
+    '.btn[disabled]{background:#f4f4f2;color:#6b6f78;cursor:not-allowed;}' +
     '.soon{font-size:11px;font-weight:600;opacity:.8;}' +
     '</style><div class="panel"><h3 class="title">QUICK LINKS</h3><div class="grid"></div></div>'
   const grid = root.querySelector('.grid')
   for (const b of CLUB_HOME_BUTTONS) {
     const btn = doc.createElement('button')
     btn.type = 'button'
-    btn.className = 'btn'
+    btn.className = b.primary ? 'btn primary' : 'btn'
     const icon = doc.createElement('span')
     icon.className = 'i'
-    icon.textContent = b.icon
+    icon.innerHTML = wcsIcon(b.icon)
     btn.appendChild(icon)
-    btn.appendChild(doc.createTextNode(b.label))
+    const label = doc.createElement('span')
+    label.className = 'lbl'
+    label.textContent = b.label
+    btn.appendChild(label)
     if (b.soon) {
       btn.disabled = true
       const soon = doc.createElement('span')
@@ -679,8 +724,12 @@ function fitClubHomeCard(card, host) {
   const panel = host._panel
   const grid = host._grid
   if (!panel || !grid) return
-  const pad = parseFloat(card.ownerDocument.defaultView.getComputedStyle(panel).paddingBottom) || 0
-  const need = Math.ceil(grid.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + pad)
+  const win = card.ownerDocument.defaultView
+  const pad = parseFloat(win.getComputedStyle(panel).paddingBottom) || 0
+  // min-height counts the card's own padding too unless it is border-box.
+  const cs = win.getComputedStyle(card)
+  const own = cs.boxSizing === 'border-box' ? 0 : (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+  const need = Math.ceil(grid.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + pad - own)
   if (need > 0 && Math.abs((parseFloat(card.style.minHeight) || 0) - need) > 1) card.style.minHeight = need + 'px'
 }
 
@@ -873,55 +922,60 @@ function fireAbcChange(doc, el, skipInline) {
   }
 }
 
+// The portal's WCS look (Justin, 2026-12-16), shared by the plan picker and
+// the PT picker: ink, white, one red, near-square edges, hairlines, the
+// display face for titles and choices. No lift on hover: tiles invert to the
+// grey band with an ink edge, the way the portal's tool tiles do.
 const PLAN_PICKER_CSS =
-  ':host{display:block;font-family:Roboto,Arial,sans-serif;color:#242128;}' +
-  '*{box-sizing:border-box;}' +
-  '.card{background:#fff;border-radius:12px;padding:24px 28px 26px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.05);}' +
-  '.top{display:flex;align-items:center;justify-content:space-between;gap:12px;}' +
-  '.title{margin:0;font-family:' + DISPLAY_FONT + ';font-size:28px;font-weight:400;line-height:1;letter-spacing:.02em;text-transform:uppercase;}' +
+  ':host{display:block;font-family:Roboto,Arial,sans-serif;color:#16181d;}' +
+  '*{box-sizing:border-box;font-style:normal;font-synthesis:none;}' +
+  '.card{background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:4px;padding:24px 28px 26px;margin-bottom:16px;}' +
+  '.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-bottom:10px;border-bottom:2px solid #16181d;}' +
+  '.title{margin:0;font-family:' + DISPLAY_FONT + ';font-size:30px;font-weight:400;line-height:1;letter-spacing:.02em;text-transform:uppercase;}' +
   '.links{display:flex;gap:18px;}' +
-  '.link{background:none;border:0;padding:0;color:#6b6b76;font:500 13px Roboto,Arial,sans-serif;cursor:pointer;}' +
-  '.link:hover{color:#242128;text-decoration:underline;}' +
+  '.link{background:none;border:0;padding:0;color:rgba(22,24,29,.62);font:600 13px Roboto,Arial,sans-serif;cursor:pointer;}' +
+  '.link:hover{color:#16181d;text-decoration:underline;}' +
   // Stepper
-  '.steps{display:flex;gap:8px;margin:20px 0 22px;padding:0;list-style:none;}' +
-  '.step{flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#f4f4f6;min-width:0;}' +
-  '.step.done{cursor:pointer;}.step.done:hover{background:#ebebef;}' +
-  '.step.now{background:#fff;box-shadow:inset 0 0 0 2px #ff0000;}' +
-  '.dot{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 13px Roboto,Arial,sans-serif;background:#d9d9de;color:#fff;}' +
-  '.step.done .dot{background:#231f20;}.step.now .dot{background:#ff0000;}' +
+  '.steps{display:flex;gap:6px;margin:18px 0 22px;padding:0;list-style:none;}' +
+  '.step{flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:4px;background:#f4f4f2;min-width:0;}' +
+  '.step.done{cursor:pointer;}.step.done:hover{background:#eaeae7;}' +
+  '.step.now{background:#fff;box-shadow:inset 0 0 0 1px #16181d,inset 0 -3px 0 #ff0000;}' +
+  '.dot{flex:none;width:26px;height:26px;border-radius:3px;display:grid;place-items:center;font:700 13px Roboto,Arial,sans-serif;background:#d6d5d1;color:#fff;}' +
+  '.step.done .dot{background:#16181d;}.step.now .dot{background:#ff0000;}' +
   '.slabel{display:flex;flex-direction:column;min-width:0;}' +
-  '.sname{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a8a94;}' +
-  '.sval{font-size:14px;font-weight:600;color:#242128;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
-  '.step.now .sname{color:#ff0000;}' +
+  '.sname{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(22,24,29,.62);}' +
+  '.sval{font-size:14px;font-weight:700;color:#16181d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+  '.step.now .sname{color:#d00000;}' +
   // Question + tiles
   '.qrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;}' +
   '.q{margin:0;font-size:16px;font-weight:700;}' +
-  '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;}' +
-  '.tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-height:84px;padding:14px 16px;border:1.5px solid #dcdce2;border-radius:10px;background:#fff;color:#242128;text-align:left;cursor:pointer;' +
-  'font-family:Roboto,Arial,sans-serif;transition:border-color .12s,box-shadow .12s,transform .12s;}' +
-  '.tile:hover{border-color:#ff0000;box-shadow:0 4px 14px rgba(255,0,0,.12);transform:translateY(-1px);}' +
-  '.tile:active{transform:translateY(0);}' +
-  '.tile:focus-visible{outline:3px solid rgba(255,0,0,.35);outline-offset:2px;}' +
-  '.tname{font-size:17px;font-weight:700;line-height:1.2;}' +
-  '.tsub{font-size:12.5px;color:#6b6b76;line-height:1.3;}' +
-  '.ticon{width:26px;height:26px;color:#231f20;margin-bottom:2px;}' +
+  '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;}' +
+  '.tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;min-height:84px;padding:14px 16px;border:1px solid rgba(0,0,0,.14);border-radius:4px;background:#fff;color:#16181d;text-align:left;cursor:pointer;' +
+  'font-family:Roboto,Arial,sans-serif;transition:background .12s,border-color .12s;}' +
+  '.tile:hover{background:#f4f4f2;border-color:#16181d;}' +
+  '.tile:active{transform:scale(.99);}' +
+  '.tile:focus-visible{outline:2px solid #ff0000;outline-offset:2px;}' +
+  '.tname{font-family:' + DISPLAY_FONT + ';font-size:21px;font-weight:400;line-height:1.05;letter-spacing:.02em;text-transform:uppercase;}' +
+  '.tsub{font-size:12.5px;color:rgba(22,24,29,.66);line-height:1.3;}' +
+  '.ticon{width:26px;height:26px;color:#ff0000;margin-bottom:2px;}' +
   '.tile.wide{grid-column:1/-1;min-height:56px;}' +
   '.tile.plain{min-height:64px;}' +
   // Same Day Sale switch
   '.switch{display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:600;cursor:pointer;user-select:none;}' +
   '.switch input{position:absolute;opacity:0;pointer-events:none;}' +
-  '.track{position:relative;width:40px;height:22px;border-radius:11px;background:#d9d9de;transition:background .15s;}' +
+  '.track{position:relative;width:40px;height:22px;border-radius:11px;background:#d6d5d1;transition:background .15s;}' +
   '.track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s;}' +
   '.switch input:checked+.track{background:#ff0000;}.switch input:checked+.track::after{transform:translateX(18px);}' +
-  '.switch input:focus-visible+.track{outline:3px solid rgba(255,0,0,.35);outline-offset:2px;}' +
+  '.switch input:focus-visible+.track{outline:2px solid #16181d;outline-offset:2px;}' +
   // Collapsed "Plan: X  Change plan" bar
   '.current{display:flex;flex-direction:column;gap:2px;}' +
-  '.clabel{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a8a94;}' +
-  '.cname{font-size:18px;font-weight:700;}' +
-  '.btn{border:0;border-radius:8px;background:#231f20;color:#fff;padding:10px 18px;font:600 14px Roboto,Arial,sans-serif;cursor:pointer;}' +
+  '.clabel{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(22,24,29,.62);}' +
+  '.cname{font-family:' + DISPLAY_FONT + ';font-size:22px;font-weight:400;line-height:1.05;text-transform:uppercase;}' +
+  '.btn{border:0;border-radius:4px;background:#16181d;color:#fff;padding:10px 18px;font:400 17px ' + DISPLAY_FONT + ';letter-spacing:.03em;text-transform:uppercase;cursor:pointer;}' +
   '.btn:hover{background:#000;}' +
   '.btn.primary{background:#ff0000;}.btn.primary:hover{background:#cc0000;}' +
-  '.card.compact{padding:18px 22px;}' +
+  '.btn:focus-visible{outline:2px solid #ff0000;outline-offset:2px;}' +
+  '.card.compact{padding:18px 22px;}.card.compact .top{border-bottom:0;padding-bottom:0;align-items:center;}' +
   '.busy{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600;padding:10px 0;}' +
   '.spin{width:20px;height:20px;border-radius:50%;border:3px solid #eee;border-top-color:#ff0000;animation:spin .8s linear infinite;}' +
   '@keyframes spin{to{transform:rotate(360deg);}}'
@@ -1284,25 +1338,25 @@ const PT_BILLING_TAB = 5
 const PT_FOCUS_CSS = 'html.wcs-pt-focus .bodyContainer > :not([data-wcs-pt-picker]){display:none !important;}'
 
 const PT_PICKER_CSS = PLAN_PICKER_CSS +
-  '.search{width:100%;padding:12px 14px;border:1.5px solid #dcdce2;border-radius:10px;font:500 15px Roboto,Arial,sans-serif;color:#242128;outline:none;margin-bottom:10px;}' +
-  '.search:focus{border-color:#ff0000;box-shadow:0 0 0 3px rgba(255,0,0,.12);}' +
+  '.search{width:100%;padding:12px 14px;border:1px solid rgba(0,0,0,.2);border-radius:4px;font:500 15px Roboto,Arial,sans-serif;color:#16181d;outline:none;margin-bottom:10px;}' +
+  '.search:focus{border-color:#16181d;box-shadow:inset 0 -2px 0 #ff0000;}' +
   '.results{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;}' +
-  '.result{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1.5px solid #dcdce2;border-radius:10px;background:#fff;color:#242128;font:600 15px Roboto,Arial,sans-serif;text-align:left;cursor:pointer;}' +
-  '.result:hover,.result.hi{border-color:#ff0000;}' +
+  '.result{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid rgba(0,0,0,.14);border-radius:4px;background:#fff;color:#16181d;font:600 15px Roboto,Arial,sans-serif;text-align:left;cursor:pointer;}' +
+  '.result:hover,.result.hi{background:#f4f4f2;border-color:#16181d;}' +
   '.result.same{border-style:dashed;}' +
-  '.note{font-size:13px;color:#6b6b76;margin:6px 0 0;}' +
+  '.note{font-size:13px;color:rgba(22,24,29,.66);margin:6px 0 0;}' +
   '.err{font-size:13px;color:#c00;margin:8px 0 0;font-weight:600;}' +
   '.sum{display:flex;gap:28px;flex-wrap:wrap;}' +
   '.sum .current{min-width:0;}' +
   '.btns{display:flex;gap:8px;flex-wrap:wrap;}' +
-  '.who{margin:6px 0 0;font-size:15px;color:#6b6b76;}.who b{color:#242128;}' +
-  '.alert{margin:18px 0 0;padding:16px 18px;border-radius:10px;background:#fff1f1;border:1.5px solid #ff0000;}' +
-  '.alert h4{margin:0 0 6px;font-size:16px;color:#c00;}.alert p{margin:0 0 12px;font-size:14px;line-height:1.45;}' +
-  '.summary{display:flex;flex-direction:column;margin:18px 0 0;border:1.5px solid #e6e6ea;border-radius:10px;overflow:hidden;}' +
-  '.srow{display:flex;align-items:center;gap:16px;padding:12px 16px;border-top:1px solid #eeeef1;}.srow:first-child{border-top:0;}' +
-  '.slab{width:120px;flex:none;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a8a94;}' +
+  '.who{margin:6px 0 0;font-size:15px;color:rgba(22,24,29,.66);}.who b{color:#16181d;}' +
+  '.alert{margin:18px 0 0;padding:16px 18px;border-radius:4px;background:#fff1f1;border:1px solid #ff0000;box-shadow:inset 3px 0 0 #ff0000;}' +
+  '.alert h4{margin:0 0 6px;font-family:' + DISPLAY_FONT + ';font-weight:400;font-size:20px;text-transform:uppercase;color:#c00;}.alert p{margin:0 0 12px;font-size:14px;line-height:1.45;}' +
+  '.summary{display:flex;flex-direction:column;margin:18px 0 0;border:1px solid rgba(0,0,0,.14);border-radius:4px;overflow:hidden;}' +
+  '.srow{display:flex;align-items:center;gap:16px;padding:12px 16px;border-top:1px solid rgba(0,0,0,.08);}.srow:first-child{border-top:0;}' +
+  '.slab{width:120px;flex:none;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(22,24,29,.62);}' +
   '.sv{flex:1;font-size:16px;font-weight:700;}.sv.none{color:#c00;font-weight:600;}' +
-  '.edit{background:none;border:0;color:#ff0000;font:600 13px Roboto,Arial,sans-serif;cursor:pointer;padding:4px 0;}.edit:hover{text-decoration:underline;}' +
+  '.edit{background:none;border:0;color:#d00000;font:700 13px Roboto,Arial,sans-serif;cursor:pointer;padding:4px 0;}.edit:hover{text-decoration:underline;}' +
   '.ready{margin:14px 0 0;font-size:14px;font-weight:600;color:#1a7f37;}'
 
 // The wizard opened from a member page keeps the member page's URL
@@ -1343,8 +1397,18 @@ function updateSellPtButton() {
   btn.className = 'button-theme-bootstrap button-secondary button-medium margin-left-8px'
   btn.textContent = 'Sell PT'
   btn.title = 'Sell a personal training package or recurring service to this member'
-  // WCS red with white text (Justin), on ABC's own button shape.
+  // WCS red with white text (Justin), on ABC's own button row, in the
+  // portal's WCS look: display face, uppercase, near-square corners.
   // ABC's button theme sets its own colours, so these must be !important.
+  ensureDisplayFont(doc)
+  btn.style.setProperty('font-family', DISPLAY_FONT, 'important')
+  btn.style.setProperty('font-size', '17px', 'important')
+  btn.style.setProperty('font-weight', '400', 'important')
+  btn.style.setProperty('letter-spacing', '.03em', 'important')
+  btn.style.setProperty('text-transform', 'uppercase', 'important')
+  btn.style.setProperty('font-style', 'normal', 'important')
+  btn.style.setProperty('font-synthesis', 'none', 'important')
+  btn.style.setProperty('border-radius', '4px', 'important')
   const paint = (bg) => {
     btn.style.setProperty('background', bg, 'important')
     btn.style.setProperty('border-color', bg, 'important')

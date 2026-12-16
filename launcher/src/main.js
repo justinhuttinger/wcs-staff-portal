@@ -432,9 +432,16 @@ app.on('ready', async () => {
 
   // Force-update polling — relaunches the kiosk if its version drops below
   // the min_launcher_version pinned via the admin panel. That pin is a Portal
-  // version number, so the ABC-only app (own version line) skips it.
-  if (!IS_ABC_ONLY) {
-    versionCheck.setLogger(log)
+  // version number, so the ABC-only app has its own pin (min_abc_version,
+  // read with no sign-in) and installs the newest build when below it.
+  versionCheck.setLogger(log)
+  if (IS_ABC_ONLY) {
+    versionCheck.start({
+      path: '/launcher/abc-version',
+      intervalMs: 5 * 60 * 1000,
+      onBelow: () => silentUpdater.forceUpdate(),
+    })
+  } else {
     versionCheck.start()
   }
 

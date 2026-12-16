@@ -452,6 +452,43 @@ router.put('/launcher-version', requireRole('admin'), async (req, res) => {
   }
 })
 
+// --- WCS ABC version pinning ---
+// The ABC-only app has its own version line (0.0.x), so it gets its own pin.
+// The app reads it from the open GET /launcher/abc-version; these two are for
+// the admin page.
+const VERSION_RE = /^\d+\.\d+\.\d+$/
+
+router.get('/abc-version', async (req, res) => {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from('app_config').select('value').eq('key', 'min_abc_version').maybeSingle()
+    if (error) throw error
+    res.json({ min_version: data?.value || null })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// PUT /config/abc-version — admin only. Sets min_abc_version.
+router.put('/abc-version', requireRole('admin'), async (req, res) => {
+  try {
+    const { min_version } = req.body || {}
+    if (typeof min_version !== 'string' || !VERSION_RE.test(min_version.trim())) {
+      return res.status(400).json({ error: 'min_version like 0.0.29 required' })
+    }
+    const { error } = await supabaseAdmin
+      .from('app_config')
+      .upsert(
+        { key: 'min_abc_version', value: min_version.trim(), updated_at: new Date().toISOString() },
+        { onConflict: 'key' },
+      )
+    if (error) throw error
+    res.json({ min_version: min_version.trim() })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 // --- Portal force-refresh broadcast ---
 // Bumps a timestamp in app_config that every open portal tab polls. When the
 // stored timestamp is newer than the tab's own load time, the portal hard
