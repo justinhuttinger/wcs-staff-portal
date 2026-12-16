@@ -50,7 +50,7 @@ export default function ShellHome({ theme, user, tiles, navigate, onLogout, show
       <header className="mh-top">
         <span className="mh-eyebrow">{dateLine}{location ? ` · ${location}` : ''}</span>
         <button type="button" className="mh-avatar" onClick={() => (availableInstances(staff).length > 1 ? setPicking(true) : onLogout())}
-          aria-label={availableInstances(staff).length > 1 ? 'Account' : 'Log out'} title={availableInstances(staff).length > 1 ? 'Switch portal or sign out' : 'Log out'}>
+          aria-label={availableInstances(staff).length > 1 ? 'Account' : 'Log out'} title={availableInstances(staff).length > 1 ? 'Instance or sign out' : 'Log out'}>
           {initials(staff.display_name || staff.first_name)}
         </button>
       </header>

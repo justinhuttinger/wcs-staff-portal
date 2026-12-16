@@ -51,6 +51,9 @@ import { getTheme, THEME_EVENT, usesTopNav } from '../lib/theme'
 import { hydrateUiPrefs, startUiPrefsSync } from '../lib/uiPrefs'
 import { invalidate as invalidateApiCache } from '../lib/apiCache'
 import { LOCATION_BACKGROUNDS } from '../config/locations'
+import { availableInstances, readInstance } from '../config/instances'
+import { INSTANCE_EVENT } from '../components/InstancePicker'
+import MobileMarketingApp from './marketing/MobileMarketingApp'
 
 // Icons for bottom tab bar (Heroicons outline)
 function HomeIcon({ active }) {
@@ -126,6 +129,18 @@ export default function MobileApp({ onReady }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [route, setRoute] = useState(window.location.hash.slice(1) || 'home')
+  // Which instance this phone is on. Both live inside this app: picking one
+  // in the Instance screen saves it and fires INSTANCE_EVENT, which lands here.
+  const [instance, setInstance] = useState(readInstance)
+  useEffect(() => {
+    const on = (e) => {
+      setInstance(e.detail || readInstance())
+      setRoute(window.location.hash.slice(1) || 'home')
+      document.querySelector('.b-main')?.scrollTo?.(0, 0)
+    }
+    window.addEventListener(INSTANCE_EVENT, on)
+    return () => window.removeEventListener(INSTANCE_EVENT, on)
+  }, [])
 
   // Appearance is DESKTOP'S TO SET AND MOBILE'S TO FOLLOW. The theme lives per
   // user on the server (user_ui_preferences.prefs), so hydrating it here is the
@@ -308,6 +323,10 @@ export default function MobileApp({ onReady }) {
         </div>
       </div>
     )
+  }
+
+  if (instance === 'marketing' && availableInstances(user?.staff).some(i => i.key === 'marketing')) {
+    return <MobileMarketingApp user={user} theme={theme} onLogout={handleLogout} />
   }
 
   const activeTab = getActiveTab(route)

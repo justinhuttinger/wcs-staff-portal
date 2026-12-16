@@ -151,7 +151,7 @@ export function clubName(meta, slug) {
   return meta?.clubs?.find(c => c.slug === slug)?.name || slug
 }
 
-export function Modal({ title, onClose, children, wide }) {
+export function Modal({ title, onClose, children, wide, xwide }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -159,7 +159,7 @@ export function Modal({ title, onClose, children, wide }) {
   }, [onClose])
   return createPortal(
     <div className="fixed inset-0 z-[150] bg-black/40 flex items-start justify-center p-4 overflow-y-auto" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className={`${cardCls} w-full ${wide ? 'max-w-3xl' : 'max-w-xl'} my-8 shadow-2xl`}>
+      <div className={`${cardCls} w-full ${xwide ? 'max-w-5xl' : wide ? 'max-w-3xl' : 'max-w-xl'} my-8 shadow-2xl`}>
         <div className="flex items-center justify-between px-5 py-3 border-b border-border">
           <h3 className="text-base font-bold text-text-primary">{title}</h3>
           <button type="button" onClick={onClose} className="text-text-muted hover:text-text-primary text-xl leading-none" aria-label="Close">×</button>

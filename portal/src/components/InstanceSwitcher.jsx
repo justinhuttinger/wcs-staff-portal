@@ -30,7 +30,7 @@ export default function InstanceSwitcher({ staff, current, onChange, variant = '
         onClick={() => setOpen(o => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Switch portal"
+        title="Switch instance"
         className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${btnCls}`}
       >
         <span className={`w-2 h-2 rounded-full ${active.key === 'marketing' ? 'bg-violet-500' : 'bg-wcs-red'}`} aria-hidden="true" />
@@ -41,7 +41,7 @@ export default function InstanceSwitcher({ staff, current, onChange, variant = '
       </button>
       {open && (
         <div role="menu" className="absolute right-0 mt-2 w-60 z-[200] rounded-xl border border-border bg-surface shadow-[0_12px_40px_rgba(0,0,0,0.18)] p-1.5">
-          <p className="px-2.5 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-[0.8px] text-text-muted">Switch portal</p>
+          <p className="px-2.5 pt-1.5 pb-1 text-[10px] font-bold uppercase tracking-[0.8px] text-text-muted">Instance</p>
           {list.map(i => (
             <button
               key={i.key}

@@ -31,8 +31,11 @@ async function fetchInsights(dimension, numOfDays = 1) {
 
 // Save today's snapshots that are missing. Returns what was pulled.
 let running = null
+let lastAttempt = 0
+let lastResult = null
 function pullToday({ force = false } = {}) {
   if (running) return running
+  lastAttempt = Date.now()
   running = (async () => {
     const day = pacificDate()
     const { data: have, error } = await supabaseAdmin.from(TABLE).select('dimension').eq('day', day)
@@ -52,10 +55,26 @@ function pullToday({ force = false } = {}) {
         if (e.status === 429 || e.status === 412) break
       }
     }
-    return { day, pulled, errors }
+    lastResult = { day, pulled, errors, at: new Date().toISOString() }
+    if (errors.length) console.warn('[clarity] pull problems:', errors.join('; '))
+    return lastResult
   })().finally(() => { running = null })
   return running
 }
+
+// Called when someone opens the report: if today's totals aren't saved yet,
+// save them now (at most once every 30 minutes, to spare Clarity's 10 a day).
+async function ensureToday() {
+  if (!ready()) return null
+  if (running) return running.catch(() => null)
+  const day = pacificDate()
+  const { data } = await supabaseAdmin.from(TABLE).select('day').eq('day', day).eq('dimension', '').limit(1)
+  if (data?.length) return null
+  if (Date.now() - lastAttempt < 30 * 60 * 1000) return null
+  return pullToday().catch(e => { lastResult = { day, pulled: [], errors: [e.message], at: new Date().toISOString() }; return lastResult })
+}
+
+const lastPull = () => lastResult
 
 async function snapshots(start, end) {
   const { data, error } = await supabaseAdmin.from(TABLE).select('day, dimension, payload, pulled_at')
@@ -79,4 +98,4 @@ function start() {
   console.log('[clarity] scheduled — nightly 11:40pm PT')
 }
 
-module.exports = { ready, fetchInsights, pullToday, snapshots, firstDay, start, pacificDate }
+module.exports = { ready, fetchInsights, pullToday, ensureToday, lastPull, snapshots, firstDay, start, pacificDate }
