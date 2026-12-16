@@ -118,6 +118,20 @@ router.post('/redeem', async (req, res) => {
   }
 })
 
+// GET /abc-version (open) — the minimum WCS ABC version an admin has pinned
+// (Admin > Launcher version). WCS ABC has no sign-in, so it reads this with
+// no token; below it, the app installs the newest build straight away.
+router.get('/abc-version', async (req, res) => {
+  try {
+    const { data, error } = await supabaseAdmin
+      .from('app_config').select('value').eq('key', 'min_abc_version').maybeSingle()
+    if (error) throw error
+    res.json({ min_version: data?.value || null })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
 // --- Admin -------------------------------------------------------------------
 
 router.use(authenticate)

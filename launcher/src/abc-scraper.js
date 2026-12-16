@@ -422,7 +422,8 @@ function ensureDisplayFont(doc) {
     doc.__wcsFont = true
     if (displayFontBytes === undefined) displayFontBytes = ipcRenderer.sendSync('wcs-display-font') || null
     if (!displayFontBytes) return
-    const face = new doc.defaultView.FontFace('WCS Prohibition', displayFontBytes)
+    // Regular, upright Prohibition only: no italic or oblique (Justin, 2026-12-16).
+    const face = new doc.defaultView.FontFace('WCS Prohibition', displayFontBytes, { style: 'normal' })
     doc.fonts.add(face)
     face.load().catch((err) => console.log('[WCS font] load failed in ' + doc.location.pathname + ': ' + err))
   } catch (e) { console.log('[WCS font] error: ' + e.message) }
@@ -505,6 +506,7 @@ function ensureToolbar() {
          outside and beats a :host rule, which is why Actions kept ABC's font.
          The portal's WCS look (2026-12-16): ink, white, one red, near-square
          edges, hairlines, red line icons. */
+      .bar,.bar *{font-style:normal;font-synthesis:none}
       .bar{display:flex;flex-direction:column;align-items:flex-end;gap:8px;
         font:400 20px ${DISPLAY_FONT};letter-spacing:.03em;color:#16181d}
       .actions{display:none;flex-direction:column;min-width:230px;background:#fff;
@@ -665,6 +667,7 @@ function updateClubHomeButtons() {
     // The portal's WCS look (Justin, 2026-12-16): white tiles, hairline
     // border, red line icon in a grey square, display-font label; the one
     // primary tile (Book Day One) is ink with a red icon square.
+    '.panel,.panel *{font-style:normal;font-synthesis:none;}' +
     '.panel{box-sizing:border-box;height:100%;overflow-y:auto;background:#fff;border-radius:inherit;padding:20px 24px;display:flex;flex-direction:column;gap:14px;font-family:' + DISPLAY_FONT + ';}' +
     '.title{margin:0;padding-bottom:8px;border-bottom:2px solid #16181d;font-size:24px;font-weight:400;line-height:1;letter-spacing:.04em;color:#16181d;}' +
     '.grid{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:78px;gap:10px;align-content:start;}' +
@@ -919,55 +922,60 @@ function fireAbcChange(doc, el, skipInline) {
   }
 }
 
+// The portal's WCS look (Justin, 2026-12-16), shared by the plan picker and
+// the PT picker: ink, white, one red, near-square edges, hairlines, the
+// display face for titles and choices. No lift on hover: tiles invert to the
+// grey band with an ink edge, the way the portal's tool tiles do.
 const PLAN_PICKER_CSS =
-  ':host{display:block;font-family:Roboto,Arial,sans-serif;color:#242128;}' +
-  '*{box-sizing:border-box;}' +
-  '.card{background:#fff;border-radius:12px;padding:24px 28px 26px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 4px 16px rgba(0,0,0,.05);}' +
-  '.top{display:flex;align-items:center;justify-content:space-between;gap:12px;}' +
-  '.title{margin:0;font-family:' + DISPLAY_FONT + ';font-size:28px;font-weight:400;line-height:1;letter-spacing:.02em;text-transform:uppercase;}' +
+  ':host{display:block;font-family:Roboto,Arial,sans-serif;color:#16181d;}' +
+  '*{box-sizing:border-box;font-style:normal;font-synthesis:none;}' +
+  '.card{background:#fff;border:1px solid rgba(0,0,0,.12);border-radius:4px;padding:24px 28px 26px;margin-bottom:16px;}' +
+  '.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding-bottom:10px;border-bottom:2px solid #16181d;}' +
+  '.title{margin:0;font-family:' + DISPLAY_FONT + ';font-size:30px;font-weight:400;line-height:1;letter-spacing:.02em;text-transform:uppercase;}' +
   '.links{display:flex;gap:18px;}' +
-  '.link{background:none;border:0;padding:0;color:#6b6b76;font:500 13px Roboto,Arial,sans-serif;cursor:pointer;}' +
-  '.link:hover{color:#242128;text-decoration:underline;}' +
+  '.link{background:none;border:0;padding:0;color:rgba(22,24,29,.62);font:600 13px Roboto,Arial,sans-serif;cursor:pointer;}' +
+  '.link:hover{color:#16181d;text-decoration:underline;}' +
   // Stepper
-  '.steps{display:flex;gap:8px;margin:20px 0 22px;padding:0;list-style:none;}' +
-  '.step{flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#f4f4f6;min-width:0;}' +
-  '.step.done{cursor:pointer;}.step.done:hover{background:#ebebef;}' +
-  '.step.now{background:#fff;box-shadow:inset 0 0 0 2px #ff0000;}' +
-  '.dot{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 13px Roboto,Arial,sans-serif;background:#d9d9de;color:#fff;}' +
-  '.step.done .dot{background:#231f20;}.step.now .dot{background:#ff0000;}' +
+  '.steps{display:flex;gap:6px;margin:18px 0 22px;padding:0;list-style:none;}' +
+  '.step{flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:4px;background:#f4f4f2;min-width:0;}' +
+  '.step.done{cursor:pointer;}.step.done:hover{background:#eaeae7;}' +
+  '.step.now{background:#fff;box-shadow:inset 0 0 0 1px #16181d,inset 0 -3px 0 #ff0000;}' +
+  '.dot{flex:none;width:26px;height:26px;border-radius:3px;display:grid;place-items:center;font:700 13px Roboto,Arial,sans-serif;background:#d6d5d1;color:#fff;}' +
+  '.step.done .dot{background:#16181d;}.step.now .dot{background:#ff0000;}' +
   '.slabel{display:flex;flex-direction:column;min-width:0;}' +
-  '.sname{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a8a94;}' +
-  '.sval{font-size:14px;font-weight:600;color:#242128;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
-  '.step.now .sname{color:#ff0000;}' +
+  '.sname{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(22,24,29,.62);}' +
+  '.sval{font-size:14px;font-weight:700;color:#16181d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+  '.step.now .sname{color:#d00000;}' +
   // Question + tiles
   '.qrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;}' +
   '.q{margin:0;font-size:16px;font-weight:700;}' +
-  '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;}' +
-  '.tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;min-height:84px;padding:14px 16px;border:1.5px solid #dcdce2;border-radius:10px;background:#fff;color:#242128;text-align:left;cursor:pointer;' +
-  'font-family:Roboto,Arial,sans-serif;transition:border-color .12s,box-shadow .12s,transform .12s;}' +
-  '.tile:hover{border-color:#ff0000;box-shadow:0 4px 14px rgba(255,0,0,.12);transform:translateY(-1px);}' +
-  '.tile:active{transform:translateY(0);}' +
-  '.tile:focus-visible{outline:3px solid rgba(255,0,0,.35);outline-offset:2px;}' +
-  '.tname{font-size:17px;font-weight:700;line-height:1.2;}' +
-  '.tsub{font-size:12.5px;color:#6b6b76;line-height:1.3;}' +
-  '.ticon{width:26px;height:26px;color:#231f20;margin-bottom:2px;}' +
+  '.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;}' +
+  '.tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;min-height:84px;padding:14px 16px;border:1px solid rgba(0,0,0,.14);border-radius:4px;background:#fff;color:#16181d;text-align:left;cursor:pointer;' +
+  'font-family:Roboto,Arial,sans-serif;transition:background .12s,border-color .12s;}' +
+  '.tile:hover{background:#f4f4f2;border-color:#16181d;}' +
+  '.tile:active{transform:scale(.99);}' +
+  '.tile:focus-visible{outline:2px solid #ff0000;outline-offset:2px;}' +
+  '.tname{font-family:' + DISPLAY_FONT + ';font-size:21px;font-weight:400;line-height:1.05;letter-spacing:.02em;text-transform:uppercase;}' +
+  '.tsub{font-size:12.5px;color:rgba(22,24,29,.66);line-height:1.3;}' +
+  '.ticon{width:26px;height:26px;color:#ff0000;margin-bottom:2px;}' +
   '.tile.wide{grid-column:1/-1;min-height:56px;}' +
   '.tile.plain{min-height:64px;}' +
   // Same Day Sale switch
   '.switch{display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:600;cursor:pointer;user-select:none;}' +
   '.switch input{position:absolute;opacity:0;pointer-events:none;}' +
-  '.track{position:relative;width:40px;height:22px;border-radius:11px;background:#d9d9de;transition:background .15s;}' +
+  '.track{position:relative;width:40px;height:22px;border-radius:11px;background:#d6d5d1;transition:background .15s;}' +
   '.track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s;}' +
   '.switch input:checked+.track{background:#ff0000;}.switch input:checked+.track::after{transform:translateX(18px);}' +
-  '.switch input:focus-visible+.track{outline:3px solid rgba(255,0,0,.35);outline-offset:2px;}' +
+  '.switch input:focus-visible+.track{outline:2px solid #16181d;outline-offset:2px;}' +
   // Collapsed "Plan: X  Change plan" bar
   '.current{display:flex;flex-direction:column;gap:2px;}' +
-  '.clabel{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a8a94;}' +
-  '.cname{font-size:18px;font-weight:700;}' +
-  '.btn{border:0;border-radius:8px;background:#231f20;color:#fff;padding:10px 18px;font:600 14px Roboto,Arial,sans-serif;cursor:pointer;}' +
+  '.clabel{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(22,24,29,.62);}' +
+  '.cname{font-family:' + DISPLAY_FONT + ';font-size:22px;font-weight:400;line-height:1.05;text-transform:uppercase;}' +
+  '.btn{border:0;border-radius:4px;background:#16181d;color:#fff;padding:10px 18px;font:400 17px ' + DISPLAY_FONT + ';letter-spacing:.03em;text-transform:uppercase;cursor:pointer;}' +
   '.btn:hover{background:#000;}' +
   '.btn.primary{background:#ff0000;}.btn.primary:hover{background:#cc0000;}' +
-  '.card.compact{padding:18px 22px;}' +
+  '.btn:focus-visible{outline:2px solid #ff0000;outline-offset:2px;}' +
+  '.card.compact{padding:18px 22px;}.card.compact .top{border-bottom:0;padding-bottom:0;align-items:center;}' +
   '.busy{display:flex;align-items:center;gap:12px;font-size:15px;font-weight:600;padding:10px 0;}' +
   '.spin{width:20px;height:20px;border-radius:50%;border:3px solid #eee;border-top-color:#ff0000;animation:spin .8s linear infinite;}' +
   '@keyframes spin{to{transform:rotate(360deg);}}'
@@ -1330,25 +1338,25 @@ const PT_BILLING_TAB = 5
 const PT_FOCUS_CSS = 'html.wcs-pt-focus .bodyContainer > :not([data-wcs-pt-picker]){display:none !important;}'
 
 const PT_PICKER_CSS = PLAN_PICKER_CSS +
-  '.search{width:100%;padding:12px 14px;border:1.5px solid #dcdce2;border-radius:10px;font:500 15px Roboto,Arial,sans-serif;color:#242128;outline:none;margin-bottom:10px;}' +
-  '.search:focus{border-color:#ff0000;box-shadow:0 0 0 3px rgba(255,0,0,.12);}' +
+  '.search{width:100%;padding:12px 14px;border:1px solid rgba(0,0,0,.2);border-radius:4px;font:500 15px Roboto,Arial,sans-serif;color:#16181d;outline:none;margin-bottom:10px;}' +
+  '.search:focus{border-color:#16181d;box-shadow:inset 0 -2px 0 #ff0000;}' +
   '.results{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;}' +
-  '.result{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1.5px solid #dcdce2;border-radius:10px;background:#fff;color:#242128;font:600 15px Roboto,Arial,sans-serif;text-align:left;cursor:pointer;}' +
-  '.result:hover,.result.hi{border-color:#ff0000;}' +
+  '.result{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border:1px solid rgba(0,0,0,.14);border-radius:4px;background:#fff;color:#16181d;font:600 15px Roboto,Arial,sans-serif;text-align:left;cursor:pointer;}' +
+  '.result:hover,.result.hi{background:#f4f4f2;border-color:#16181d;}' +
   '.result.same{border-style:dashed;}' +
-  '.note{font-size:13px;color:#6b6b76;margin:6px 0 0;}' +
+  '.note{font-size:13px;color:rgba(22,24,29,.66);margin:6px 0 0;}' +
   '.err{font-size:13px;color:#c00;margin:8px 0 0;font-weight:600;}' +
   '.sum{display:flex;gap:28px;flex-wrap:wrap;}' +
   '.sum .current{min-width:0;}' +
   '.btns{display:flex;gap:8px;flex-wrap:wrap;}' +
-  '.who{margin:6px 0 0;font-size:15px;color:#6b6b76;}.who b{color:#242128;}' +
-  '.alert{margin:18px 0 0;padding:16px 18px;border-radius:10px;background:#fff1f1;border:1.5px solid #ff0000;}' +
-  '.alert h4{margin:0 0 6px;font-size:16px;color:#c00;}.alert p{margin:0 0 12px;font-size:14px;line-height:1.45;}' +
-  '.summary{display:flex;flex-direction:column;margin:18px 0 0;border:1.5px solid #e6e6ea;border-radius:10px;overflow:hidden;}' +
-  '.srow{display:flex;align-items:center;gap:16px;padding:12px 16px;border-top:1px solid #eeeef1;}.srow:first-child{border-top:0;}' +
-  '.slab{width:120px;flex:none;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a8a94;}' +
+  '.who{margin:6px 0 0;font-size:15px;color:rgba(22,24,29,.66);}.who b{color:#16181d;}' +
+  '.alert{margin:18px 0 0;padding:16px 18px;border-radius:4px;background:#fff1f1;border:1px solid #ff0000;box-shadow:inset 3px 0 0 #ff0000;}' +
+  '.alert h4{margin:0 0 6px;font-family:' + DISPLAY_FONT + ';font-weight:400;font-size:20px;text-transform:uppercase;color:#c00;}.alert p{margin:0 0 12px;font-size:14px;line-height:1.45;}' +
+  '.summary{display:flex;flex-direction:column;margin:18px 0 0;border:1px solid rgba(0,0,0,.14);border-radius:4px;overflow:hidden;}' +
+  '.srow{display:flex;align-items:center;gap:16px;padding:12px 16px;border-top:1px solid rgba(0,0,0,.08);}.srow:first-child{border-top:0;}' +
+  '.slab{width:120px;flex:none;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgba(22,24,29,.62);}' +
   '.sv{flex:1;font-size:16px;font-weight:700;}.sv.none{color:#c00;font-weight:600;}' +
-  '.edit{background:none;border:0;color:#ff0000;font:600 13px Roboto,Arial,sans-serif;cursor:pointer;padding:4px 0;}.edit:hover{text-decoration:underline;}' +
+  '.edit{background:none;border:0;color:#d00000;font:700 13px Roboto,Arial,sans-serif;cursor:pointer;padding:4px 0;}.edit:hover{text-decoration:underline;}' +
   '.ready{margin:14px 0 0;font-size:14px;font-weight:600;color:#1a7f37;}'
 
 // The wizard opened from a member page keeps the member page's URL
@@ -1389,8 +1397,18 @@ function updateSellPtButton() {
   btn.className = 'button-theme-bootstrap button-secondary button-medium margin-left-8px'
   btn.textContent = 'Sell PT'
   btn.title = 'Sell a personal training package or recurring service to this member'
-  // WCS red with white text (Justin), on ABC's own button shape.
+  // WCS red with white text (Justin), on ABC's own button row, in the
+  // portal's WCS look: display face, uppercase, near-square corners.
   // ABC's button theme sets its own colours, so these must be !important.
+  ensureDisplayFont(doc)
+  btn.style.setProperty('font-family', DISPLAY_FONT, 'important')
+  btn.style.setProperty('font-size', '17px', 'important')
+  btn.style.setProperty('font-weight', '400', 'important')
+  btn.style.setProperty('letter-spacing', '.03em', 'important')
+  btn.style.setProperty('text-transform', 'uppercase', 'important')
+  btn.style.setProperty('font-style', 'normal', 'important')
+  btn.style.setProperty('font-synthesis', 'none', 'important')
+  btn.style.setProperty('border-radius', '4px', 'important')
   const paint = (bg) => {
     btn.style.setProperty('background', bg, 'important')
     btn.style.setProperty('border-color', bg, 'important')

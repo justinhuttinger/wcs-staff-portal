@@ -7,6 +7,11 @@
 //
 // Pairs with the admin UI tile under Admin Panel > Technical that lets
 // an admin push a min_launcher_version value matching the latest release.
+//
+// WCS ABC passes its own options to start(): it reads its own pin from the
+// open /launcher/abc-version (it has no sign-in), checks every 5 minutes, and
+// hands a version below the pin to the silent updater to install straight
+// away, since a per-machine install can't update itself by relaunching.
 
 const { app } = require('electron')
 const { API_URL } = require('./config')
@@ -16,6 +21,8 @@ const FIRST_CHECK_DELAY_MS = 30 * 1000   // give the app a chance to boot
 
 let timer = null
 let log = () => {}
+// Overridden by start(opts) for WCS ABC.
+let opts = { path: '/config/launcher-version', onBelow: null }
 
 function setLogger(fn) { log = fn || (() => {}) }
 
@@ -34,7 +41,7 @@ function versionGte(a, b) {
 
 async function fetchMinVersion() {
   try {
-    const res = await fetch(API_URL + '/config/launcher-version', {
+    const res = await fetch(API_URL + opts.path, {
       headers: { 'Accept': 'application/json' },
     })
     if (!res.ok) return null
@@ -54,6 +61,11 @@ async function checkOnce() {
     log('[version-check] OK current=' + current + ' min=' + minVersion)
     return
   }
+  if (opts.onBelow) {
+    log('[version-check] FORCE UPDATE current=' + current + ' min=' + minVersion)
+    opts.onBelow(minVersion, current)
+    return
+  }
   log('[version-check] FORCE RELAUNCH current=' + current + ' min=' + minVersion)
   // Give electron-updater a beat to finish any in-flight download, then
   // relaunch. quitAndInstall would be ideal but only works when an update
@@ -65,10 +77,11 @@ async function checkOnce() {
   }, 2000)
 }
 
-function start() {
+function start(options) {
   if (timer) return
+  if (options) opts = { ...opts, ...options }
   setTimeout(() => { checkOnce() }, FIRST_CHECK_DELAY_MS)
-  timer = setInterval(checkOnce, POLL_INTERVAL_MS)
+  timer = setInterval(checkOnce, opts.intervalMs || POLL_INTERVAL_MS)
 }
 
 function stop() {
