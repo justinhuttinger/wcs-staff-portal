@@ -97,7 +97,7 @@ function Submit({ loading, children }) {
   )
 }
 
-// WCS hype video (2s-16s of "All Gym Hype Video"): 1080x1350 on desktop,
+// WCS hype video (3.1s-16s of "All Gym Hype Video"): 1080x1350 on desktop,
 // 720x1280 on phones. The Medford photo stays
 // underneath as the still: the video only loads after the page is up, fades in
 // once it is actually playing, and is skipped for reduced motion / Data Saver.
