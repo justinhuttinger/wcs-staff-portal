@@ -1,9 +1,8 @@
-// Club Home: the page ABC opens on. Copied from ABC's own help screenshots
-// (help.abcfinancial.com, Club Home): Club Announcements (top), Upcoming
-// Events and the Point of Sale featured-item grid (below), and the Member
-// Profile column for the last member checked in (or the one clicked in Club
-// Check In). Accent colours follow the club's theme in the copied screens.
-// Announcements, classes, trainers and appointments are invented.
+// Club Home: the page ABC opens on, laid out as the club's own Club Home
+// recordings show it: a grey page of white cards (Club Announcements across
+// the top, Upcoming Events and Point of Sale under it) and the Member Profile
+// column for the last member checked in (or the one clicked in Club Check In).
+// Announcements, classes, trainers, appointments and people are invented.
 import { useEffect, useMemo, useState } from 'react'
 import { fullName, money } from './people'
 import { Silhouette } from './icons'
@@ -11,7 +10,6 @@ import { Button, Modal } from './ui'
 import { memberServices } from './memberInfo'
 import { bookedCount, clockRange, eventsOn } from './schedule'
 
-const BLUE = '#0073BA'
 const GREEN = '#76B856'
 
 const I = {
@@ -27,6 +25,8 @@ const I = {
   alert: 'M10 3.5a4.5 4.5 0 0 0-4.5 4.5v3.5L4 14h12l-1.5-2.5V8A4.5 4.5 0 0 0 10 3.5zM8.5 16.5a1.5 1.5 0 0 0 3 0M15.5 2v4M13.5 4h4',
   note: 'M3.5 4h13v9.5H8L4.5 16.5V13.5h-1z',
   image: 'M4 4.5h12v11H4zM4 13l3.5-3.5 3 3 2-2 3.5 3.5M12.5 8a1 1 0 1 0 0-.01',
+  sliders: 'M3 6.5h8M15 6.5h2M3 13.5h2M9 13.5h8M13 4.5v4M7 11.5v4',
+  check: 'M4.5 10.5 8 14l7.5-8',
 }
 export function Ic({ n, size = 18, color = 'currentColor', sw = 1.4, style }) {
   return (
@@ -41,20 +41,32 @@ const Kebab = ({ onClick, label }) => (
   </button>
 )
 
-const dayStr = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Los_Angeles' }).toUpperCase()
-const addDays = (iso, n) => new Date(Date.parse(iso) + n * 86400000).toISOString()
 
-function seedAnnouncements(nowIso) {
-  return [
-    { id: 'a1', title: 'Holiday Hours', body: 'We close at 6 PM on Christmas Eve and open at 8 AM on Christmas Day. Let members know at check in.', at: nowIso, label: 'NEW' },
-    { id: 'a2', title: 'Bring A Friend Week', body: 'Members can bring a friend free all week. Get the friend’s name and number at the desk and add them as a guest.', at: addDays(nowIso, -3), label: 'UPDATED' },
-    { id: 'a3', title: 'Towel Service', body: 'Fresh towels are behind the desk. Please restock the bins every two hours.', at: addDays(nowIso, -9), label: null },
-  ]
+const dayStr = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/Los_Angeles' }).toUpperCase()
+// The picture ABC shows in an empty card (no announcements, no services):
+// two little sheets of paper and a sparkle. Drawn here, not copied.
+export function EmptyArt({ width = 128 }) {
+  return (
+    <svg width={width} height={width * 0.62} viewBox="0 0 128 80" aria-hidden="true" style={{ flex: 'none' }}>
+      <rect x="4" y="14" width="64" height="58" rx="3" fill="#F7F7FA" stroke="#E7E7EE" />
+      {[26, 40, 54].map(y => <g key={y}><rect x="12" y={y} width="8" height="7" rx="1.5" fill="#E3E3EA" /><rect x="25" y={y + 2} width="30" height="3" rx="1.5" fill="#ECECF1" /></g>)}
+      <rect x="44" y="30" width="72" height="44" rx="3" fill="#fff" stroke="#DCDCE6" transform="rotate(4 80 52)" />
+      <g transform="rotate(4 80 52)">
+        <rect x="52" y="38" width="11" height="10" rx="1" fill="#2F6DB5" />
+        <rect x="67" y="40" width="34" height="3" rx="1.5" fill="#D9DCE6" />
+        {[53, 59, 65].map(y => <rect key={y} x="52" y={y} width="56" height="2.5" rx="1.25" fill="#E3E5EC" />)}
+      </g>
+      <path d="M100 4l2.2 6.3 6.3 2.2-6.3 2.2L100 21l-2.2-6.3-6.3-2.2 6.3-2.2z" fill="#F5CB3C" />
+      <path d="M112 16l1 2.8 2.8 1-2.8 1-1 2.8-1-2.8-2.8-1 2.8-1z" fill="#F5CB3C" />
+    </svg>
+  )
 }
 
 // ---- Club Announcements ----
-function Announcements({ now }) {
-  const [list, setList] = useState(() => seedAnnouncements(now))
+// Starts empty, as the club's real Club Home does day to day; the kebab adds
+// one (and deletes the one showing).
+function Announcements() {
+  const [list, setList] = useState([])
   const [i, setI] = useState(0)
   const [menu, setMenu] = useState(false)
   const [modal, setModal] = useState(null) // 'add' | 'delete'
@@ -65,7 +77,7 @@ function Announcements({ now }) {
     const t = setInterval(() => setI(x => (x + 1) % n), 5000)
     return () => clearInterval(t)
   }, [n, modal, menu])
-  const a = list[Math.min(i, n - 1)]
+  const a = n ? list[Math.min(i, n - 1)] : null
   const save = () => {
     setList(l => [{ id: `a${Date.now()}`, title: draft.title.trim(), body: draft.message.trim(), at: new Date().toISOString(), label: 'NEW' }, ...l])
     setI(0); setModal(null); setDraft({ title: '', expires: '', message: '' })
@@ -79,15 +91,19 @@ function Announcements({ now }) {
           <div className="ch-ann-body">{a.body}</div>
           <div className="ch-ann-foot">
             {a.label ? <span className="ch-tag">{a.label}</span> : <span />}
-            <span className="ch-ann-nav">
-              {i + 1} of {n}
-              <button type="button" aria-label="Previous announcement" onClick={() => setI(x => (x - 1 + n) % n)}><Ic n="left" size={16} sw={2.2} color="#242128" /></button>
-              <button type="button" aria-label="Next announcement" onClick={() => setI(x => (x + 1) % n)}><Ic n="right" size={16} sw={2.2} color="#242128" /></button>
-            </span>
+            {n > 1 && (
+              <span className="ch-ann-nav">
+                {i + 1} of {n}
+                <button type="button" aria-label="Previous announcement" onClick={() => setI(x => (x - 1 + n) % n)}><Ic n="left" size={16} sw={2.2} color="#242128" /></button>
+                <button type="button" aria-label="Next announcement" onClick={() => setI(x => (x + 1) % n)}><Ic n="right" size={16} sw={2.2} color="#242128" /></button>
+              </span>
+            )}
           </div>
         </>
-      ) : <div className="ch-ann-body" style={{ marginTop: 40 }}>No announcements today.</div>}
-      <div style={{ position: 'absolute', right: 16, top: 18 }}>
+      ) : (
+        <div className="ch-ann-empty"><EmptyArt /><span>There are no Announcements to display.</span></div>
+      )}
+      <div className="ch-ann-kebab">
         <Kebab label="Announcement options" onClick={() => setMenu(m => !m)} />
         {menu && (
           <div className="ch-menu" onMouseLeave={() => setMenu(false)}>
@@ -118,39 +134,54 @@ function Announcements({ now }) {
 
 // ---- Upcoming Events ----
 // Today's events from the shared schedule; members enrolled in practice
-// (Quick Enroll, + ADD, Calendar) count toward the booked number.
+// (Quick Enroll, + ADD, Calendar) count toward the booked number. The sliders
+// icon by the title filters by kind, as in ABC.
 function UpcomingEvents({ now, members, onAdd, onViewAll }) {
   const [filter, setFilter] = useState('all')
+  const [menu, setMenu] = useState(false)
   const nowMs = Date.now()
   const events = eventsOn(now, 0)
     .filter(e => Date.parse(e.at) + e.minutes * 60000 > nowMs)
     .filter(e => filter === 'all' || (filter === 'class' ? e.kind === 'class' : e.kind === 'appt'))
   return (
-    <section className="ch-col ch-events" aria-label="Upcoming Events">
-      <h2 className="ch-h2">Upcoming Events</h2>
-      <div className="ch-chips">
-        {[['all', 'All'], ['class', 'Class'], ['appt', 'Appointment']].map(([k, l]) => (
-          <button key={k} type="button" className={`ch-chip${filter === k ? ' on' : ''}`} onClick={() => setFilter(k)}>{l}</button>
-        ))}
+    <section className="ch-card ch-events" aria-label="Upcoming Events">
+      <div className="ch-head">
+        <h2 className="ch-h2">Upcoming Events</h2>
+        <span style={{ position: 'relative' }}>
+          <button type="button" className="ch-headbtn" aria-label="Filter events" title="Filter" onClick={() => setMenu(m => !m)}>
+            <Ic n="sliders" size={16} color="#242128" sw={1.6} />
+          </button>
+          {menu && (
+            <div className="ch-menu" onMouseLeave={() => setMenu(false)}>
+              {[['all', 'All'], ['class', 'Class'], ['appt', 'Appointment']].map(([k, l]) => (
+                <button key={k} type="button" className={filter === k ? 'on' : ''} onClick={() => { setFilter(k); setMenu(false) }}>{l}</button>
+              ))}
+            </div>
+          )}
+        </span>
       </div>
-      <div className="ch-scroll ch-events-list">
-        {events.length === 0 && <div className="ch-empty">No more events today.</div>}
+      <div className="ch-events-list">
+        {events.length === 0 && <div className="ch-empty-card"><EmptyArt width={110} /><span>There are no Upcoming Events to display.</span></div>}
         {events.map(e => {
           const booked = bookedCount(e, members)
           const full = booked >= e.max
           const who = e.kind === 'appt' && booked === 0 ? 'UNBOOKED' : (e.employee || 'N/A').toUpperCase()
           return (
-            <div key={e.id} className="ch-card ch-event">
+            <div key={e.id} className="ch-event">
               <div className="ch-event-top">
                 <div className="ch-event-name">{e.name}</div>
                 <div className="ch-event-time">{clockRange(e)}</div>
-                <div className="ch-event-row"><Ic n="person" size={16} color="#75707D" />{who}</div>
-                <div className="ch-event-row"><Ic n="room" size={16} color="#75707D" />{e.location}</div>
+                <div className="ch-event-row"><Ic n="person" size={18} color="#4A4650" sw={1.6} />{who}</div>
+                <div className="ch-event-row"><Ic n="room" size={18} color="#4A4650" sw={1.6} />{e.location}</div>
               </div>
               <div className="ch-event-foot">
                 <span>{booked}/{e.max}</span>
-                <span className="ch-bar"><span style={{ width: `${Math.min(100, (booked / e.max) * 100)}%` }} /></span>
-                <button type="button" className="ch-add" disabled={full} onClick={() => onAdd(e)}>+ ADD</button>
+                {full
+                  ? <span className="ch-full" title="Full"><Ic n="check" size={16} color={GREEN} sw={1.8} /></span>
+                  : <>
+                      <span className="ch-bar"><span style={{ width: `${Math.min(100, (booked / e.max) * 100)}%` }} /></span>
+                      <button type="button" className="ch-add" onClick={() => onAdd(e)}>+ ADD</button>
+                    </>}
               </div>
             </div>
           )
@@ -171,19 +202,19 @@ function FeaturedItems({ products, onPick }) {
     return query ? list.filter(p => p.name.toLowerCase().includes(query)) : list.slice(0, 24)
   }, [products, q])
   return (
-    <section className="ch-col ch-pos" aria-label="Point of Sale">
-      <div className="ch-pos-head">
-        <h2 className="ch-h2" style={{ margin: 0 }}>Point of Sale</h2>
+    <section className="ch-card ch-pos" aria-label="Point of Sale">
+      <div className="ch-head">
+        <h2 className="ch-h2">Point of Sale</h2>
         {open
           ? <input className="abc-input ch-pos-search" autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search UPC or Item"
               onBlur={() => { if (!q) setOpen(false) }} onKeyDown={e => { if (e.key === 'Escape') { setQ(''); setOpen(false) } }} />
-          : <button type="button" aria-label="Search items" onClick={() => setOpen(true)}><Ic n="search" size={18} color="#242128" sw={1.8} /></button>}
+          : <button type="button" className="ch-headbtn" aria-label="Search items" onClick={() => setOpen(true)}><Ic n="search" size={18} color="#242128" sw={1.8} /></button>}
       </div>
-      <div className="ch-scroll ch-pos-grid">
+      <div className="ch-pos-grid">
         {featured.length === 0 && <div className="ch-empty" style={{ gridColumn: '1 / -1' }}>No items found.</div>}
         {featured.map(p => (
           <button key={p.id} type="button" className="ch-item" onClick={() => onPick(p)}>
-            <span className="ch-item-img"><Ic n="image" size={34} color="#fff" sw={1.6} /></span>
+            <span className="ch-item-img"><Ic n="image" size={40} color="#fff" sw={1.5} /></span>
             <span className="ch-item-name">{p.name}</span>
             <span className="ch-item-price">{money(p.price)}</span>
           </button>
@@ -194,15 +225,17 @@ function FeaturedItems({ products, onPick }) {
 }
 
 // ---- Member Profile ----
+// The last member checked in: square photo, the green OK bar, name and quick
+// actions with SHOW DETAILS + (closed, as ABC opens it), then Services / Events.
 function MemberProfile({ member, act, onOpenMember }) {
-  const [details, setDetails] = useState(true)
+  const [details, setDetails] = useState(false)
   const [tab, setTab] = useState('services')
   const [menu, setMenu] = useState(false)
   if (!member) {
     return (
       <section className="ch-member" aria-label="Member Profile">
-        <div className="ch-photo"><Silhouette width={96} height={115} /></div>
-        <div className="ch-empty" style={{ padding: 24 }}>Check in a member to see their profile here.</div>
+        <div className="ch-photo"><Silhouette width={110} height={132} /></div>
+        <div className="ch-mcard"><div className="ch-empty">Check in a member to see their profile here.</div></div>
       </section>
     )
   }
@@ -215,11 +248,12 @@ function MemberProfile({ member, act, onOpenMember }) {
     ['TOTAL NEXT DUE', totalNext], ['TOTAL PAST DUE', member.past_due],
   ]
   const icons = [['enroll', 'Quick Enroll', 'enroll'], ['bag', 'POS', 'pos'], ['calendar', 'Calendar', 'calendar'], ['alert', 'Create Alert', 'alert'], ['note', 'Notes', 'note']]
+  const events = member.enrollments || []
   return (
     <section className="ch-member" aria-label="Member Profile">
-      <div className="ch-photo"><Silhouette width={96} height={115} /></div>
+      <div className="ch-photo"><Silhouette width={110} height={132} /></div>
       <div className="ch-status" style={{ background: ok ? GREEN : '#D9534F' }}>
-        <span>{ok ? 'OK' : 'PROBLEM'}</span><span>{member.membership_type}</span>
+        <span>{ok ? 'OK' : 'PROBLEM'}</span><span className="trunc">{member.membership_type}</span>
       </div>
       <div className="ch-mcard">
         <div className="ch-mname">
@@ -239,7 +273,7 @@ function MemberProfile({ member, act, onOpenMember }) {
         </div>
         <div className="ch-mrow">
           <button type="button" className="ch-details" onClick={() => setDetails(d => !d)}>{details ? 'HIDE DETAILS –' : 'SHOW DETAILS +'}</button>
-          <span className="ch-secondary" title="Secondary members"><Ic n="person" size={14} color={GREEN} sw={1.8} />{secondary}</span>
+          {details && <span className="ch-secondary" title="Secondary members"><Ic n="person" size={14} color={GREEN} sw={1.8} />{secondary}</span>}
         </div>
         {details && (
           <div className="ch-amounts">
@@ -257,37 +291,38 @@ function MemberProfile({ member, act, onOpenMember }) {
             <button key={k} type="button" className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
           ))}
         </div>
-        <div className="ch-scroll" style={{ maxHeight: 220 }}>
-          {tab === 'services' && (services.length
-            ? services.map(([n, count, exp]) => (
-              <div key={n} className="ch-svc"><div><b>{n}</b><span>{exp}</span></div><b>{count}</b></div>
-            ))
-            : <div className="ch-empty">No services.</div>)}
-          {tab === 'events' && ((member.enrollments || []).length
-            ? member.enrollments.map(e => (
-              <div key={e.event_id} className="ch-svc"><div><b>{e.name}</b><span>{e.start ? new Date(e.start).toLocaleString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Los_Angeles' }) : ''}</span></div></div>
-            ))
-            : <div className="ch-empty">No events scheduled.</div>)}
-        </div>
-        <button type="button" className="ch-viewall" style={{ color: GREEN }} onClick={() => onOpenMember(member.id)}>VIEW ALL</button>
+        {tab === 'services' && (services.length
+          ? <>
+              {services.map(([n, count, exp]) => (
+                <div key={n} className="ch-svc"><div><b>{n}</b><span>{exp}</span></div><b>{count}</b></div>
+              ))}
+              <button type="button" className="ch-viewall" onClick={() => onOpenMember(member.id)}>VIEW ALL</button>
+            </>
+          : <div className="ch-empty-card"><EmptyArt width={110} /></div>)}
+        {tab === 'events' && (events.length
+          ? <>
+              {events.map(e => (
+                <div key={e.event_id} className="ch-svc"><div><b>{e.name}</b><span>{e.start ? new Date(e.start).toLocaleString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'America/Los_Angeles' }) : ''}</span></div></div>
+              ))}
+              <button type="button" className="ch-viewall" onClick={() => onOpenMember(member.id)}>VIEW ALL</button>
+            </>
+          : <div className="ch-empty-card"><EmptyArt width={110} /></div>)}
       </div>
     </section>
   )
 }
 
+// Grey page, white cards: Announcements across the first two columns, Upcoming
+// Events and Point of Sale under it, the member column on the right. The
+// columns keep ABC's widths and centre on wide screens instead of stretching.
 export default function ClubHome({ state, member, act, onNav, onOpenMember, onPickItem, onAddToEvent }) {
   const [now] = useState(() => new Date().toISOString())
   return (
-    <div className="ch abc-scroll" style={{ position: 'absolute', inset: 0, background: '#fff' }}>
+    <div className="ch abc-scroll" style={{ position: 'absolute', inset: 0 }}>
       <div className="ch-wrap">
-        <div className="ch-left">
-          <Announcements now={now} />
-          <div className="ch-row">
-            <UpcomingEvents now={now} members={state.members} onAdd={onAddToEvent} onViewAll={() => onNav('calendar')} />
-            <FeaturedItems products={state.products} onPick={onPickItem} />
-          </div>
-        </div>
-        <div className="ch-divider" />
+        <Announcements />
+        <UpcomingEvents now={now} members={state.members} onAdd={onAddToEvent} onViewAll={() => onNav('calendar')} />
+        <FeaturedItems products={state.products} onPick={onPickItem} />
         <MemberProfile key={member?.id || 'none'} member={member} act={act} onOpenMember={onOpenMember} />
       </div>
     </div>
