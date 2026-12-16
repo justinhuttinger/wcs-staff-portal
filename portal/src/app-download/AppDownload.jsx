@@ -3,8 +3,7 @@
 // Staff sign in with their portal login, then see the path for their phone:
 // - Android: give the Google account in their Play Store; the server adds it
 //   to the closed-testing Google Group, then they tap the opt-in link.
-// - iPhone: work (Jamf) devices get it on their own; a personal iPhone gets
-//   its own one-time App Store redemption link.
+// - iPhone: their own one-time App Store redemption link.
 // - Computer: a QR code of this page to scan with their phone.
 import React, { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
@@ -147,12 +146,7 @@ function IosPath({ status }) {
 
   return (
     <div className="ad-list">
-      <Card eyebrow="iPhone" title={<>Work <em>iPhone</em></>}>
-        <p className="ad-text">
-          Nothing to do: <b>WCS Staff</b> installs on its own. Look for it on the home screen. If it isn't there yet, ask your manager.
-        </p>
-      </Card>
-      <Card eyebrow="iPhone" title={<>Your own <em>iPhone</em></>}>
+      <Card eyebrow="iPhone" title={<>Get the <em>app</em></>}>
         {url ? (
           <>
             <p className="ad-text">This link is just for you and works once. Tap it on <b>this iPhone</b>, then tap <b>Redeem</b> in the App Store.</p>
