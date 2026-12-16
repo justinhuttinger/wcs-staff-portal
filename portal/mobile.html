@@ -9,6 +9,7 @@
     <link rel="manifest" href="/manifest-mobile.json" />
     <link rel="apple-touch-icon" href="/wcs-logo.png" />
     <link rel="icon" type="image/png" href="/wcs-logo.png" />
+    <link rel="preload" as="image" href="/wcs-logo.png" />
     <title>WCS Staff Portal</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -45,7 +46,13 @@
         }
       } catch (e) {}
     </script>
-    <style>html.wcs-boot, html.wcs-boot body { background: #f6f6f4; }</style>
+    <style>
+      html.wcs-boot, html.wcs-boot body { background: #f6f6f4; }
+      /* The logo is on screen from the first paint, in the exact spot the
+         welcome animation's logo sits, so a slow script load is never a blank
+         screen. The animation takes over from it without a jump. */
+      html.wcs-boot body { background: #f6f6f4 url(/wcs-logo.png) center / 112px 112px no-repeat fixed !important; min-height: 100vh; }
+    </style>
   </head>
   <body class="bg-bg min-h-screen">
     <div id="root"></div>
