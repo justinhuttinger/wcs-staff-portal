@@ -1,6 +1,6 @@
 /* Trainer Availability page (scoped with ta- prefix) */
 .ta-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (min-width: 1024px) { .ta-layout { grid-template-columns: minmax(0, 1fr) 330px; } }
+@media (min-width: 1024px) { .ta-layout { grid-template-columns: minmax(0, 1fr) 360px; } }
 .ta-tablewrap { overflow-x: auto; }
 .ta-table { min-width: 860px; }
 .ta-table td, .ta-table th { padding: 9px 10px; }
@@ -22,6 +22,7 @@
 .ta-day-row { display: flex; align-items: center; gap: 8px; font-size: 13px; min-height: 32px; }
 .ta-day-row > b { width: 34px; flex: none; }
 .ta-time { height: 30px; padding: 0 6px; font-size: 12.5px; min-width: 0; flex: 1; }
+.ta-time::-webkit-calendar-picker-indicator { margin: 0; padding: 0; width: 12px; height: 12px; opacity: .55; }
 .ta-link { font-size: 12px; background: color-mix(in srgb, var(--color-text-muted) 5%, var(--color-surface)); border: 1px solid var(--color-border); border-radius: 10px; padding: 6px 6px 6px 10px; display: flex; gap: 8px; align-items: center; }
 .ta-link a { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--color-text-muted); }
 .ta-link a:hover { color: var(--color-text-primary); }
