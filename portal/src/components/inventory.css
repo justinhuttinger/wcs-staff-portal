@@ -1,0 +1,58 @@
+/* Inventory page (desktop) — scoped with inv- prefix; builds on the tp- classes. */
+.inv .inv-club { min-width: 150px; font-weight: 600; }
+.inv .inv-search { width: 240px; max-width: 100%; }
+.inv-error { margin-bottom: 14px; padding: 9px 12px; border-radius: 10px; border: 1px solid #fecaca; background: #fdecec; color: #b91c1c; font-size: 13px; font-weight: 600; }
+
+.inv-kpi--red .tp-kpi__v { color: var(--color-wcs-red); }
+.inv-kpis--flush { margin-bottom: 0; }
+
+.inv-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.inv-toolbar--split { justify-content: space-between; }
+.inv-toolbar--wrap { align-items: flex-end; }
+.inv-field { display: flex; flex-direction: column; gap: 5px; }
+.inv-seg { margin-bottom: 4px; }
+.inv-seg > button { padding: 6px 10px; }
+
+.inv-chipbtn { cursor: pointer; border: 0; transition: filter .15s; }
+.inv-chipbtn:hover { filter: brightness(.96); }
+.inv-chipbtn.is-on { background: #111; color: #fff; }
+
+.inv-tablecard { overflow: hidden; }
+.inv-scroll { overflow-x: auto; }
+.inv-pad { padding: 16px 18px; }
+.inv-cardhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--color-border); font-size: 12px; color: var(--color-text-muted); }
+
+.inv-sub { display: block; font-size: 12px; font-weight: 400; color: var(--color-text-muted); margin-top: 1px; }
+.tp-table td.inv-m { color: var(--color-text-muted); }
+.tp-table td.inv-red, .inv-red { color: var(--color-wcs-red); }
+.tp-table td.inv-green { color: #15803d; }
+.tp-table td.inv-amber { color: #b45309; }
+.inv-mute { color: var(--color-text-muted); }
+
+/* Sortable header button inside a tp-table th */
+.inv-sort { display: inline-flex; align-items: center; gap: 4px; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; }
+.inv-sort:hover, .inv-sort.is-on { color: var(--color-text-primary); }
+.inv-sort.is-on { color: var(--color-wcs-red); }
+
+/* On hand / reorder with a small stock bar */
+.inv-stock { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; white-space: nowrap; }
+.inv-stock__bar { width: 64px; height: 6px; border-radius: 9px; background: color-mix(in srgb, var(--color-text-muted) 16%, transparent); overflow: hidden; }
+.inv-stock__bar > i { display: block; height: 100%; border-radius: 9px; }
+.inv-stock b { min-width: 22px; text-align: right; }
+.inv-par { color: var(--color-text-muted); font-size: 12px; min-width: 30px; text-align: left; }
+.inv-tone--red { background: var(--color-wcs-red); }
+.inv-tone--amber { background: #d97706; }
+.inv-tone--green { background: #16a34a; }
+
+/* Received drilldown + totals */
+.tp-table tbody tr.inv-subrow td { background: color-mix(in srgb, var(--color-text-muted) 4%, transparent); padding-top: 7px; padding-bottom: 7px; }
+.tp-table tbody tr.inv-subrow td:first-child { padding-left: 40px; }
+.tp-table tbody tr.inv-total td { background: color-mix(in srgb, var(--color-text-muted) 7%, var(--color-surface)); font-weight: 700; }
+
+.inv-note { border-radius: 12px; padding: 10px 14px; font-size: 12px; }
+.inv-note--amber { background: #fef3c7; color: #92400e; }
+
+.inv-link { font-size: 12px; font-weight: 700; color: var(--color-text-muted); }
+.inv-link:hover { color: var(--color-text-primary); text-decoration: underline; }
+.inv-link--red { color: var(--color-wcs-red); margin-right: 12px; }
+.inv-link--red:hover { color: var(--color-wcs-red); }
