@@ -44,6 +44,7 @@ export default function PortalHome({
   quickActions,
   showLeaderboard = true,
   onOpenCalendar,
+  onNewTicket,
 }) {
   const wcs = theme === 'wcs'
   // WCS: numbers and today's strip add up every club the person has (all
@@ -131,7 +132,7 @@ export default function PortalHome({
               clubs={hc.clubs}
               club={hc.scope !== 'all' ? hc.clubs.find(c => c.slug === hc.scope)?.name : null}
               extra={[
-                catalog?.find(c => c.key === 'tool:ticketing') && { key: 'ticket', label: 'New ticket', icon: 'ticket', onClick: () => catalog.find(c => c.key === 'tool:ticketing').open() },
+                catalog?.find(c => c.key === 'tool:ticketing') && { key: 'ticket', label: 'New ticket', icon: 'ticket', onClick: () => (onNewTicket ? onNewTicket() : catalog.find(c => c.key === 'tool:ticketing').open()) },
                 catalog?.find(c => c.key === 'tool:receipts') && { key: 'receipt', label: 'Receipt', icon: 'receipt', onClick: () => catalog.find(c => c.key === 'tool:receipts').open() },
               ]}
             />

@@ -142,6 +142,7 @@ export default function App() {
   const [showTicketsBoard, setShowTicketsBoard] = useState(false)
   // A ticket type picked from search opens its form straight away.
   const [ticketStartType, setTicketStartType] = useState(null)
+  const [ticketNew, setTicketNew] = useState(false)
   const [ticketTypes, setTicketTypes] = useState([])
   const signedIn = !!user
   useEffect(() => {
@@ -806,7 +807,7 @@ export default function App() {
     setShowCommunicationNotes(false)
     setShowHR(false)
     setShowHelpCenter(false)
-    setShowTicketsBoard(false); setTicketStartType(null)
+    setShowTicketsBoard(false); setTicketStartType(null); setTicketNew(false)
     setShowDrive(false)
     // These three are in the isHome check but were never reset here, so going
     // back from Drive Hub / Media Library / Ads Manager left the app in a state
@@ -1167,7 +1168,7 @@ export default function App() {
           <DripCampaigns />
         </div>
       ) : showTicketsBoard ? (
-        <TicketsBoardView key={ticketStartType || 'board'} startType={ticketStartType} onBack={() => { setShowTicketsBoard(false); setTicketStartType(null) }} user={user} />
+        <TicketsBoardView key={ticketStartType || (ticketNew ? 'new' : 'board')} startType={ticketStartType} startNew={ticketNew} onBack={() => { setShowTicketsBoard(false); setTicketStartType(null); setTicketNew(false) }} user={user} />
       ) : showDriveHub ? (
         <DriveHub
           onBack={() => setShowDriveHub(false)}
@@ -1249,6 +1250,7 @@ export default function App() {
             onOpenPicker={() => setShowPinPicker(true)}
             showLeaderboard={!roleAtLeast(user?.staff?.role, 'corporate')}
             onOpenCalendar={club => { selectTab('calendar'); setCalendarClub(club) }}
+            onNewTicket={() => { handleBackToPortal(); setTicketNew(true); setShowTicketsBoard(true) }}
           />
         </main>
         ) : (

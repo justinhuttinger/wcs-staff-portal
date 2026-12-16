@@ -14,10 +14,10 @@ const MEET_URL = 'https://book.westcoaststrength.com/meetjustin/'
 // it sees the status board (New by default, plus In Progress and Recently
 // Completed) and can submit new tickets. Handlers additionally get a "My Queue"
 // tab to work the tickets whose types they handle.
-export default function TicketsBoardView({ onBack, startType = null }) {
+export default function TicketsBoardView({ onBack, startType = null, startNew = false }) {
   const [canHandle, setCanHandle] = useState(false)
   const [tab, setTab] = useState('board') // board | queue
-  const [view, setView] = useState(startType ? 'submit' : null)  // null | 'submit' | { detail: id }
+  const [view, setView] = useState(startType || startNew ? 'submit' : null)  // null | 'submit' | { detail: id }
   const [refreshKey, setRefreshKey] = useState(0)
   // Held here, not in TicketInbox: the detail view below unmounts the inbox, so
   // filters kept inside it were lost on every Back. See TicketInbox.jsx.
