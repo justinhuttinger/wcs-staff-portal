@@ -56,6 +56,7 @@ import AdminPrintDevicesTab from './admin/AdminPrintDevicesTab'
 import AdminPrintAutomationsTab from './admin/AdminPrintAutomationsTab'
 import DayOneProgramsAdmin from './admin/DayOneProgramsAdmin'
 import MemberAppAdmin from './admin/MemberAppAdmin'
+import StaffAppAdmin from './admin/StaffAppAdmin'
 import MemberAppBroadcasts from './admin/memberapp/MemberAppBroadcasts'
 import FormsAdmin from './admin/FormsAdmin'
 import TillSettingsAdmin from './admin/TillSettingsAdmin'
@@ -84,7 +85,7 @@ const CATEGORIES = [
   { title: 'Members & Sales', keys: ['online-join', 'vip-referrals', 'tour-checkin', 'membership-skip', 'membership-categories', 'insurance-programs', 'referral-rewards', 'save-offers', 'audit-toggles', 'vendor-price-list', 'till-settings', 'lapsed-checkins', 'checkin-celebrations', 'member-app', 'member-notifications'] },
   { title: 'Integrations & Sync', keys: ['sync', 'abc-sync', 'club-integrations', 'club-info', 'custom-fields', 'google-connections', 'shared-credentials'] },
   { title: 'Logs & Messaging', keys: ['webhooks', 'sms', 'audit-log'] },
-  { title: 'Kiosk & Devices', keys: ['kiosk-installs', 'launcher-version', 'print-devices', 'print-automations'] },
+  { title: 'Kiosk & Devices', keys: ['staff-app', 'kiosk-installs', 'launcher-version', 'print-devices', 'print-automations'] },
   { title: 'Automation & AI', keys: ['blog', 'day-one-programs', 'university-enroll', 'pt-scheduler', 'group-x-admin', 'facility-admin', 'class-seeding'] },
 ]
 
@@ -142,6 +143,7 @@ export default function AdminPanel({ onBack, isElectron, onLocationChange, userR
           <h2 className="text-xl font-bold text-text-primary">{tile?.label}</h2>
         </div>
         {activeSection === 'member-app' && <MemberAppAdmin />}
+        {activeSection === 'staff-app' && <StaffAppAdmin />}
         {activeSection === 'member-notifications' && <MemberAppBroadcasts />}
         {activeSection === 'hub' && canHub && <HubAdmin />}
         {activeSection === 'projects' && <ProjectsAdmin />}

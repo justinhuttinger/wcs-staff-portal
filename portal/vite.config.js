@@ -19,6 +19,7 @@ export default defineConfig({
         socialUpload: resolve(__dirname, 'social-upload.html'),
         share: resolve(__dirname, 'share.html'),
         training: resolve(__dirname, 'training.html'),
+        app: resolve(__dirname, 'app/index.html'),
       },
     },
   },

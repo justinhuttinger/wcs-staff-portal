@@ -98,7 +98,7 @@ function Submit({ loading, children }) {
 }
 
 // The photo is always Medford's red floor, whatever club the device is at.
-export default function BrandLogin({ onLogin, mobile = false }) {
+export default function BrandLogin({ onLogin, mobile = false, signinHead, brandFoot }) {
   const [mode, setMode] = useState('signin') // signin | reset | change
   const [email, setEmail] = useState(() => { try { return localStorage.getItem(LAST_EMAIL) || '' } catch { return '' } })
   const [password, setPassword] = useState('')
@@ -163,7 +163,7 @@ export default function BrandLogin({ onLogin, mobile = false }) {
   }
 
   const heads = {
-    signin: { eyebrow: 'Staff sign in', title: <>Welcome <em>back</em></> },
+    signin: signinHead || { eyebrow: 'Staff sign in', title: <>Welcome <em>back</em></> },
     reset: { eyebrow: 'Forgot password', title: <>Reset <em>password</em></> },
     change: { eyebrow: 'First sign in', title: <>New <em>password</em></> },
   }[mode]
@@ -226,7 +226,7 @@ export default function BrandLogin({ onLogin, mobile = false }) {
           <img src="/wcs-logo.png" alt="West Coast Strength" className="bl-logo" />
         </div>
         <div className="bl-brand__foot">
-          <ValuesRotator />
+          {brandFoot || <ValuesRotator />}
         </div>
       </section>
       <main className="bl-main">{form}</main>
