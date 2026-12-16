@@ -75,6 +75,9 @@
 .abc-pill { position: relative; margin-top: 8px; padding: 4px 8px; background: #FDECEA; border: 1px solid rgba(97,26,21,0.15); border-radius: 4px; color: #611A15; font-size: 14px; line-height: 20px; }
 .abc-pill > svg { position: absolute; left: 8px; top: 4px; font-size: 20px; }
 .abc-pill > div { margin-left: 28px; }
+.abc-pill.info { background: #E8F4FD; border-color: rgba(13,60,97,0.15); color: #0D3C61; }
+.abc-pill.ok { background: #EDF7ED; border-color: rgba(30,70,32,0.15); color: #1E4620; }
+.abc-pill.warn { background: #FFF4E5; border-color: rgba(102,60,0,0.15); color: #663C00; }
 
 /* avatars */
 .abc-nophoto { border-radius: 50%; background: #F5F4F5; border: 1px solid #DBDBDB; display: flex; align-items: center; justify-content: center; flex: none; overflow: hidden; }
@@ -218,6 +221,14 @@
 .abc-pay-btn.light { background: #fff; color: #202124; border: 2px solid #202124; }
 .abc-pay-input { height: 48px; width: 100%; border: 1px solid #DADCE0; border-radius: 2px; font: 700 20px/28px 'Nunito Sans', sans-serif; padding: 8px 12px; outline: none; color: #202124; }
 .abc-pay-input:focus { border-color: #202124; }
+.abc-pay-input.sm { height: 40px; font-size: 16px; line-height: 24px; margin-top: 4px; }
+
+/* ---- POS Last Sale + receipt ---- */
+.abc-lastsale-row { display: flex; justify-content: space-between; align-items: center; min-height: 32px; gap: 16px; }
+.abc-lastsale-items { display: grid; grid-template-columns: 1fr 70px 90px; padding: 10px 8px; border-bottom: 1px solid #F0F0F0; }
+.abc-lastsale-items > span:nth-child(n+2) { text-align: right; }
+.abc-lastsale-head { font-size: 11px; font-weight: 500; letter-spacing: 0.75px; color: #75707D; border-bottom: 0; }
+.abc-receipt { margin: 0; padding: 24px 40px; font: 15px/19px 'Courier New', Courier, monospace; letter-spacing: 0; white-space: pre; color: #242128; }
 
 /* ---- Club Home (from ABC's help screenshots; px scaled to the 1920 frame) ---- */
 .ch-wrap { position: relative; display: flex; height: 100%; min-height: 540px; min-width: 860px; padding: 20px 20px 14px 28px; }
@@ -392,3 +403,17 @@
 .na-doc p { font-size: 14px; line-height: 21px; }
 .na-sign { margin-top: 18px; border-bottom: 1px solid #242128; height: 52px; display: flex; align-items: flex-end; padding-bottom: 4px; }
 .na-signature { font-family: 'Brush Script MT', 'Segoe Script', cursive; font-size: 30px; }
+
+/* ---- Member Details: view filters, key/value cards (Personal, Invoices, Documents, Alerts) ---- */
+.md-filter { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; padding: 16px 0; border-top: 1px solid #E6E6E6; border-bottom: 1px solid #E6E6E6; margin-bottom: 20px; }
+.md-filter label { display: block; }
+.md-card-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 500; margin: 4px 0 16px; }
+.md-card-h .abc-link { font-size: 14px; font-weight: 400; }
+.md-kv { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
+.md-kv > span:first-child { color: #242128; }
+.md-kv > span:last-child { text-align: right; }
+.md-tabs { display: flex; gap: 24px; border-bottom: 1px solid #E6E6E6; margin-bottom: 8px; }
+.md-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 2px; cursor: pointer; font-size: 14px; }
+.md-tabs button.on { border-bottom-color: #231F20; font-weight: 700; }
+.md-tr.pay { color: #A3192B; }
+.md-mag { background: none; border: 0; padding: 0; cursor: pointer; color: #75707D; display: flex; }
