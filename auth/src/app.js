@@ -310,6 +310,8 @@ app.use('/inventory', require('./routes/inventory'))
 app.use('/receipts', require('./routes/receipts'))
 app.use('/till', require('./routes/till'))
 app.use('/member-app', require('./routes/memberApp'))
+// WCS Staff app download page (portal /app): Android Play access, iPhone codes.
+app.use('/staff-app', require('./routes/staffApp'))
 app.use('/exercises', require('./routes/exercises'))
 app.use('/coaching', require('./routes/coaching'))
 // Training simulator (practice missions). Distinct from /reports/training.
