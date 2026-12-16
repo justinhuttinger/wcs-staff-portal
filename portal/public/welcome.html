@@ -126,6 +126,9 @@
     const loc = {
       booking: 'https://book.westcoaststrength.com/dayone/' + slug + '/staff',
       vip: 'https://vip.westcoaststrength.com/' + slug + '/staff',
+      // Always our own tour page: Admin -> Action Links' tour link stays the
+      // GHL widget, because the tour page reads its calendar from it.
+      tour: 'https://book.westcoaststrength.com/tour/' + slug + '/staff',
     };
 
     const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ');
@@ -170,14 +173,12 @@
     // through a public endpoint because WCS ABC has no portal sign-in. The
     // pattern-built `loc` above is only the fallback if that call fails.
     // mode=tour (call banner "Book tour"): the booking screen shows the club's
-    // Gym Tour widget instead; it has no pattern fallback.
+    // tour page (book.westcoaststrength.com/tour/<club>/staff) instead.
     const API_BASE = 'https://api.wcstrength.com';
     function loadFrames(links) {
       const bookingFrame = document.getElementById('booking-frame');
       if (isTour) {
-        bookingFrame.src = links && links.tour
-          ? buildUrl(links.tour)
-          : 'data:text/html;charset=utf-8,' + encodeURIComponent('<p style="font:16px sans-serif;padding:32px">No Gym Tour booking link is set for this club. Add one in Portal: Admin &rarr; Action Links.</p>');
+        bookingFrame.src = buildUrl(loc.tour);
       } else {
         bookingFrame.src = buildUrl((links && links.dayone) || loc.booking);
       }

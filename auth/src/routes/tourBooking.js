@@ -91,11 +91,11 @@ function minutesOf(calendar) {
 const PAGE_PATH = path.join(__dirname, '..', 'public', 'tourBooking.html')
 let template = null
 
-function renderPage(req, res, slug) {
+function renderPage(req, res, slug, staff = false) {
   // The redesigned page (Steps unless ?v= says otherwise; ?v=classic is the
   // original page). See lib/bookingFlowPage.
   const variant = slug && flowVariant(req.query.v)
-  if (variant) return renderFlowPage(req, res, { kind: 'tour', slug, variant })
+  if (variant) return renderFlowPage(req, res, { kind: 'tour', slug, staff, variant })
   try {
     if (!template || process.env.NODE_ENV !== 'production') {
       template = fs.readFileSync(PAGE_PATH, 'utf8')
@@ -262,6 +262,14 @@ router.post('/api/book', bookLimiter, async (req, res) => {
 })
 
 // Per-club page. Registered last so it never shadows /api/* or /logo.png.
+// /tour/salem/staff: the staff copy, opened by "Book Tour" in WCS ABC and the
+// launcher's pop-up. Same page; in the pop-up it uses the full width.
+router.get('/:location/staff', (req, res, next) => {
+  const slug = String(req.params.location || '').toLowerCase()
+  if (!getLocationBySlug(slug)) return next()
+  renderPage(req, res, slug, true)
+})
+
 router.get('/:location', (req, res, next) => {
   const slug = String(req.params.location || '').toLowerCase()
   if (!getLocationBySlug(slug)) return next()
