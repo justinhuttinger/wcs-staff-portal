@@ -1724,8 +1724,40 @@ export async function previewAdsManagerLaunch(body) {
   return api(MAM + '/clubs/preview', { method: 'POST', body: JSON.stringify(body) })
 }
 
-export async function getAdsManagerLeadForms(pageId) {
-  return api(MAM + '/pages/' + encodeURIComponent(pageId) + '/lead-forms')
+export async function getAdsManagerLeadForms(pageId, params = {}) {
+  return api(mamQs('/pages/' + encodeURIComponent(pageId) + '/lead-forms', params))
+}
+
+export async function getAdsManagerLeadForm(id, pageId) {
+  return api(mamQs('/lead-forms/' + encodeURIComponent(id), { page_id: pageId }))
+}
+
+export async function createAdsManagerLeadForm(pageId, body) {
+  return api(MAM + '/pages/' + encodeURIComponent(pageId) + '/lead-forms', { method: 'POST', body: JSON.stringify(body) })
+}
+
+export async function archiveAdsManagerLeadForm(id, pageId) {
+  return api(MAM + '/lead-forms/' + encodeURIComponent(id) + '/archive', { method: 'POST', body: JSON.stringify({ page_id: pageId }) })
+}
+
+export async function getAdsManagerLeadFormLeads(id, pageId, limit = 50) {
+  return api(mamQs('/lead-forms/' + encodeURIComponent(id) + '/leads', { page_id: pageId, limit }))
+}
+
+export async function getAdsManagerPagePosts(pageId) {
+  return api(MAM + '/pages/' + encodeURIComponent(pageId) + '/posts')
+}
+
+export async function searchAdsManagerDetailed(q) {
+  return api(MAM + '/targeting/detailed?q=' + encodeURIComponent(q))
+}
+
+export async function searchAdsManagerLocales(q) {
+  return api(MAM + '/targeting/locales?q=' + encodeURIComponent(q))
+}
+
+export async function estimateAdsManagerAudience(body) {
+  return api(MAM + '/targeting/estimate', { method: 'POST', body: JSON.stringify(body) })
 }
 
 export async function getAdsManagerCampaigns(params = {}) {

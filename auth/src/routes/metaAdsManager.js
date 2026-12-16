@@ -350,36 +350,139 @@ function isScopeError(err) {
   return m.code === 200 || m.code === 10 || m.code === 190
 }
 
-router.get('/pages/:id/lead-forms', async (req, res) => {
+const LF = require('../lib/metaLeadForm')
+const LEAD_FORM_LIST_FIELDS = 'id,name,status,created_time,locale,leads_count,questions,is_optimized_for_quality'
+const LEAD_FORM_DETAIL_FIELDS = LEAD_FORM_LIST_FIELDS +
+  ',privacy_policy_url,follow_up_action_url,question_page_custom_headline,' +
+  'context_card{title,content,style,button_text},thank_you_page{title,body,button_type,button_text,website_url,business_phone_number}'
+
+// Page tokens carry the Page's own permissions, which is what form writes and
+// lead reads need. Cached for an hour; a failure falls back to the system token.
+const pageTokens = new Map()
+async function pageTokenFor(pageId) {
   const { token } = getConfig()
-  const pageId = req.params.id
-  const params = { fields: 'id,name,status,created_time,leadgen_form_type', limit: 200 }
-
-  async function load(useToken) {
-    const data = await metaFetch(`/${pageId}/leadgen_forms`, params, useToken)
-    return (data.data || [])
-      // Archived and draft forms cannot take a new ad; showing them is a trap.
-      .filter(f => f.status === 'ACTIVE')
-      .map(f => ({ id: f.id, name: f.name, created_time: f.created_time }))
-  }
-
+  const hit = pageTokens.get(pageId)
+  if (hit && Date.now() - hit.at < 60 * 60 * 1000) return hit.token
   try {
-    return res.json({ data: await load(token) })
-  } catch (err) {
-    let pageErr = err
-    if (!isScopeError(err)) {
-      try {
-        const page = await metaFetch(`/${pageId}`, { fields: 'access_token' }, token)
-        if (page.access_token) return res.json({ data: await load(page.access_token) })
-      } catch (retryErr) {
-        pageErr = retryErr
-      }
+    const page = await metaFetch(`/${pageId}`, { fields: 'access_token' }, token)
+    if (page.access_token) { pageTokens.set(pageId, { token: page.access_token, at: Date.now() }); return page.access_token }
+  } catch { /* fall through */ }
+  return token
+}
+
+// Tries the system token, then the Page token; a scope error on both is the
+// "restricted" answer the builder handles, anything else is a real failure.
+async function withPageToken(pageId, fn) {
+  const { token } = getConfig()
+  try { return await fn(token) } catch (err) {
+    if (!pageId) throw err
+    const pt = await pageTokenFor(pageId)
+    if (pt === token) throw err
+    return fn(pt)
+  }
+}
+
+router.get('/pages/:id/lead-forms', async (req, res) => {
+  const pageId = req.params.id
+  const all = req.query.status === 'all'
+  const load = async (tok) => {
+    let data
+    try {
+      data = await metaFetch(`/${pageId}/leadgen_forms`, { fields: LEAD_FORM_LIST_FIELDS, limit: 200 }, tok)
+    } catch (err) {
+      if (isScopeError(err)) throw err
+      // Older API shapes reject a field: fall back to the plain list.
+      data = await metaFetch(`/${pageId}/leadgen_forms`, { fields: 'id,name,status,created_time', limit: 200 }, tok)
     }
-    if (isScopeError(pageErr)) {
-      console.error('[Meta Ads Manager] lead forms blocked:', pageErr.message)
+    return (data.data || [])
+      // Archived and draft forms cannot take a new ad; only listed on request.
+      .filter(f => all || f.status === 'ACTIVE')
+      .map(f => {
+        const n = LF.normalizeForm(f)
+        return { id: n.id, name: n.name, status: n.status, created_time: n.created_time, leads_count: n.leads_count, higher_intent: n.higher_intent, questions: n.questions }
+      })
+  }
+  try {
+    return res.json({ data: await withPageToken(pageId, load) })
+  } catch (err) {
+    if (isScopeError(err)) {
+      console.error('[Meta Ads Manager] lead forms blocked:', err.message)
       return res.json({ data: [], restricted: true, message: LEAD_FORM_SCOPE_HINT })
     }
-    return fail(res, pageErr, 'lead forms list')
+    return fail(res, err, 'lead forms list')
+  }
+})
+
+// One form in full: intro, questions, privacy and thank-you screens.
+router.get('/lead-forms/:id', async (req, res) => {
+  try {
+    const pageId = req.query.page_id
+    const raw = await withPageToken(pageId, async (tok) => {
+      try { return await metaFetch(`/${req.params.id}`, { fields: LEAD_FORM_DETAIL_FIELDS }, tok) } catch (err) {
+        if (isScopeError(err)) throw err
+        return metaFetch(`/${req.params.id}`, { fields: LEAD_FORM_LIST_FIELDS + ',privacy_policy_url,follow_up_action_url' }, tok)
+      }
+    })
+    res.json(LF.normalizeForm(raw))
+  } catch (err) {
+    if (isScopeError(err)) return res.status(403).json({ error: LEAD_FORM_SCOPE_HINT, restricted: true })
+    fail(res, err, 'lead form get')
+  }
+})
+
+// Create a form on a Page. Meta never edits a form after it is published, so
+// "edit" in the portal is duplicate-and-change, the same as Ads Manager.
+router.post('/pages/:id/lead-forms', async (req, res) => {
+  try {
+    let body
+    try { body = LF.buildLeadFormBody(req.body || {}) } catch (e) { return res.status(400).json({ error: e.message }) }
+    const pt = await pageTokenFor(req.params.id)
+    const created = await metaWrite(`/${req.params.id}/leadgen_forms`, body, pt)
+    res.json({ ok: true, id: created.id })
+  } catch (err) {
+    if (isScopeError(err)) {
+      return res.status(403).json({ error: 'This Meta token cannot create Instant Forms. Its system user needs pages_manage_ads and access to this Page (Business Settings → System Users).', restricted: true })
+    }
+    fail(res, err, 'lead form create')
+  }
+})
+
+router.post('/lead-forms/:id/archive', async (req, res) => {
+  try {
+    const pt = req.body?.page_id ? await pageTokenFor(req.body.page_id) : getConfig().token
+    await metaWrite(`/${req.params.id}`, { status: 'ARCHIVED' }, pt)
+    res.json({ ok: true })
+  } catch (err) { fail(res, err, 'lead form archive') }
+})
+
+// Recent leads from a form. Needs leads_retrieval; without it, say so plainly.
+router.get('/lead-forms/:id/leads', async (req, res) => {
+  try {
+    const pageId = req.query.page_id
+    const limit = Math.min(Number(req.query.limit) || 50, 200)
+    const [form, leads] = await withPageToken(pageId, async (tok) => Promise.all([
+      metaFetch(`/${req.params.id}`, { fields: 'questions' }, tok).catch(() => ({})),
+      metaFetch(`/${req.params.id}/leads`, { fields: 'id,created_time,field_data,ad_name,campaign_name', limit }, tok),
+    ]))
+    const normal = LF.normalizeForm(form)
+    res.json({ data: (leads.data || []).map(l => LF.flattenLead(l, normal)) })
+  } catch (err) {
+    if (isScopeError(err)) return res.json({ data: [], restricted: true, message: 'Reading leads needs the leads_retrieval permission on the Meta token. The leads still reach GoHighLevel as normal.' })
+    fail(res, err, 'lead form leads')
+  }
+})
+
+// The Page's recent posts, for "use an existing post" ads.
+router.get('/pages/:id/posts', async (req, res) => {
+  try {
+    const pageId = req.params.id
+    const data = await withPageToken(pageId, (tok) => metaFetch(`/${pageId}/published_posts`, {
+      fields: 'id,message,full_picture,created_time,permalink_url', limit: 30,
+    }, tok))
+    res.json({ data: data.data || [] })
+  } catch (err) {
+    if (isScopeError(err)) return res.json({ data: [], restricted: true, message: 'This Meta token cannot list Page posts (pages_read_engagement). Paste the post ID instead.' })
+    fail(res, err, 'page posts')
   }
 })
 
@@ -590,6 +693,14 @@ router.post('/campaigns', async (req, res) => {
     // spend the multi-variant tests depend on.
     else body.is_adset_budget_sharing_enabled = req.body.is_adset_budget_sharing_enabled === true
 
+    // Extras from the full builder. Each is optional and only sent when set.
+    const extra = req.body || {}
+    const cap = toMinorUnits(extra.spend_cap)
+    if (cap) body.spend_cap = cap
+    if (Array.isArray(extra.special_ad_category_country) && extra.special_ad_category_country.length && body.special_ad_categories.length) {
+      body.special_ad_category_country = extra.special_ad_category_country
+    }
+
     const created = await metaWrite(`/${accountId}/campaigns`, body, token)
     const full = await metaFetch(`/${created.id}`, { fields: CAMPAIGN_FIELDS }, token)
     res.json(full)
@@ -757,6 +868,20 @@ function buildAdsetBody(input) {
   if (daily) body.daily_budget = daily
   else if (lifetime) body.lifetime_budget = lifetime
 
+  // Extras from the full builder.
+  if (Array.isArray(input.attribution_spec) && input.attribution_spec.length) body.attribution_spec = input.attribution_spec
+  if (Array.isArray(input.adset_schedule) && input.adset_schedule.length) {
+    // Dayparting only works with a lifetime budget; Meta says so if not.
+    body.adset_schedule = input.adset_schedule
+    body.pacing_type = ['day_parting']
+  }
+  if (Array.isArray(input.frequency_control_specs) && input.frequency_control_specs.length) body.frequency_control_specs = input.frequency_control_specs
+  const minSpend = toMinorUnits(input.daily_min_spend_target)
+  const maxSpend = toMinorUnits(input.daily_spend_cap)
+  if (minSpend) body.daily_min_spend_target = minSpend
+  if (maxSpend) body.daily_spend_cap = maxSpend
+  if (input.multi_optimization_goal_weight) body.multi_optimization_goal_weight = input.multi_optimization_goal_weight
+
   if (bid_strategy) body.bid_strategy = bid_strategy
   // bid_amount is only legal on capped strategies; sending it with
   // LOWEST_COST_WITHOUT_CAP is an outright error from Meta.
@@ -911,6 +1036,7 @@ router.get('/ads/:id', async (req, res) => {
 function buildObjectStorySpec(variant, shared) {
   const page_id = variant.page_id || shared.page_id
   if (!page_id) throw new Error('A Facebook Page is required')
+  const cards = Array.isArray(variant.cards) ? variant.cards.filter(c => c && (c.image_hash || c.video_id)) : []
 
   // An Instant Form ad opens its form inside Facebook, so the `link` is never
   // where anyone lands — but Meta still requires one, and it must point OFF
@@ -936,7 +1062,29 @@ function buildObjectStorySpec(variant, shared) {
   const igId = variant.instagram_user_id || shared.instagram_user_id
   if (igId) spec.instagram_user_id = igId
 
-  if (variant.video_id) {
+  if (cards.length) {
+    if (cards.length < 2 || cards.length > 10) throw new Error('A carousel needs 2 to 10 cards')
+    spec.link_data = {
+      link,
+      message: variant.message || '',
+      caption: variant.display_link || undefined,
+      multi_share_optimized: variant.carousel_auto_order !== false,
+      multi_share_end_card: variant.carousel_end_card === true,
+      call_to_action,
+      child_attachments: cards.map(c => {
+        const cardLink = c.link || link
+        const card = {
+          link: cardLink,
+          name: c.headline || undefined,
+          description: c.description || undefined,
+          call_to_action: { type: ctaType, value: leadFormId ? { link: cardLink, lead_gen_form_id: String(leadFormId) } : { link: cardLink } },
+        }
+        if (c.video_id) { card.video_id = c.video_id; if (c.thumbnail_hash) card.image_hash = c.thumbnail_hash; else if (c.thumbnail_url) card.picture = c.thumbnail_url }
+        else card.image_hash = c.image_hash
+        return card
+      }),
+    }
+  } else if (variant.video_id) {
     spec.video_data = {
       video_id: variant.video_id,
       message: variant.message || '',
@@ -956,6 +1104,7 @@ function buildObjectStorySpec(variant, shared) {
       message: variant.message || '',
       name: variant.headline || undefined,
       description: variant.description || undefined,
+      caption: variant.display_link || undefined,
       call_to_action,
     }
   }
@@ -1008,13 +1157,29 @@ function degreesOfFreedom(advantagePlus) {
   return { creative_features_spec }
 }
 
+// Extra URL parameters typed in the builder go after the tracking template.
+function mergeUrlTags(base, extra) {
+  const e = String(extra || '').trim().replace(/^[?&]+/, '')
+  if (!e) return base
+  return base ? `${base}&${e}` : e
+}
+
 async function createOneAd(variant, shared, token, accountId) {
-  const spec = buildObjectStorySpec(variant, shared)
-  const creativeBody = {
-    name: (variant.name || 'Ad') + ' — creative',
-    object_story_spec: spec,
-    degrees_of_freedom_spec: degreesOfFreedom(shared.advantage_plus),
-    url_tags: urlTagsFor(spec),
+  // An existing Page or Instagram post runs as-is: no copy, media or link.
+  const postId = variant.object_story_id || shared.object_story_id
+  let creativeBody
+  if (postId) {
+    creativeBody = { name: (variant.name || 'Ad') + ' — post', object_story_id: String(postId) }
+    const igPost = variant.source_instagram_media_id || shared.source_instagram_media_id
+    if (igPost) { delete creativeBody.object_story_id; creativeBody.source_instagram_media_id = String(igPost); creativeBody.object_id = shared.page_id; creativeBody.instagram_user_id = shared.instagram_user_id }
+  } else {
+    const spec = buildObjectStorySpec(variant, shared)
+    creativeBody = {
+      name: (variant.name || 'Ad') + ' — creative',
+      object_story_spec: spec,
+      degrees_of_freedom_spec: degreesOfFreedom(shared.advantage_plus),
+      url_tags: mergeUrlTags(urlTagsFor(spec), variant.url_tags || shared.url_tags),
+    }
   }
   const creative = await metaWrite(`/${accountId}/adcreatives`, creativeBody, token)
 
@@ -1039,7 +1204,7 @@ router.post('/ads', async (req, res) => {
     const { token, accountId } = getConfig()
     const {
       adset_id, page_id, instagram_user_id, link, call_to_action,
-      status, advantage_plus, variants, lead_gen_form_id,
+      status, advantage_plus, variants, lead_gen_form_id, url_tags, object_story_id,
     } = req.body || {}
 
     if (!adset_id) return res.status(400).json({ error: 'Ad set is required' })
@@ -1068,7 +1233,7 @@ router.post('/ads', async (req, res) => {
 
     const shared = {
       adset_id, page_id, instagram_user_id, link, call_to_action,
-      status, advantage_plus, lead_gen_form_id,
+      status, advantage_plus, lead_gen_form_id, url_tags, object_story_id,
     }
     const results = []
     for (const variant of variants) {
@@ -1402,6 +1567,59 @@ router.get('/targeting/interests', async (req, res) => {
     res.json({ data: data.data || [] })
   } catch (err) {
     fail(res, err, 'interest search')
+  }
+})
+
+// Detailed targeting: interests, behaviours and demographics in one search,
+// the way Ads Manager's "Detailed targeting" box works.
+router.get('/targeting/detailed', async (req, res) => {
+  try {
+    const { token, accountId } = getConfig()
+    const q = (req.query.q || '').trim()
+    if (!q) return res.json({ data: [] })
+    const data = await metaFetch(`/${accountId}/targetingsearch`, { q, limit: 30 }, token)
+    res.json({ data: (data.data || []).map(d => ({
+      id: d.id, name: d.name, type: d.type, path: d.path || [],
+      size_lower: d.audience_size_lower_bound ?? null, size_upper: d.audience_size_upper_bound ?? null,
+    })) })
+  } catch (err) {
+    fail(res, err, 'detailed targeting search')
+  }
+})
+
+// Languages ("locales").
+router.get('/targeting/locales', async (req, res) => {
+  try {
+    const { token } = getConfig()
+    const q = (req.query.q || '').trim()
+    if (!q) return res.json({ data: [] })
+    const data = await metaFetch('/search', { type: 'adlocale', q, limit: 20 }, token)
+    res.json({ data: (data.data || []).map(d => ({ key: d.key, name: d.name })) })
+  } catch (err) {
+    fail(res, err, 'locale search')
+  }
+})
+
+// Estimated audience size for a targeting spec, as the builder changes it.
+router.post('/targeting/estimate', async (req, res) => {
+  try {
+    const { token, accountId } = getConfig()
+    const { targeting, optimization_goal } = req.body || {}
+    if (!targeting) return res.status(400).json({ error: 'targeting is required' })
+    const spec = withAdvantageAudience(targeting, undefined)
+    try {
+      const d = await metaFetch(`/${accountId}/delivery_estimate`, {
+        targeting_spec: spec, optimization_goal: optimization_goal || 'REACH',
+      }, token)
+      const e = (d.data || [])[0] || {}
+      return res.json({ lower: e.estimate_mau_lower_bound ?? null, upper: e.estimate_mau_upper_bound ?? null, ready: e.estimate_ready !== false })
+    } catch (err) {
+      const d = await metaFetch(`/${accountId}/reachestimate`, { targeting_spec: spec }, token)
+      const e = d.data || {}
+      return res.json({ lower: e.users_lower_bound ?? null, upper: e.users_upper_bound ?? null, ready: e.estimate_ready !== false })
+    }
+  } catch (err) {
+    fail(res, err, 'audience estimate')
   }
 })
 

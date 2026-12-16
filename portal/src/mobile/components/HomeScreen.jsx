@@ -3,6 +3,8 @@ import { getLeaderboard } from '../../lib/api'
 import { marketingAccess } from '../../config/marketingAccess'
 import ShellHome from './ShellHome'
 import BrandHome from '../brand/BrandHome'
+import InstancePicker, { openInstance } from '../../components/InstancePicker'
+import { availableInstances } from '../../config/instances'
 
 // Tile icons (Heroicons outline, inline SVG)
 const ChatIcon = () => (
@@ -128,6 +130,7 @@ export default function HomeScreen({ user, navigate, onLogout, topNav = false, t
   const staff = user?.staff || {}
   const displayName = staff.display_name || staff.first_name || staff.email || 'Staff'
   const role = staff.role || ''
+  const [picking, setPicking] = useState(false)
   const visibleTools = user?.visible_tools || []
   const email = staff.email || ''
   const locations = staff.locations || []
@@ -245,6 +248,13 @@ export default function HomeScreen({ user, navigate, onLogout, topNav = false, t
           <h1 className="text-2xl font-bold text-text-primary">
             Welcome, {displayName}
           </h1>
+          {availableInstances(user?.staff).length > 1 && (
+            <button type="button" onClick={() => setPicking(true)}
+              className="ml-auto shrink-0 inline-flex items-center px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-text-muted hover:text-wcs-red hover:border-wcs-red transition-colors">
+              Instance
+            </button>
+          )}
+          {picking && <InstancePicker staff={user?.staff} current="ops" onClose={() => setPicking(false)} onPick={openInstance} onSignOut={onLogout} />}
           <button
             onClick={onLogout}
             className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-text-muted hover:text-wcs-red hover:border-wcs-red transition-colors [&_svg]:w-4 [&_svg]:h-4"

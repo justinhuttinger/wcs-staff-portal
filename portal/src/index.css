@@ -2372,3 +2372,28 @@ label:hover > .lms-only { opacity: 1; }
 
 /* PDF/image capture (l10Export): headings sit in the table, not pinned. */
 .is-capturing thead th { position: static !important; top: auto !important; }
+
+/* Marketing in the mobile app: the report already has its own header and the
+   Reports tab is the list, so the desktop's small-screen report menu goes. */
+.mm-report select[aria-label="Report"] { display: none; }
+.mm-report .rpt-head { padding: 12px; }
+.mm-report .rpt-head h2 { display: none; }
+.mm-report .rpt-head > div:first-child { justify-content: flex-start; }
+/* The marketing phone screens use the WCS home's b-* blocks under every theme.
+   Outside the WCS theme those tokens don't exist, so map them onto the active
+   theme's own colours. */
+:root:not([data-theme='wcs']) .mm-app {
+  --b-canvas: var(--color-bg);
+  --b-surface: var(--color-surface);
+  --b-ink: var(--color-text-primary);
+  --b-ink-soft: var(--color-text-muted);
+  --b-ink-faint: var(--color-text-muted);
+  --b-border: var(--color-border);
+  --b-border-firm: var(--color-border);
+  --b-red: var(--color-wcs-red);
+  --b-red-dark: var(--color-wcs-red-hover);
+  --b-red-soft: rgba(200, 16, 46, 0.1);
+  --b-r-sm: 6px;
+  --b-r-md: 10px;
+  --b-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}

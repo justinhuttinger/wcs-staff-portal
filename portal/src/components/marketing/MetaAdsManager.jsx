@@ -10,6 +10,8 @@ import { Delta, Legend, TrendChart, SERIES_COLORS } from './charts'
 import { OTHER_COLOR } from '../analytics/chartPalette'
 import DateRangePicker from '../reports/DateRangePicker'
 import MetaEditorHost from './MetaEditors'
+import MetaBuilder from './meta/MetaBuilder'
+import InstantFormsLibrary from './meta/InstantForms'
 
 // ---------- Columns ----------
 
@@ -90,7 +92,14 @@ export default function MetaAdsManager() {
   // A saved quick range is re-read so "Last 30 days" still means the last 30.
   useEffect(() => { if (range.key) setRange(r => ({ ...r, ...rangeFor(r.key) })) }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const [q, setQ] = useState('')
-  const [editor, setEditor] = useState(null)
+  const [editor, setEditorRaw] = useState(null)
+  const [builder, setBuilder] = useState(null)
+  // New campaigns, ad sets and ads open the full builder; edits, copies,
+  // deletes and the multi-club tools keep their own forms.
+  const setEditor = useCallback((req) => {
+    if (req && ['newCampaign', 'newAdset', 'newAds'].includes(req.type)) setBuilder({ campaignId: req.campaignId, adsetId: req.adsetId })
+    else setEditorRaw(req)
+  }, [])
   const [notice, setNotice] = useState('')
   const [compare, setCompare] = useState(true)
   const [view, setView] = useState('table')
@@ -152,24 +161,26 @@ export default function MetaAdsManager() {
         </div>
       </div>
       <div className="flex items-center mb-3">
-        <Tabs value={view} onChange={setView} tabs={[{ key: 'table', label: 'Campaigns & ads' }, { key: 'breakdown', label: 'Audience breakdowns' }]} />
+        <Tabs value={view} onChange={setView} tabs={[{ key: 'table', label: 'Campaigns & ads' }, { key: 'breakdown', label: 'Audience breakdowns' }, { key: 'forms', label: 'Instant forms' }]} />
         {notice && <span className="ml-3 text-xs text-emerald-700">{notice} <button type="button" className="text-text-muted hover:underline" onClick={() => setNotice('')}>dismiss</button></span>}
       </div>
       <ErrorNote error={error} />
       {error && /not configured|META_/i.test(error) && <p className="text-xs text-text-muted mb-3">Set META_ACCESS_TOKEN and META_AD_ACCOUNT_ID on the API service to use this page.</p>}
 
-      <Scope campaign={campaign} adset={adset} onCrumb={crumb} />
-      {data && <KpiRow totals={data.totals} change={compare ? data.change : null} />}
-      <TrendCard start={range.start} end={range.end} id={scopeId} compare={compare} reload={reload} />
+      {view !== 'forms' && <Scope campaign={campaign} adset={adset} onCrumb={crumb} />}
+      {view !== 'forms' && data && <KpiRow totals={data.totals} change={compare ? data.change : null} />}
 
       {view === 'table' && (
         <RowsTable data={data} meta={meta} level={level} onLevel={pickLevel} compare={compare} q={q}
           onDrill={drill} onDetail={setDetail} onChanged={refresh} onEdit={setEditor} />
       )}
       {view === 'breakdown' && <Breakdowns start={range.start} end={range.end} id={scopeId} reload={reload} />}
+      {view === 'forms' && <InstantFormsLibrary onUseForm={(f) => setBuilder(f)} />}
 
       {detail && <DetailPanel row={detail} meta={meta} range={range} compare={compare} onClose={() => setDetail(null)} onDrill={(r) => { setDetail(null); drill(r) }} onEdit={(req) => { setDetail(null); setEditor(req) }} />}
-      {editor && <MetaEditorHost request={editor} onClose={() => setEditor(null)} onChanged={refresh} onNotice={setNotice} />}
+      {editor && <MetaEditorHost request={editor} onClose={() => setEditorRaw(null)} onChanged={refresh} onNotice={setNotice} />}
+      {builder && <MetaBuilder start={builder} onClose={() => setBuilder(null)}
+        onPublished={() => { setNotice('Published to Meta.'); refresh() }} />}
     </div>
   )
 }
@@ -418,16 +429,26 @@ function RowsTable({ data, meta, level, onLevel, compare, q, onDrill, onDetail, 
 // "+ Create" menu. What it offers follows where you are: inside a campaign you
 // can add an ad set to it, inside an ad set you can add ads to it.
 function CreateMenu({ campaign, adset, onPick }) {
+  // "+ Create" opens the builder at the level you're looking at: inside an ad
+  // set it adds an ad, inside a campaign an ad set, otherwise a whole campaign.
+  const here = adset ? { type: 'newAds', adsetId: adset.id, campaignId: campaign?.id }
+    : campaign ? { type: 'newAdset', campaignId: campaign.id } : { type: 'newCampaign' }
   const items = [
-    { label: 'New campaign', req: { type: 'newCampaign' } },
-    campaign && { label: `New ad set in “${trim(campaign.name)}”`, req: { type: 'newAdset', campaignId: campaign.id, campaignName: campaign.name } },
-    adset && { label: `New ads in “${trim(adset.name)}”`, req: { type: 'newAds', adsetId: adset.id, campaignId: campaign?.id } },
+    (campaign || adset) && { label: 'New campaign from scratch', req: { type: 'newCampaign' } },
     adset && { label: 'One ad, many versions', req: { type: 'newFlexibleAd', adsetId: adset.id, campaignId: campaign?.id } },
-    { divider: true },
+    (campaign || adset) && { divider: true },
     { label: 'Launch to clubs…', req: { type: 'launch' } },
     { label: 'Club setup (Pages, areas)', req: { type: 'clubSetup' } },
   ].filter(Boolean)
-  return <Dropdown label="+ Create" primary items={items} onPick={onPick} hint={!campaign ? 'Open a campaign to add an ad set to it' : !adset ? 'Open an ad set to add ads to it' : null} />
+  return (
+    <>
+      <Dropdown label="More" items={items} onPick={onPick} />
+      <button type="button" className={btnPrimary} onClick={() => onPick(here)}
+        title={adset ? `Add an ad to ${adset.name}` : campaign ? `Add an ad set to ${campaign.name}` : 'New campaign, ad set and ad'}>
+        + {adset ? 'Create ad' : campaign ? 'Create ad set' : 'Create'}
+      </button>
+    </>
+  )
 }
 const trim = (s) => (s && s.length > 28 ? s.slice(0, 27) + '…' : s || '')
 

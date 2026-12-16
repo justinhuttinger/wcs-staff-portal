@@ -616,6 +616,7 @@ router.get('/clarity', async (req, res) => {
     const clarity = require('../services/clarity')
     const C = require('../lib/clarity')
     const { start, end } = range(req.query)
+    if (end >= clarity.pacificDate()) await clarity.ensureToday()
     const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1
     const prevEnd = new Date(Date.parse(start) - 86400000).toISOString().slice(0, 10)
     const prevStart = new Date(Date.parse(start) - days * 86400000).toISOString().slice(0, 10)
@@ -625,6 +626,7 @@ router.get('/clarity', async (req, res) => {
     res.json({
       start, end,
       connected: clarity.ready(),
+      last_pull: clarity.lastPull(),
       first_day: first,
       days_with_data: totalsDays.size,
       days_in_range: days,

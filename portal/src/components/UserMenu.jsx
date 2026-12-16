@@ -130,7 +130,7 @@ export default function UserMenu({ name, onProfile, onSignOut, onSwitchPortal, v
               onClick={() => { setOpen(false); onSwitchPortal() }}
               className="w-full text-left px-3 py-2 text-sm font-semibold text-text-primary hover:bg-bg transition-colors"
             >
-              Switch portal
+              Instance
             </button>
           )}
           <button

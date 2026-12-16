@@ -6,7 +6,7 @@ import { toolGlyph } from '../../lib/toolGlyphs'
 import useHomeClubs from '../../lib/useHomeClubs'
 import ClubSwitch from '../../components/home/ClubSwitch'
 import DayStrip from '../../components/home/DayStrip'
-import InstancePicker, { openInstance } from '../../components/InstancePicker'
+import InstancePicker, { openInstance, instanceLabel } from '../../components/InstancePicker'
 import { availableInstances } from '../../config/instances'
 
 // The WCS theme's phone Home, laid out like the member app's: logo and an
@@ -17,7 +17,7 @@ function initials(name) {
   return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('')
 }
 
-function AccountMenu({ staff, location, onLogout }) {
+export function AccountMenu({ staff, location, onLogout, current = 'ops' }) {
   const [open, setOpen] = useState(false)
   const [picking, setPicking] = useState(false)
   const canSwitch = availableInstances(staff).length > 1
@@ -51,7 +51,7 @@ function AccountMenu({ staff, location, onLogout }) {
           </div>
           {canSwitch && (
             <button type="button" role="menuitem" className="b-menu__item" onClick={() => { setOpen(false); setPicking(true) }}>
-              Switch portal
+              Instance <span className="b-menu__meta" style={{ display: 'inline' }}>· {instanceLabel(current)}</span>
             </button>
           )}
           <button type="button" role="menuitem" className="b-menu__item b-menu__item--danger" onClick={() => { setOpen(false); onLogout() }}>
@@ -59,7 +59,7 @@ function AccountMenu({ staff, location, onLogout }) {
           </button>
         </div>
       )}
-      {picking && <InstancePicker staff={staff} current="ops" onClose={() => setPicking(false)} onPick={openInstance} />}
+      {picking && <InstancePicker staff={staff} current={current} onClose={() => setPicking(false)} onPick={openInstance} />}
     </div>
   )
 }

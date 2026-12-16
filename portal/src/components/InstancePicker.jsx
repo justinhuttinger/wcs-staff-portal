@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { availableInstances, saveInstance } from '../config/instances'
 
-// Full-screen "Switch portal" picker for phones, opened from the account menu.
+// Full-screen "Instance" picker for phones, opened from the account menu.
 // Lists every instance this person can use as a big card. onPick(key) is only
 // called for an instance other than the current one.
 export default function InstancePicker({ staff, current, onPick, onClose, onSignOut }) {
@@ -15,9 +15,9 @@ export default function InstancePicker({ staff, current, onPick, onClose, onSign
     return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = prev }
   }, [onClose])
   return createPortal(
-    <div className="fixed inset-0 z-[150] bg-bg flex flex-col" role="dialog" aria-modal="true" aria-label="Switch portal">
+    <div className="fixed inset-0 z-[150] bg-bg flex flex-col" role="dialog" aria-modal="true" aria-label="Instance">
       <div className="flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),16px)] pb-3 border-b border-border bg-surface">
-        <h2 className="text-lg font-bold text-text-primary">Switch portal</h2>
+        <h2 className="text-lg font-bold text-text-primary">Instance</h2>
         <button type="button" onClick={onClose} className="w-9 h-9 rounded-full border border-border text-text-muted text-lg leading-none" aria-label="Close">×</button>
       </div>
       <div className="flex-1 overflow-y-auto p-5 space-y-3">
@@ -52,9 +52,18 @@ export default function InstancePicker({ staff, current, onPick, onClose, onSign
 // Phones open Operations in the mobile app; everything else stays on this page.
 export const isPhone = () => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches
 
-// From the mobile app: Marketing lives in the full portal, so save the choice
-// and open the portal's home page, which reads it.
+export const INSTANCE_EVENT = 'wcs-instance-change'
+
+// Inside the mobile app (/mobile.html) both instances live in the app itself:
+// save the choice and tell MobileApp, which re-renders on the new instance.
+// Anywhere else, save it and open the portal's home page, which reads it.
 export function openInstance(key) {
   saveInstance(key)
-  if (key !== 'ops') window.location.href = '/'
+  if (typeof window === 'undefined') return
+  if (window.location.pathname.startsWith('/mobile')) {
+    window.location.hash = 'home'
+    window.dispatchEvent(new CustomEvent(INSTANCE_EVENT, { detail: key }))
+  } else if (key !== 'ops') window.location.href = '/'
 }
+
+export const instanceLabel = (key) => (key === 'marketing' ? 'Marketing' : 'Operations')

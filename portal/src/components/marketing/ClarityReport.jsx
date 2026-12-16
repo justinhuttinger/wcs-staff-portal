@@ -71,6 +71,12 @@ export default function ClarityReport({ start, end }) {
         {d.connected && <button type="button" className={`${btnGhost} ml-auto`} disabled={pulling} onClick={pull} title="Uses up to 5 of Clarity's 10 pulls a day">{pulling ? 'Saving…' : 'Save today now'}</button>}
         {note && <span className="w-full text-text-primary">{note}</span>}
       </div>
+      {d.last_pull?.errors?.length > 0 && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs px-3 py-2">
+          Clarity didn't send data on the last try: {d.last_pull.errors[0]}
+          {/40[13]|token|unauthor/i.test(d.last_pull.errors[0]) && ' Check that CLARITY_API_TOKEN on Render is the Data Export token for this site.'}
+        </div>
+      )}
       {d.days_with_data < d.days_in_range && d.days_with_data > 0 && <p className="text-[11px] text-text-muted -mt-2">Totals cover only the saved days.</p>}
 
       <div className="grid grid-cols-2 lg:grid-cols-6 gap-3">
