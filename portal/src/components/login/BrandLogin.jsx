@@ -97,6 +97,45 @@ function Submit({ loading, children }) {
   )
 }
 
+// Club walk-through video behind the core values. The Medford photo stays
+// underneath as the still: the video only loads after the page is up, fades in
+// once it is actually playing, and is skipped for reduced motion / Data Saver.
+// iOS Low Power Mode blocks autoplay, so play() rejects and the photo stays.
+function BrandVideo() {
+  const ref = useRef(null)
+  const [on, setOn] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  useEffect(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const saveData = navigator.connection?.saveData
+    if (reduce || saveData) return
+    const t = setTimeout(() => setOn(true), 150)
+    return () => clearTimeout(t)
+  }, [])
+  useEffect(() => {
+    const v = ref.current
+    if (!on || !v) return
+    v.muted = true
+    const p = v.play()
+    if (p?.catch) p.catch(() => {})
+  }, [on])
+  if (!on) return null
+  return (
+    <video
+      ref={ref}
+      className={`bl-brand__video${playing ? ' is-on' : ''}`}
+      src="/login-club.mp4"
+      muted
+      loop
+      playsInline
+      autoPlay
+      preload="auto"
+      aria-hidden="true"
+      onPlaying={() => setPlaying(true)}
+    />
+  )
+}
+
 // The photo is always Medford's red floor, whatever club the device is at.
 export default function BrandLogin({ onLogin, mobile = false, signinHead, brandFoot }) {
   const [mode, setMode] = useState('signin') // signin | reset | change
@@ -222,12 +261,11 @@ export default function BrandLogin({ onLogin, mobile = false, signinHead, brandF
     <div className={`bl${mobile ? ' bl--m' : ''}`}>
       <section className="bl-brand">
         <div className="bl-brand__photo" aria-hidden="true" />
+        <BrandVideo />
         <div className="bl-brand__top">
           <img src="/wcs-logo.png" alt="West Coast Strength" className="bl-logo" />
         </div>
-        <div className="bl-brand__foot">
-          {brandFoot || <ValuesRotator />}
-        </div>
+        {brandFoot && <div className="bl-brand__foot">{brandFoot}</div>}
       </section>
       <main className="bl-main">{form}</main>
     </div>

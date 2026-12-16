@@ -1989,10 +1989,12 @@ html.wcs-boot, html.wcs-boot body { background: #f6f6f4; }
 .bl { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(420px, 1fr); background: #f6f6f4; color: #111213; font-family: 'Inter', sans-serif; }
 .bl-brand { position: relative; overflow: hidden; background: #18181b; color: #fff; display: flex; flex-direction: column; justify-content: space-between; padding: 40px 48px; }
 .bl-brand__photo { position: absolute; inset: 0; background: url('/login-medford.jpg') 30% center / cover no-repeat; }
-.bl-brand::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,10,12,.55) 0%, rgba(10,10,12,.15) 30%, rgba(10,10,12,.35) 60%, rgba(10,10,12,.92) 100%); }
+.bl-brand::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,10,12,.5) 0%, rgba(10,10,12,.1) 30%, rgba(10,10,12,.1) 70%, rgba(10,10,12,.35) 100%); }
 .bl-brand > div:not(.bl-brand__photo) { position: relative; z-index: 1; }
+.bl-brand__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 55%; opacity: 0; transition: opacity .9s ease; pointer-events: none; }
+.bl-brand__video.is-on { opacity: 1; }
 .bl-brand__top { display: flex; align-items: center; gap: 12px; }
-.bl-logo { width: 96px; height: 96px; display: block; border-radius: 50%; background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.35); object-fit: contain; }
+.bl-logo { width: 128px; height: 128px; display: block; border-radius: 50%; background: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.35); object-fit: contain; }
 .bl-word { font: 800 13px 'Inter', sans-serif; letter-spacing: .22em; text-transform: uppercase; color: rgba(255,255,255,.9); }
 .bl-brand__title { margin: 0; font-family: var(--wcs-display-face); font-size: clamp(80px, 9.5vw, 148px); line-height: .86; text-transform: uppercase; text-shadow: 0 4px 30px rgba(0,0,0,.4); }
 .bl-brand__title em { font-style: normal; color: #ff0000; }
@@ -2038,15 +2040,15 @@ html.wcs-boot, html.wcs-boot body { background: #f6f6f4; }
 @media (max-width: 860px) {
   .bl-brand { padding: calc(22px + env(safe-area-inset-top)) 22px 30px; min-height: 0; gap: 36px; }
   .bl-brand__title { font-size: 54px; }
-  .bl-logo { width: 64px; height: 64px; }
+  .bl-logo { width: 96px; height: 96px; }
   .bl-brand { min-height: 300px; }
   .bl-main { align-items: flex-start; margin-top: -16px; padding: 30px 22px calc(30px + env(safe-area-inset-bottom)); background: #f6f6f4; border-radius: 20px 20px 0 0; position: relative; z-index: 2; }
   .bl-title { font-size: 46px; }
 }
 .bl--m .bl-brand { padding: calc(22px + env(safe-area-inset-top)) 22px 30px; gap: 36px; }
 .bl--m .bl-brand__title { font-size: 54px; }
-.bl--m .bl-logo { width: 64px; height: 64px; }
-.bl--m .bl-brand { min-height: 300px; }
+.bl--m .bl-logo { width: 88px; height: 88px; }
+.bl--m .bl-brand { min-height: 360px; }
 .bl--m .bl-main { align-items: flex-start; margin-top: -16px; padding: 30px 22px calc(30px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; position: relative; z-index: 2; }
 .bl--m .bl-title { font-size: 46px; }
 /* ── WCS shell: Recent, breadcrumb, shrink ── */
