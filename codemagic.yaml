@@ -83,7 +83,8 @@ workflows:
 
   android-internal:
     name: Android → Play closed testing
-    instance_type: linux_x2
+    # The free plan only has the Mac machine; Android builds on it fine.
+    instance_type: mac_mini_m2
     max_build_duration: 45
     environment:
       # android_keystore: the Play upload key, base64, with its password and
