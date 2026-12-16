@@ -17,6 +17,10 @@ const h = require('../lib/marketingHub')
 
 const router = Router()
 router.use(ownerOnly)
+// Admin settings, budget targets, leads, the Meta Ads Manager read side and
+// email sends live in routes/marketingHubMore.js (mounted beside this one);
+// only its category list is used here.
+const more = require('./marketingHubMore')
 
 const BUCKET = 'marketing-receipts'
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024, files: 1 } })
@@ -102,7 +106,7 @@ function rangeFromQuery(q) {
 
 router.get('/meta', async (req, res) => {
   res.json({
-    categories: h.CATEGORIES,
+    categories: await more.categories().catch(() => h.CATEGORIES),
     eventKinds: h.EVENT_KINDS,
     eventStatuses: h.EVENT_STATUSES,
     channels: h.CHANNELS,

@@ -2901,4 +2901,33 @@ export const marketingHub = {
   copyHistory: (params) => api('/marketing-hub/copy/history' + mhQs(params)),
   favoriteCopy: (id, favorite) => api('/marketing-hub/copy/' + id, mhJson('PATCH', { favorite })),
   deleteCopy: (id) => api('/marketing-hub/copy/' + id, { method: 'DELETE' }),
+  // Admin: settings + annual budget targets
+  settings: () => api('/marketing-hub/settings'),
+  saveCategories: (categories) => api('/marketing-hub/settings/categories', mhJson('PUT', { categories })),
+  saveSeasonality: (weights) => api('/marketing-hub/settings/seasonality', mhJson('PUT', { weights })),
+  targets: (year) => api('/marketing-hub/targets' + mhQs({ year })),
+  saveTargets: (year, items) => api('/marketing-hub/targets', mhJson('PUT', { year, items })),
+  spreadTargets: (year, replace) => api('/marketing-hub/targets/spread', mhJson('POST', { year, replace })),
+  // Leads + web joins
+  leads: (params) => api('/marketing-hub/leads' + mhQs(params)),
+  overviewLeads: () => api('/marketing-hub/overview/leads'),
+  // Meta Ads Manager (read side; writes use the /meta-ads-manager helpers)
+  metaRows: (params) => api('/marketing-hub/meta-ads/rows' + mhQs(params)),
+  metaDaily: (params) => api('/marketing-hub/meta-ads/daily' + mhQs(params)),
+  metaBreakdown: (params) => api('/marketing-hub/meta-ads/breakdown' + mhQs(params)),
+  metaRefresh: () => api('/marketing-hub/meta-ads/refresh', { method: 'POST' }),
+  // Email sends through GoHighLevel
+  emailSends: () => api('/marketing-hub/email/sends'),
+  emailSend: (id) => api('/marketing-hub/email/sends/' + id),
+  createEmail: (data) => api('/marketing-hub/email/sends', mhJson('POST', data)),
+  updateEmail: (id, data) => api('/marketing-hub/email/sends/' + id, mhJson('PATCH', data)),
+  duplicateEmail: (id) => api('/marketing-hub/email/sends/' + id + '/duplicate', { method: 'POST' }),
+  deleteEmail: (id) => api('/marketing-hub/email/sends/' + id, { method: 'DELETE' }),
+  emailTags: (clubs) => api('/marketing-hub/email/tags' + mhQs({ clubs: (clubs || []).join(',') })),
+  previewAudience: (audience) => api('/marketing-hub/email/audience/preview', mhJson('POST', { audience })),
+  buildAudience: (id) => api('/marketing-hub/email/sends/' + id + '/build', { method: 'POST' }),
+  testEmail: (id, club, email) => api('/marketing-hub/email/sends/' + id + '/test', mhJson('POST', { club, email })),
+  sendEmail: (id, scheduled_at) => api('/marketing-hub/email/sends/' + id + '/send', mhJson('POST', { scheduled_at })),
+  emailAction: (id, action) => api('/marketing-hub/email/sends/' + id + '/' + action, { method: 'POST' }),
+  syncEmailStats: (id) => api('/marketing-hub/email/sends/' + id + '/sync-stats', { method: 'POST' }),
 }

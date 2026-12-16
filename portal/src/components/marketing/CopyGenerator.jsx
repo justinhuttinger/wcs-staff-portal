@@ -10,19 +10,18 @@ export default function CopyGenerator({ initialTab = 'write' }) {
   const [voices, setVoices] = useState([])
   const loadVoices = () => marketingHub.voices().then(r => setVoices(r.voices)).catch(() => {})
   useEffect(() => { loadVoices() }, [])
-  useEffect(() => { setTab(initialTab) }, [initialTab])
+  useEffect(() => { setTab(initialTab === 'library' ? 'library' : 'write') }, [initialTab])
 
   return (
     <div>
-      <PageHeader title="Copy Generator" sub="Claude writes in the brand voice you set up. Every draft is saved to the library.">
-        <Tabs value={tab} onChange={setTab} tabs={[{ key: 'write', label: 'Write' }, { key: 'library', label: 'Library' }, { key: 'voice', label: 'Brand voice' }]} />
+      <PageHeader title="Copy Generator" sub="Claude writes in the brand voice set up in Marketing Admin. Every draft is saved to the library.">
+        <Tabs value={tab} onChange={setTab} tabs={[{ key: 'write', label: 'Write' }, { key: 'library', label: 'Library' }]} />
       </PageHeader>
       {meta && !meta.connections.ai && (
         <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">The API service has no ANTHROPIC_API_KEY, so generating is off. Voices and the library still work.</p>
       )}
       {tab === 'write' && <Writer meta={meta} voices={voices} />}
       {tab === 'library' && <Library meta={meta} voices={voices} />}
-      {tab === 'voice' && <VoiceEditor voices={voices} onChanged={loadVoices} />}
     </div>
   )
 }
@@ -179,7 +178,7 @@ function Library({ meta, voices }) {
 
 const EMPTY_VOICE = { name: '', is_default: false, summary: '', audience: '', personality: [], do_list: [], dont_list: [], vocabulary: [], banned_words: [], sample_copy: '', notes: '' }
 
-function VoiceEditor({ voices, onChanged }) {
+export function VoiceEditor({ voices, onChanged }) {
   const [selected, setSelected] = useState(null)
   const [f, setF] = useState(EMPTY_VOICE)
   const [saving, setSaving] = useState(false)
