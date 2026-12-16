@@ -1662,8 +1662,8 @@ export async function getHomeStaff(locationSlug) {
 }
 
 // Today's sales across every club: seller + club, never the member.
-export async function getHomeWins() {
-  return api('/home/today/wins')
+export async function getHomeWins(locationSlug = '') {
+  return api('/home/today/wins' + (locationSlug ? '?location_slug=' + encodeURIComponent(locationSlug) : ''))
 }
 
 export async function getLeaderboard(params = {}) {

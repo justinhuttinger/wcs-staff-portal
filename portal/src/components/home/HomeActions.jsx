@@ -46,9 +46,9 @@ export default function HomeActions({ location, extra = [], variant = 'desk' }) 
   const [popup, setPopup] = useState(null)
   const noVip = (location || '').toLowerCase() === 'milwaukie'
   const items = [
-    { key: 'tour', label: 'Book a tour', icon: 'tour', url: urls.tour },
-    { key: 'dayone', label: 'Book a Day One', icon: 'dayone', url: urls.dayone },
-    { key: 'vip', label: 'Submit a VIP', icon: 'vip', url: noVip ? null : urls.vip },
+    { key: 'tour', label: 'Book tour', icon: 'tour', url: urls.tour },
+    { key: 'dayone', label: 'Book Day One', icon: 'dayone', url: urls.dayone },
+    { key: 'vip', label: 'Add VIP', icon: 'vip', url: noVip ? null : urls.vip },
   ].filter(i => i.url).map(i => ({ ...i, onClick: () => setPopup({ title: i.label, url: i.url }) }))
     .concat(extra.filter(Boolean))
 
@@ -57,8 +57,8 @@ export default function HomeActions({ location, extra = [], variant = 'desk' }) 
   return (
     <>
       <nav className={`hq hq--${variant}`} aria-label="Quick actions">
-        {items.map((i, n) => (
-          <button key={i.key} type="button" className={`hq-btn${n === 0 ? ' is-primary' : ''}`} onClick={i.onClick}>
+        {items.map(i => (
+          <button key={i.key} type="button" className="hq-btn" onClick={i.onClick}>
             <span className="hq-btn__ic"><Glyph name={i.icon} /></span>
             <span className="hq-btn__l">{i.label}</span>
           </button>

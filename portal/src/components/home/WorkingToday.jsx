@@ -1,123 +1,102 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { getHomeStaff } from '../../lib/api'
 
-// "Working today": who is on shift (published Operandio shifts) and, for
-// managers and up, the sessions on each trainer's own Google Calendar.
+// "Working today": who has a published Operandio shift. One club lists the
+// people; several clubs collapse into one row per club (who's on now, how many
+// today) that opens to show that club's people, so "all clubs" stays readable.
 const t = iso => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(' ', '').toLowerCase()
 const span = (a, b) => `${t(a)}–${t(b)}`
 const initials = n => n.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase()
 
-export default function WorkingToday({ slug, showClub = false, compact = false }) {
+function Person({ s }) {
+  return (
+    <li className={`wk-row is-${s.state}`}>
+      <span className="wk-av" aria-hidden="true">{initials(s.name)}</span>
+      <span className="wk-main">
+        <span className="wk-name">{s.name}</span>
+        <span className="wk-meta">{s.area || 'Shift'}</span>
+      </span>
+      <span className="wk-time">
+        {s.state === 'on' && <span className="wk-on">On now</span>}
+        {span(s.start, s.end)}
+      </span>
+    </li>
+  )
+}
+
+export default function WorkingToday({ slug, grouped = false }) {
   const [data, setData] = useState(undefined)
-  const [tab, setTab] = useState('shifts')
-  const [openTrainer, setOpenTrainer] = useState(null)
+  const [open, setOpen] = useState(null)
 
   useEffect(() => {
     if (!slug) { setData(null); return }
     let live = true
     setData(undefined)
+    setOpen(null)
     getHomeStaff(slug).then(d => live && setData(d)).catch(() => live && setData(null))
     return () => { live = false }
   }, [slug])
 
   const shifts = data?.shifts || []
-  const trainers = data?.trainers
   const onNow = shifts.filter(s => s.state === 'on').length
-  const hasTrainerTab = Array.isArray(trainers)
-  const sessionCount = hasTrainerTab ? trainers.reduce((n, tr) => n + tr.sessions.length, 0) : 0
-  const view = hasTrainerTab ? tab : 'shifts'
+  const clubs = useMemo(() => {
+    const map = new Map()
+    for (const s of shifts) {
+      const k = s.club_slug || s.club || '—'
+      if (!map.has(k)) map.set(k, { key: k, name: s.club || 'Club', people: [] })
+      map.get(k).people.push(s)
+    }
+    return [...map.values()]
+      .map(c => ({ ...c, on: c.people.filter(p => p.state === 'on') }))
+      .sort((a, b) => b.on.length - a.on.length || a.name.localeCompare(b.name))
+  }, [shifts])
 
   return (
-    <section className={`home-card wk${compact ? ' wk--compact' : ''}`}>
+    <section className="home-card wk">
       <header className="home-card__head">
         <h2>Working today</h2>
-        {data && (
-          <span className="wk-sum">{onNow > 0 ? <><i className="wk-dot" />{onNow} on now</> : `${shifts.length} on the roster`}</span>
+        {data && shifts.length > 0 && (
+          <span className="wk-sum">{onNow > 0 ? <><i className="wk-dot" />{onNow} on now</> : `${shifts.length} rostered`}</span>
         )}
       </header>
 
-      {hasTrainerTab && (
-        <div className="wk-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={view === 'shifts'} className={view === 'shifts' ? 'is-on' : ''} onClick={() => setTab('shifts')}>
-            Staff <span>{shifts.length}</span>
-          </button>
-          <button type="button" role="tab" aria-selected={view === 'trainers'} className={view === 'trainers' ? 'is-on' : ''} onClick={() => setTab('trainers')}>
-            Trainer sessions <span>{sessionCount}</span>
-          </button>
-        </div>
-      )}
-
-      {data === undefined ? (
-        <div className="home-skel" aria-hidden="true"><i /><i /><i /></div>
-      ) : data === null ? (
-        <p className="home-muted">Couldn't load the roster right now.</p>
-      ) : view === 'shifts' ? (
-        shifts.length === 0 ? (
+      <div className="wk-body">
+        {data === undefined ? (
+          <div className="home-skel" aria-hidden="true"><i /><i /><i /></div>
+        ) : data === null ? (
+          <p className="home-muted">Couldn't load the roster right now.</p>
+        ) : shifts.length === 0 ? (
           <p className="home-muted">{data.errors?.shifts ? "Couldn't reach Operandio right now." : 'Nobody is rostered in Operandio today.'}</p>
-        ) : (
+        ) : grouped && clubs.length > 1 ? (
           <ul className="wk-list">
-            {shifts.map(s => (
-              <li key={s.id} className={`wk-row is-${s.state}`}>
-                <span className="wk-av" aria-hidden="true">{initials(s.name)}</span>
-                <span className="wk-main">
-                  <span className="wk-name">{s.name}</span>
-                  <span className="wk-meta">{[s.area, showClub && s.club].filter(Boolean).join(' · ') || 'Shift'}</span>
-                </span>
-                <span className="wk-time">
-                  {s.state === 'on' && <span className="wk-on">On now</span>}
-                  {span(s.start, s.end)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : trainers.length === 0 ? (
-        <p className="home-muted">
-          No trainer sessions on Google Calendar today.
-          {data.trainers_without_calendar > 0 && ` ${data.trainers_without_calendar} trainer${data.trainers_without_calendar === 1 ? ' has' : 's have'} no @wcstrength.com account, so their calendar can't be read.`}
-        </p>
-      ) : (
-        <>
-          <ul className="wk-list">
-            {trainers.map(tr => {
-              const next = tr.sessions.find(x => x.state !== 'done')
-              const open = openTrainer === tr.name
+            {clubs.map(c => {
+              const isOpen = open === c.key
               return (
-                <li key={tr.name} className="wk-trainer">
-                  <button type="button" className="wk-row wk-row--btn" aria-expanded={open} onClick={() => setOpenTrainer(open ? null : tr.name)}>
-                    <span className="wk-av" aria-hidden="true">{initials(tr.name)}</span>
-                    <span className="wk-main">
-                      <span className="wk-name">{tr.name}</span>
-                      <span className="wk-meta">
-                        {tr.sessions.length} session{tr.sessions.length === 1 ? '' : 's'}
-                        {next ? ` · ${next.state === 'on' ? 'in one now' : `next ${t(next.start)}`}` : ' · done for the day'}
-                        {showClub && tr.club ? ` · ${tr.club}` : ''}
-                      </span>
+                <li key={c.key} className="wk-club">
+                  <button type="button" className="wk-club__row" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : c.key)}>
+                    <span className="wk-club__name">{c.name}</span>
+                    <span className="wk-stack" aria-hidden="true">
+                      {(c.on.length ? c.on : c.people).slice(0, 4).map(p => (
+                        <span key={p.id} className={`wk-av wk-av--sm${p.state === 'on' ? ' is-on' : ''}`}>{initials(p.name)}</span>
+                      ))}
                     </span>
-                    <span className={`wk-chev${open ? ' is-open' : ''}`} aria-hidden="true">
+                    <span className="wk-club__count">
+                      {c.on.length > 0 ? <b><i className="wk-dot" />{c.on.length} on</b> : <span>none on</span>}
+                      <span className="wk-club__of">{c.people.length} today</span>
+                    </span>
+                    <span className={`wk-chev${isOpen ? ' is-open' : ''}`} aria-hidden="true">
                       <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 8 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" /></svg>
                     </span>
                   </button>
-                  {open && (
-                    <ol className="wk-sessions">
-                      {tr.sessions.map(x => (
-                        <li key={x.id} className={`is-${x.state}`}>
-                          <span className="wk-sessions__t">{span(x.start, x.end)}</span>
-                          <span className="wk-sessions__n">{x.title}</span>
-                          {x.state === 'on' && <span className="wk-on">Now</span>}
-                        </li>
-                      ))}
-                    </ol>
-                  )}
+                  {isOpen && <ul className="wk-list wk-list--in">{c.people.map(s => <Person key={s.id} s={s} />)}</ul>}
                 </li>
               )
             })}
           </ul>
-          {data.trainers_without_calendar > 0 && (
-            <p className="wk-note">{data.trainers_without_calendar} more trainer{data.trainers_without_calendar === 1 ? '' : 's'} not shown: no @wcstrength.com Google account.</p>
-          )}
-        </>
-      )}
+        ) : (
+          <ul className="wk-list">{shifts.map(s => <Person key={s.id} s={s} />)}</ul>
+        )}
+      </div>
     </section>
   )
 }

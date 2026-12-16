@@ -32,7 +32,7 @@ export default function MobileDayOneOutcomeModal({ apt, locationSlug, onClose, o
   const contactName = capitalize(apt.contact_name || apt.name || 'Unknown')
 
   return (
-    <div className="fixed inset-0 bg-surface z-[60] flex flex-col">
+    <div className="fixed inset-0 bg-surface z-[60] flex flex-col" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-border">
         <div className="flex-1 min-w-0">
