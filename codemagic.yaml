@@ -23,7 +23,7 @@ workflows:
         bundle_identifier: com.westcoaststrength.staff
       vars:
         # App Store Connect > the app > App Information > Apple ID (a number).
-        APP_STORE_APPLE_ID: "0000000000"
+        APP_STORE_APPLE_ID: "6848233388"
       node: 22
       xcode: latest
     triggering:
@@ -40,7 +40,13 @@ workflows:
       - name: Build number
         script: |
           LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" || echo 0)
-          cd mobile-app/ios/App && agvtool new-version -all $((LATEST + 1))
+          NEXT=$((LATEST + 1))
+          # Info.plist reads CFBundleVersion from CURRENT_PROJECT_VERSION. Set
+          # it directly: agvtool needs VERSIONING_SYSTEM, which Capacitor's
+          # project does not set.
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $NEXT;/g" \
+            mobile-app/ios/App/App.xcodeproj/project.pbxproj
+          grep -m1 "CURRENT_PROJECT_VERSION" mobile-app/ios/App/App.xcodeproj/project.pbxproj
       - name: Build IPA
         script: |
           xcode-project build-ipa \
