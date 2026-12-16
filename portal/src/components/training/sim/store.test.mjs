@@ -235,6 +235,15 @@ test('freeze and cancel set status, swap the status alert and keep a record', ()
   assert.equal(sim.state.freezes[0].months, 3)
 })
 
+test('a custom alert (e.g. a nickname) keeps its colour, note, time and expiry', () => {
+  const sim = dispatchSim(initSim(fdWorld), { type: 'add_member_alert', member_id: 'm2', text: 'Goes by Izzy', color: 'green', note: 'Nickname', at: '2026-12-16T18:00:00Z', expires: '2027-01-31' })
+  const [{ at, ...alert }] = sim.state.members[1].alerts
+  assert.deepEqual(alert, { text: 'Goes by Izzy', level: 'info', color: 'green', note: 'Nickname', expires: '2027-01-31' })
+  assert.ok(!Number.isNaN(Date.parse(at)), 'stamped with when it was made')
+  const bad = dispatchSim(initSim(fdWorld), { type: 'add_member_alert', member_id: 'm2', text: 'X', expires: 'soon' })
+  assert.equal(bad.state.members[1].alerts[0].expires, undefined)
+})
+
 test('alerts, notes and enrollments land on the member; danger alerts cannot be dismissed', () => {
   let sim = dispatchSim(initSim(fdWorld), { type: 'add_member_alert', member_id: 'm2', text: ' Bring waiver ' })
   sim = dispatchSim(sim, { type: 'add_member_note', member_id: 'm2', text: 'Asked about PT' })
@@ -242,7 +251,7 @@ test('alerts, notes and enrollments land on the member; danger alerts cannot be 
   sim = dispatchSim(sim, { type: 'enroll_event', member_id: 'm2', event_id: 'e1', name: 'Zumba' })
   sim = dispatchSim(sim, { type: 'dismiss_member_alert', member_id: 'm1', index: 0 })
   const [m1, m2] = sim.state.members
-  assert.deepEqual(m2.alerts, [{ text: 'Bring waiver', level: 'info' }])
+  assert.deepEqual(m2.alerts.map(({ at, ...a }) => a), [{ text: 'Bring waiver', level: 'info' }])
   assert.equal(m2.notes[0].body, 'Asked about PT')
   assert.equal(m2.enrollments.length, 1)
   assert.equal(m1.alerts.length, 2, 'payment alert stays')

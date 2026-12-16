@@ -29,17 +29,27 @@ export function memberActivity(member, state) {
   return sortNewest(out)
 }
 
-// Documents on file: the membership agreement plus any signed freeze or
-// cancellation form. { id, name, at, signed }
+// Documents on file: the membership agreement (Image System), the signed
+// contract (Member Document), the welcome email and any signed freeze or
+// cancellation form. { id, name, at, signed, location, type, file }
+export const DOC_LOCATIONS = ['All', 'Club', 'Image System', 'EMail', 'Member Document', 'Previous Company Documents']
 export function memberDocuments(member, state, now) {
   if (!member) return []
   const joined = new Date(Date.parse(now || new Date().toISOString()) - Number(member.join_months_ago || 0) * 30 * 86400000).toISOString()
   const agr = (state.agreements || []).find(a => a.member_id === member.id)
-  const docs = [{ id: 'agreement', name: `Membership Agreement #${member.agreement_number}`, at: agr?.at || joined, signed: agr ? !!agr.signed : true }]
-  for (const [i, f] of (state.freezes || []).filter(x => x.member_id === member.id).entries()) docs.push({ id: `freeze-${i}`, name: 'Freeze Request', at: f.at, signed: true })
-  for (const [i, c] of (state.cancellations || []).filter(x => x.member_id === member.id).entries()) docs.push({ id: `cancel-${i}`, name: 'Cancellation Request', at: c.at, signed: true })
+  const at = agr?.at || joined
+  const stamp = (iso) => iso.slice(0, 19).replace('T', ' ')
+  const docs = [
+    { id: 'agreement', name: `Membership Agreement #${member.agreement_number}`, at, signed: agr ? !!agr.signed : true, location: 'Image System', type: 'AGREEMENT', file: '--' },
+    { id: 'contract', name: 'Membership Contract', at, signed: agr ? !!agr.signed : true, location: 'Member Document', type: 'CONTRACT', file: `CONTRACT - ${stamp(at)}` },
+    { id: 'welcome', name: 'Welcome Email', at: new Date(Date.parse(at) - 2 * 3600000).toISOString(), signed: false, location: 'EMail', type: 'EMAIL', file: '--' },
+  ]
+  for (const [i, f] of (state.freezes || []).filter(x => x.member_id === member.id).entries()) docs.push({ id: `freeze-${i}`, name: 'Freeze Request', at: f.at, signed: true, location: 'Member Document', type: 'FREEZE', file: `FREEZE - ${stamp(f.at)}` })
+  for (const [i, c] of (state.cancellations || []).filter(x => x.member_id === member.id).entries()) docs.push({ id: `cancel-${i}`, name: 'Cancellation Request', at: c.at, signed: true, location: 'Member Document', type: 'CANCEL', file: `CANCEL - ${stamp(c.at)}` })
   return sortNewest(docs)
 }
+// The Documents search: "All" lists everything, any other location only its own.
+export const documentsAt = (docs, location) => (location === 'All' ? docs : docs.filter(d => d.location === location))
 
 // User Defined Fields the club tracks on every member. Practice defaults are
 // invented from the member id; saved values live on member.udf.
@@ -55,4 +65,20 @@ export function memberUdf(member) {
   const h = [...String(member.id)].reduce((s, c) => (s * 31 + c.charCodeAt(0)) >>> 0, 7)
   const base = Object.fromEntries(UDF_FIELDS.map(([k, , opts], i) => [k, opts ? opts[1 + ((h >> (i * 3)) % (opts.length - 1))] : '']))
   return { ...base, ...(member.udf || {}) }
+}
+
+// Alerts as the Club Check In feed shows them: red (warning sign) for status
+// problems and red custom alerts, green / orange for those colours, and the
+// light-blue bell for the rest (NEED PHOTO, a nickname...). Alerts past their
+// expiry date (yyyy-mm-dd, club day) drop off.
+export function alertKind(a) {
+  if (a.color === 'green') return 'ok'
+  if (a.color === 'orange') return 'warn'
+  if (a.color === 'blue') return 'info'
+  if (a.level === 'danger' || a.color === 'red') return 'danger'
+  return 'info'
+}
+export function liveAlerts(alerts, now) {
+  const today = new Date(now || Date.now()).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' })
+  return (alerts || []).map((a, i) => ({ ...a, i })).filter(a => !a.expires || a.expires >= today)
 }

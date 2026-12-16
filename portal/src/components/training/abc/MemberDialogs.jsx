@@ -32,7 +32,7 @@ export function CreateAlertModal({ member, onSave, onClose }) {
   const swatch = ALERT_COLORS.find(c => c[0] === v.color)[2]
   return (
     <Modal title="Edit Member Alert" onClose={onClose} width={760}
-      footer={<><Button onClick={onClose}>Cancel</Button><Button kind="primary" disabled={!v.text.trim()} onClick={() => onSave({ text: v.text, color: v.color, note: v.note, level: v.color === 'red' ? 'danger' : 'info' })}>Save</Button></>}>
+      footer={<><Button onClick={onClose}>Cancel</Button><Button kind="primary" disabled={!v.text.trim()} onClick={() => onSave({ text: v.text, color: v.color, note: v.note, expires: v.expires, level: v.color === 'red' ? 'danger' : 'info' })}>Save</Button></>}>
       <div className="abc-modal-body" style={{ display: 'grid', gap: 14 }}>
         <div><b style={{ fontSize: 18 }}>{fullName(member)}</b><div style={{ fontSize: 11, color: '#75707D' }}>BARCODE {member.barcode} · AGREEMENT NUMBER {member.agreement_number}</div></div>
         <b>Message Attributes</b>

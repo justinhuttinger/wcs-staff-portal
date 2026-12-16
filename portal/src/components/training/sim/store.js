@@ -9,7 +9,8 @@
 // skip_manual_action (CRM). log_call is the Manual Actions "Log call": it sets
 // Last Call Outcome, adds a contact note and, with action_id, completes that action;
 // check_in, complete_sale, take_payment, freeze_member, cancel_member,
-// add_member_alert, dismiss_member_alert, add_member_note, enroll_event, unenroll_event, set_member_udf,
+// add_member_alert (custom text, colour, note, when made and an optional
+// yyyy-mm-dd expiry), dismiss_member_alert, add_member_note, enroll_event, unenroll_event, set_member_udf,
 // block_time, remove_blocked_time, save_snippet, delete_snippet, save_trigger_link,
 // delete_trigger_link (CRM tools; snippets and links start from sim/defaults.js);
 // new_agreement (front desk). new_agreement saves an agreement; with Save and Pay
@@ -226,6 +227,7 @@ export function simReducer(state, action) {
       return updateMember(state, action.member_id, m => ({ ...m, alerts: [...(m.alerts || []), {
         text: String(action.text).trim(), level: action.level === 'danger' ? 'danger' : 'info',
         ...(action.color ? { color: String(action.color) } : null), ...(action.note ? { note: String(action.note) } : null),
+        ...(action.at ? { at: String(action.at) } : null), ...(/^\d{4}-\d{2}-\d{2}$/.test(action.expires || '') ? { expires: action.expires } : null),
       }] }))
     case 'dismiss_member_alert':
       return updateMember(state, action.member_id, m => ({ ...m, alerts: (m.alerts || []).filter((a, i) => !(i === Number(action.index) && a.level !== 'danger')) }))

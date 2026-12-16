@@ -5,6 +5,9 @@
 // Find Club Item; picking an item adds it. The first item opens Sale Item
 // (commissions) with ABC's red toast; later items reuse that commission.
 // After that first commission, a sale with no member opens Find Member.
+// Check Out opens the pay page (PayDialog); once paid, the cart area shows
+// "Last Sale" (member, receipt #, payment method, amounts, Void This Sale)
+// beside the items sold, until the next item goes in the cart.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { lineAmounts, saleTotals } from '../sim/store'
 import { fullName, money } from './people'
@@ -13,6 +16,8 @@ import { DEPARTMENTS, DISCOUNTS, categoryOptions, discountLabel, discountValue, 
 import { Glyph, InfoBlue, SearchIcon } from './icons'
 import { Button, Loading, Modal, MoneyInput, Select } from './ui'
 import PayDialog from './PayDialog'
+import ReceiptModal from './Receipt'
+import { saleToReceipt } from './history'
 
 const EMPLOYEE_TOAST = 'First 100 employees returned, please select a department.'
 const NOT_IN_PRACTICE = 'Not part of practice yet.'
@@ -211,7 +216,7 @@ function FindClubItem({ products, query, onQuery, onPick, onBack }) {
 
 // ---------- the register ----------
 // initialItemId: an item tile clicked on Club Home, added once on arrival.
-export default function PointOfSale({ state, cart, cartDispatch, busy, toast, openFindMember, completeSale, initialItemId }) {
+export default function PointOfSale({ state, cart, cartDispatch, busy, toast, openFindMember, completeSale, initialItemId, onOpenMember }) {
   const products = state.products || []
   const byId = useMemo(() => Object.fromEntries(products.map(p => [p.id, p])), [products])
   const member = cart.member_id ? (state.members || []).find(m => m.id === cart.member_id) : null
@@ -223,6 +228,8 @@ export default function PointOfSale({ state, cart, cartDispatch, busy, toast, op
   const [modal, setModal] = useState(null) // { kind: 'commission'|'discount'|'price', key, first?, priceKind? }
   const [options, setOptions] = useState(false)
   const [paying, setPaying] = useState(false)
+  const [lastSale, setLastSale] = useState(null) // receipt of the sale just paid
+  const [showReceipt, setShowReceipt] = useState(false)
   const upcRef = useRef(null)
   const cats = useMemo(() => categoryOptions(products), [products])
   const totals = saleTotals(products, cart.lines)
@@ -282,9 +289,16 @@ export default function PointOfSale({ state, cart, cartDispatch, busy, toast, op
     openFindMember('select', q ? (/^\d+$/.test(q) ? { barcode: q } : { last: q }) : {}, (m) => cartDispatch({ type: 'set_member', member_id: m.id }))
   }
 
-  const quickCash = () => busy(900, () => {
-    completeSale({ member_id: cart.member_id, lines: saleLines(cart), tender: 'cash', cash_tendered: totals.grand })
+  // Record the sale and keep its receipt for the Last Sale panel.
+  const finishSale = (tender, cashTendered) => {
+    const sale = { member_id: cart.member_id, lines: saleLines(cart), tender, cash_tendered: cashTendered, at: new Date().toISOString() }
+    completeSale({ member_id: sale.member_id, lines: sale.lines, tender, cash_tendered: cashTendered })
+    setLastSale({ ...saleToReceipt(sale, (state.sales || []).length, state, member), member_id: cart.member_id, grand: totals.grand })
     cartDispatch({ type: 'clear' })
+  }
+
+  const quickCash = () => busy(900, () => {
+    finishSale('cash', totals.grand)
     toast('Sale completed.', 'success')
   })
 
@@ -394,8 +408,11 @@ export default function PointOfSale({ state, cart, cartDispatch, busy, toast, op
               <Widget title="Sale" right={<button type="button" className="abc-field-link" style={{ paddingRight: 24 }} onClick={() => toast(NOT_IN_PRACTICE)}>Load Previous Sale</button>} />
             </div>
             <div style={{ paddingBottom: 8, flex: 1, minHeight: 0, display: 'flex' }}>
-              <Widget title="Cart" arrow={false} style={{ flex: 1 }}
-                body={<CartGrid cart={cart} byId={byId} dispatch={cartDispatch} setModal={setModal} />} bodyStyle={{ padding: '8px 16px 16px' }} />
+              {lastSale && empty && !paying
+                ? <LastSale sale={lastSale} member={(state.members || []).find(m => m.id === lastSale.member_id)} onOpenMember={onOpenMember}
+                  onReceipt={() => setShowReceipt(true)} onVoid={() => toast('Voiding a sale is not part of practice. On the real register, Void This Sale needs a manager.')} />
+                : <Widget title="Cart" arrow={false} style={{ flex: 1 }}
+                  body={<CartGrid cart={cart} byId={byId} dispatch={cartDispatch} setModal={setModal} />} bodyStyle={{ padding: '8px 16px 16px' }} />}
             </div>
           </div>
         </div>
@@ -441,11 +458,49 @@ export default function PointOfSale({ state, cart, cartDispatch, busy, toast, op
       {paying && (
         <PayDialog member={member} club={state.club} items={payItems} totals={totals}
           onCancel={() => setPaying(false)}
-          onComplete={({ tender, cash_tendered }) => {
-            completeSale({ member_id: cart.member_id, lines: saleLines(cart), tender, cash_tendered })
-            cartDispatch({ type: 'clear' })
-          }} />
+          onComplete={({ tender, cash_tendered }) => finishSale(tender, cash_tendered)}
+          onDone={({ emailed }) => busy(900, () => {
+            setPaying(false)
+            const who = lastSale && (state.members || []).find(m => m.id === lastSale.member_id)
+            if (emailed) toast(who ? `Receipt emailed to ${fullName(who)}.` : 'Receipt emailed.', 'success')
+          })} />
       )}
+      {showReceipt && lastSale && (
+        <ReceiptModal receipt={lastSale} member={(state.members || []).find(m => m.id === lastSale.member_id)} club={state.club}
+          onEmail={() => { setShowReceipt(false); toast('Receipt emailed.', 'success') }} onClose={() => setShowReceipt(false)} />
+      )}
+    </div>
+  )
+}
+
+// ---------- Last Sale (after Check Out) ----------
+function LastSale({ sale, member, onOpenMember, onReceipt, onVoid }) {
+  const rows = [
+    ['Member', member ? <a className="abc-link" onClick={() => onOpenMember && onOpenMember(member.id)}>{fullName(member)}</a> : 'Guest'],
+    ['Receipt #', <a className="abc-link" onClick={onReceipt}>{sale.receipt}</a>],
+    ['Payment Method', sale.tenderLabel],
+    ['Amount Collected', money(sale.collected)],
+    ['Grand Total', money(sale.grand)],
+    ['Subtract from Club Account', money(0)],
+    ['Pre-Pay Balance', money(0)],
+    ['Change Due', money(sale.change)],
+    ['AVS Code', sale.tender === 'cash' ? 'N/A' : 'Y'],
+  ]
+  return (
+    <div style={{ flex: 1, display: 'flex', gap: 16, minWidth: 0 }}>
+      <section className="abc-widget abc-lastsale" style={{ flex: 1 }} aria-label="Last Sale">
+        <div className="abc-widget-head"><span className="abc-widget-title">Last Sale</span></div>
+        <div style={{ padding: '0 16px 16px' }}>
+          {rows.map(([k, v]) => <div key={k} className="abc-lastsale-row"><span>{k}</span><span>{v}</span></div>)}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 16 }}>
+            <Button size="sm" onClick={onVoid}>Void This Sale</Button>
+          </div>
+        </div>
+      </section>
+      <section className="abc-widget" style={{ flex: 1, padding: '8px 16px' }} aria-label="Items sold">
+        <div className="abc-lastsale-items abc-lastsale-head"><span>ITEM</span><span>QTY</span><span>TOTAL</span></div>
+        {sale.items.map((it, i) => <div key={i} className="abc-lastsale-items"><span>{it.name}</span><span>{it.qty}</span><span>{money(it.total)}</span></div>)}
+      </section>
     </div>
   )
 }
