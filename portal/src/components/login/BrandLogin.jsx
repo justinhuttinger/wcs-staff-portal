@@ -97,12 +97,12 @@ function Submit({ loading, children }) {
   )
 }
 
-// Club walk-through video on the phone sign-in (the clip is 720x1280, too soft
-// to fill the desktop panel, so desktop keeps the sharp Medford photo). The Medford photo stays
+// WCS hype video (2s-16s of "All Gym Hype Video"): 1080x1350 on desktop,
+// 720x1280 on phones. The Medford photo stays
 // underneath as the still: the video only loads after the page is up, fades in
 // once it is actually playing, and is skipped for reduced motion / Data Saver.
 // iOS Low Power Mode blocks autoplay, so play() rejects and the photo stays.
-function BrandVideo() {
+function BrandVideo({ mobile }) {
   const ref = useRef(null)
   const [on, setOn] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -125,7 +125,7 @@ function BrandVideo() {
     <video
       ref={ref}
       className={`bl-brand__video${playing ? ' is-on' : ''}`}
-      src="/login-club.mp4"
+      src={mobile || window.innerWidth < 900 ? '/login-hype.mp4' : '/login-hype-desk.mp4'}
       muted
       loop
       playsInline
@@ -262,7 +262,7 @@ export default function BrandLogin({ onLogin, mobile = false, signinHead, brandF
     <div className={`bl${mobile ? ' bl--m' : ''}`}>
       <section className="bl-brand">
         <div className="bl-brand__photo" aria-hidden="true" />
-        {mobile && <BrandVideo />}
+        <BrandVideo mobile={mobile} />
         <div className="bl-brand__top">
           <img src="/wcs-logo.png" alt="West Coast Strength" className="bl-logo" />
         </div>

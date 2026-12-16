@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
+import { showWelcome, firstNameOf } from '../components/welcome'
 import { getMe, getToken, onAuthExpired, logout } from '../lib/api'
 import GlobalProgressBar from '../components/GlobalProgressBar'
 import LoginScreen from './components/LoginScreen'
@@ -292,6 +293,7 @@ export default function MobileApp({ onReady }) {
   }
 
   function handleLogin(userData) {
+    showWelcome(firstNameOf(userData?.staff))
     setUser(userData)
     navigate('home')
   }
