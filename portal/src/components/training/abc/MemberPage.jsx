@@ -4,6 +4,7 @@
 import { fullName, mdy, money } from './people'
 import { Glyph, Silhouette } from './icons'
 import { Button } from './ui'
+import { liveAlerts } from './memberInfo'
 
 const ALERT_COLOR = { danger: '#FF0000', info: '#0000FF', success: '#008000' }
 
@@ -53,7 +54,7 @@ export default function MemberPage({ member, mode, lastVisit, now, onCheckIn, ac
       </div>
     )
   }
-  const alerts = (member.alerts || []).map((a, i) => ({ ...a, i }))
+  const alerts = liveAlerts(member.alerts, now)
   const lastNote = (member.notes || []).at(-1)
   const enrolled = (member.enrollments || []).map(e => {
     const d = e.start ? new Date(e.start) : null

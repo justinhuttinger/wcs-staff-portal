@@ -4,13 +4,19 @@
 // Billing, Agreement, Quick Links, Purchase Items). Invoices > Edit holds
 // Freeze and Cancel Membership. Every action goes through `act` so it opens
 // the same dialog as on Club Home and Attended Check In.
+// From the recordings: Invoices has a View select (ABC upcoming invoices,
+// ABC History dues + payments, Club History POS receipts); Documents starts
+// on Location "Club" (nothing) until All + Search; Member Alerts lists and
+// creates custom alerts; Personal is Personal Details / Demographics /
+// Membership Details.
 import { useState } from 'react'
 import { fullName, mdy, money } from './people'
 import { Silhouette } from './icons'
 import { Button, Modal, Select } from './ui'
-import { UDF_FIELDS, memberActivity, memberDocuments, memberServices, memberUdf } from './memberInfo'
-import { upcomingInvoices } from './MemberDialogs'
+import { DOC_LOCATIONS, UDF_FIELDS, alertKind, documentsAt, liveAlerts, memberActivity, memberDocuments, memberServices, memberUdf } from './memberInfo'
+import { abcHistory, abcInvoices, clubHistory, inRange } from './history'
 import { Ic } from './ClubHome'
+import ReceiptModal from './Receipt'
 
 export const DETAIL_TABS = ['Dashboard', 'Personal', 'Agreement', 'Services', 'Billing', 'Notes', 'Invoices', 'Events', 'Member Alerts', 'Activities', 'Check In History', 'User Defined Fields', 'Documents']
 
@@ -122,31 +128,73 @@ function Dashboard({ member, act, go, state }) {
   )
 }
 
-function Invoices({ member, act, now }) {
+const INVOICE_VIEWS = ['ABC', 'ABC History', 'Club', 'Club History', 'Pre-Pay', 'Schedules']
+const dtShort = (iso) => new Date(iso).toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'America/Los_Angeles' }).replace(',', '')
+const Kv = ({ k, v }) => <div className="md-kv"><span>{k}</span><span>{v}</span></div>
+const NoRows = () => <div className="abc-norows" style={{ padding: '40px 0' }}>No Rows To Show</div>
+
+function BalanceTile({ club, member }) {
+  return (
+    <Tile title="Balance" style={{ minHeight: 0 }}>
+      {club
+        ? <><Kv k="Club Account Balance Due" v={money(0)} /><Kv k="Total Club Account Balance" v={money(0)} /></>
+        : <><Kv k="ABC Account Balance Due" v={money(member.past_due)} /><Kv k="Total ABC Account Balance" v={money(Number(member.past_due || 0) + Number(member.next_due || 0))} /></>}
+    </Tile>
+  )
+}
+
+// Transaction Date: a date range + Search that filters the history below.
+function TxDate({ onSearch }) {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  return (
+    <Tile title="Transaction Date" style={{ minHeight: 0 }}>
+      <span className="abc-label">Date Range</span>
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <input className="abc-input" type="date" aria-label="From" value={from} onChange={e => setFrom(e.target.value)} style={{ width: 140 }} />
+        <span>-</span>
+        <input className="abc-input" type="date" aria-label="To" value={to} onChange={e => setTo(e.target.value)} style={{ width: 140 }} />
+        <Button size="sm" onClick={() => onSearch({ from, to })}>Search</Button>
+      </div>
+    </Tile>
+  )
+}
+
+function Invoices({ member, act, now, state }) {
+  const [view, setView] = useState('ABC')
+  return (
+    <div>
+      <div className="md-filter" style={{ borderTop: 0, paddingTop: 0 }}>
+        <label><span className="abc-label">View</span>
+          <Select width={200} value={view} onChange={setView} ariaLabel="View" options={INVOICE_VIEWS.map(v => ({ value: v, label: v }))} />
+        </label>
+      </div>
+      {view === 'ABC' && <AbcInvoices member={member} act={act} now={now} />}
+      {view === 'ABC History' && <AbcHistoryView member={member} state={state} now={now} />}
+      {view === 'Club History' && <ClubHistoryView member={member} state={state} now={now} />}
+      {!['ABC', 'ABC History', 'Club History'].includes(view) && <Tile title={view}><div className="md-none">Not part of practice yet. ABC, ABC History and Club History are.</div></Tile>}
+    </div>
+  )
+}
+
+function AbcInvoices({ member, act, now }) {
   const [menu, setMenu] = useState(false)
-  const invoices = upcomingInvoices(member, now).slice(0, 4)
+  const invoices = abcInvoices(member, now)
+  const held = member.status === 'cancelled' || member.status === 'frozen'
+  const cols = { gridTemplateColumns: '130px 1fr 140px 140px' }
+  const pastDue = member.past_due > 0
   return (
     <div style={{ display: 'grid', gap: 20 }}>
       <div className="md-grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
-        <Tile title="Balance">
-          <div className="md-row"><span>ABC Account Balance Due</span><b>{money(member.past_due)}</b></div>
-          <div className="md-row"><span>Total ABC Account Balance</span><b>{money(Number(member.past_due || 0) + Number(member.next_due || 0))}</b></div>
-        </Tile>
-        <Tile title="Agreement Status">
-          <div className="md-row"><span>Current Status</span><b>{member.status === 'active' ? 'OK' : statusLabel(member) === 'Active' ? 'Past Due' : statusLabel(member)}</b></div>
-          {member.freeze && <div className="md-row"><span>Freeze</span><b>{member.freeze.months} month{member.freeze.months === 1 ? '' : 's'}</b></div>}
+        <BalanceTile member={member} />
+        <Tile title="Agreement Status" style={{ minHeight: 0 }}>
+          <Kv k="Current Status" v={member.status === 'active' ? 'OK' : statusLabel(member) === 'Active' ? 'Past Due' : statusLabel(member)} />
+          {member.freeze && <Kv k="Freeze" v={`${member.freeze.months} month${member.freeze.months === 1 ? '' : 's'}`} />}
         </Tile>
       </div>
-      <Tile title="Invoices">
-        <div className="md-table">
-          <div className="md-tr md-th"><span>DUE DATE</span><span>PROFIT CENTER</span><span>AMOUNT</span><span>STATUS</span></div>
-          {member.past_due > 0 && <div className="md-tr"><span>{mdy(new Date(Date.parse(now) - 3 * 86400000).toISOString())}</span><span>DUES</span><span>{money(member.past_due)}</span><span style={{ color: '#D74C4C', fontWeight: 700 }}>Past Due</span></div>}
-          {invoices.map(inv => <div key={inv.id} className="md-tr"><span>{inv.due}</span><span>{inv.profit}</span><span>{money(inv.amount)}</span><span>{member.status === 'cancelled' || member.status === 'frozen' ? 'On Hold' : 'Scheduled'}</span></div>)}
-        </div>
-      </Tile>
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, position: 'relative' }}>
         <Button size="sm">Print</Button>
-        {member.past_due > 0 && <Button size="sm" onClick={() => act('pay', member)}>Make Payment</Button>}
+        {pastDue && <Button size="sm" onClick={() => act('pay', member)}>Make Payment</Button>}
         <Button kind="primary" size="sm" onClick={() => setMenu(m => !m)}>Edit <span className="abc-caret" /></Button>
         {menu && (
           <div className="ch-menu" style={{ top: 34 }} onMouseLeave={() => setMenu(false)}>
@@ -155,15 +203,90 @@ function Invoices({ member, act, now }) {
           </div>
         )}
       </div>
+      <div className="md-tile" style={{ padding: '8px 16px' }}>
+        <div className="md-table">
+          <div className="md-tr md-th" style={cols}><span>DUE DATE ({invoices.length + (pastDue ? 1 : 0)})</span><span>PROFIT CENTER</span><span style={{ textAlign: 'right' }}>INVOICE AMOUNT</span><span style={{ textAlign: 'right' }}>AMOUNT DUE</span></div>
+          {pastDue && <div className="md-tr" style={cols}><span>{mdy(new Date(Date.parse(now) - 3 * 86400000).toISOString())}</span><span>DUES</span><span style={{ textAlign: 'right' }}>{money(member.past_due)}</span><span style={{ textAlign: 'right', color: '#D74C4C', fontWeight: 700 }}>{money(member.past_due)} Past Due</span></div>}
+          {invoices.map(inv => (
+            <div key={inv.id} className="md-tr" style={cols}>
+              <a className="abc-link" style={{ textDecoration: 'none' }}>{mdy(inv.at)}</a><span>{inv.profit}</span>
+              <span style={{ textAlign: 'right', color: '#0073BA' }}>{money(inv.amount)}</span>
+              <span style={{ textAlign: 'right' }}>{held && inv.profit === 'DUES' ? 'On Hold' : money(inv.amount)}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function AbcHistoryView({ member, state, now }) {
+  const [range, setRange] = useState({ from: '', to: '' })
+  const [tab, setTab] = useState('all')
+  const rows = tab === 'all' ? inRange(abcHistory(member, state, now), range.from, range.to) : []
+  const cols = { gridTemplateColumns: '110px 120px 1fr 120px 130px 70px' }
+  return (
+    <div style={{ display: 'grid', gap: 20 }}>
+      <div className="md-grid" style={{ gridTemplateColumns: '1fr 1fr' }}><BalanceTile member={member} /><TxDate onSearch={setRange} /></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><Button size="sm">Print</Button></div>
+      <div>
+        <div className="md-tabs">
+          <button type="button" className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>All Invoices</button>
+          <button type="button" className={tab === 'refund' ? 'on' : ''} onClick={() => setTab('refund')}>Refundable Invoices</button>
+        </div>
+        <div className="md-tile" style={{ padding: '8px 16px' }}>
+          <div className="md-table">
+            <div className="md-tr md-th" style={cols}><span>CREATED DATE</span><span>EFFECTIVE DATE ({rows.length})</span><span>DESCRIPTION</span><span style={{ textAlign: 'right' }}>INVOICE AMOUNT</span><span style={{ textAlign: 'right' }}>PAYMENT AMOUNT</span><span style={{ textAlign: 'right' }}>REVERSE</span></div>
+            {rows.length === 0 && <NoRows />}
+            {rows.map(r => (
+              <div key={r.id} className={`md-tr ${r.description === 'PAYMENT' ? 'pay' : ''}`} style={cols}>
+                <span>{mdy(r.at)}</span><span>{mdy(r.at)}</span><span>{r.description}</span>
+                <span style={{ textAlign: 'right' }}>{r.invoice != null ? money(r.invoice) : ''}</span>
+                <span style={{ textAlign: 'right' }}>{r.payment != null ? money(r.payment) : ''}</span><span />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ClubHistoryView({ member, state, now }) {
+  const [range, setRange] = useState({ from: '', to: '' })
+  const [open, setOpen] = useState(-1)
+  const rows = inRange(clubHistory(member, state, now), range.from, range.to)
+  const cols = { gridTemplateColumns: '90px 170px 140px 120px 1fr 90px 130px' }
+  return (
+    <div style={{ display: 'grid', gap: 20 }}>
+      <div className="md-grid" style={{ gridTemplateColumns: '1fr 1fr' }}><BalanceTile club member={member} /><TxDate onSearch={setRange} /></div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}><Button size="sm">Print</Button></div>
+      <div className="md-tile" style={{ padding: '8px 16px' }}>
+        <div className="md-table">
+          <div className="md-tr md-th" style={cols}><span>DUE DATE ({rows.length})</span><span>TRANSACTION DATE</span><span>RECEIPT #</span><span>DESCRIPTION</span><span>ITEMS</span><span style={{ textAlign: 'right' }}>AMOUNT</span><span style={{ paddingLeft: 16 }}>PAYMENT</span></div>
+          {rows.length === 0 && <NoRows />}
+          {rows.map((r, i) => (
+            <div key={r.id} className="md-tr" style={cols}>
+              <span /><span>{dtShort(r.at)}</span>
+              <span><a className="abc-link" onClick={() => setOpen(i)}>{r.receipt}</a></span>
+              <span>POS Purchase</span>
+              <span>{r.items.map(it => it.name).join(', ')}</span>
+              <span style={{ textAlign: 'right' }}>{money(r.total)}</span>
+              <span style={{ paddingLeft: 16 }}>{r.tenderLabel}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      {rows[open] && (
+        <ReceiptModal receipt={rows[open]} member={member} club={state.club} position={`${open + 1} of ${rows.length}`}
+          onEmail={() => setOpen(-1)} onClose={() => setOpen(-1)} />
+      )}
     </div>
   )
 }
 
 function SimpleTab({ tab, member, act, state, now }) {
-  const p = personal(member)
-  if (tab === 'Personal') {
-    return <Tile title="Personal">{[['First Name', member.first_name], ['Last Name', member.last_name], ['Email', p.email], ['Primary Phone', p.phone], ['Address', p.address], ['Date of Birth', p.birthday]].map(([k, v]) => <div key={k} className="md-row"><span>{k}</span><b>{v}</b></div>)}</Tile>
-  }
+  if (tab === 'Personal') return <PersonalTab member={member} now={now} />
   if (tab === 'Agreement') {
     return <Tile title="Agreement">{[['Agreement #', member.agreement_number], ['Membership Type', member.membership_type], ['Agreement Term', 'Open'], ['Payment Frequency', 'Monthly'], ['Payment Amount', money(member.next_due)], ['Status', statusLabel(member)]].map(([k, v]) => <div key={k} className="md-row"><span>{k}</span><b>{v}</b></div>)}</Tile>
   }
@@ -192,15 +315,7 @@ function SimpleTab({ tab, member, act, state, now }) {
       </Tile>
     )
   }
-  if (tab === 'Member Alerts') {
-    return (
-      <Tile title="Member Alerts">
-        <div style={{ textAlign: 'right' }}><Button size="sm" onClick={() => act('alert', member)}>Create</Button></div>
-        {(member.alerts || []).length === 0 && <div className="md-none">No alerts.</div>}
-        {(member.alerts || []).map((a, i) => <div key={i} className="md-row"><span style={{ fontWeight: 700, color: a.level === 'danger' ? '#FF0000' : '#0000FF' }}>{a.text}</span><span className="md-sub">{a.note || ''}</span></div>)}
-      </Tile>
-    )
-  }
+  if (tab === 'Member Alerts') return <AlertsTab member={member} act={act} now={now} />
   if (tab === 'Check In History') {
     const list = (state.checkins || []).filter(c => c.member_id === member.id).sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
     return <Tile title="Check In History">{list.length ? list.map((c, i) => <div key={i} className="md-row"><span>{new Date(c.at).toLocaleString('en-US', { timeZone: 'America/Los_Angeles' })}</span><b>{c.via === 'barcode' ? 'Barcode' : 'Search'}</b></div>) : <div className="md-none">No check-ins on record in practice.</div>}</Tile>
@@ -260,33 +375,132 @@ function UdfTab({ member, act }) {
   )
 }
 
-function DocumentsTab({ member, state, now }) {
-  const [view, setView] = useState(null)
-  const docs = memberDocuments(member, state, now)
+// Personal: Personal Details + Membership Details on the left, Demographics
+// on the right, as on the real page. Contact details are invented (personal()).
+function PersonalTab({ member, now }) {
+  const p = personal(member)
+  const [street, city] = p.address.split(', ')
+  const zip = `97${String(100 + ([...String(member.id)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % 899)).padStart(3, '0')}`
+  const since = mdy(new Date(Date.parse(now || new Date().toISOString()) - Number(member.join_months_ago || 0) * 30 * 86400000).toISOString())
+  const later = 'Editing is not part of practice yet.'
+  const card = (title, edit, rows) => (
+    <section className="md-tile" style={{ minHeight: 0 }} aria-label={title}>
+      <div className="md-card-h"><span>{title}</span><a className="abc-link" title={later}>{edit}</a></div>
+      {rows.map(([k, v]) => <Kv key={k} k={k} v={v} />)}
+    </section>
+  )
   return (
-    <Tile title="Documents">
-      <div className="md-table">
-        <div className="md-tr md-th" style={{ gridTemplateColumns: '1fr 160px 120px 80px' }}><span>DOCUMENT</span><span>DATE</span><span>STATUS</span><span /></div>
-        {docs.map(d => (
-          <div key={d.id} className="md-tr" style={{ gridTemplateColumns: '1fr 160px 120px 80px' }}>
-            <span>{d.name}</span><span>{mdy(d.at)}</span><span>{d.signed ? 'Signed' : 'Not signed'}</span>
-            <span><a className="abc-link" onClick={() => setView(d)}>View</a></span>
-          </div>
-        ))}
+    <div className="md-grid" style={{ gridTemplateColumns: '1fr 1fr', alignItems: 'start' }}>
+      <div style={{ display: 'grid', gap: 20 }}>
+        {card('Personal Details', 'Edit Details', [['Name', fullName(member)], ['Gender', '--'], ['Date of Birth', p.birthday], ['Social Security #', '--'], ['Occupation', '--'], ['Employer', '--']])}
+        {card('Membership Details', 'Edit Membership', [['Barcode', member.barcode], ['Previous Agreement #', '--'], ['Wellness Program ID', '--'],
+          ['Membership Type', <a key="t" className="abc-link">{member.membership_type}</a>], ['Group', 'None'], ['Member Misc 1', '--'], ['Member Misc 2', '--'], ['Member Since', since], ['Status', statusLabel(member)]])}
+      </div>
+      {card('Demographics', 'Edit', [['Street', street], ['City', city], ['State', 'Oregon'], ['Zip Code', zip],
+        ['Email Address', <a key="e" className="abc-link">{p.email}</a>], ['Driver\u2019s License', '--'], ['Primary Phone', p.phone], ['Mobile Phone', '--'],
+        ['Work Phone', '--'], ['Work Phone Ext.', '--'], ['Fax Number', '--'], ['Member Availability', '--'], ['Emergency Phone', '--'],
+        ['Emergency Phone Ext.', '--'], ['Emergency Contact', '--']])}
+    </div>
+  )
+}
+
+const ALERT_TEXT = { danger: '#D74C4C', info: '#0073BA', ok: '#2E7D32', warn: '#E07B00' }
+// Member Alerts: Member + Status + Search, Create Alert, and the alert list.
+// Custom alerts (a nickname, "see a manager") show on Club Check In and the
+// member card at check-in; everything else belongs in Notes.
+function AlertsTab({ member, act, now }) {
+  const [status, setStatus] = useState('Active')
+  const [applied, setApplied] = useState('Active')
+  const all = (member.alerts || []).map((a, i) => ({ ...a, i }))
+  const live = new Set(liveAlerts(member.alerts, now).map(a => a.i))
+  const list = applied === 'All' ? all : all.filter(a => live.has(a.i) === (applied === 'Active'))
+  const cols = { gridTemplateColumns: '1fr 180px 130px 130px' }
+  const who = `${fullName(member).toUpperCase()} (${statusLabel(member)})`
+  return (
+    <div>
+      <div className="md-filter">
+        <label><span className="abc-label">Member</span><Select width={240} value="me" onChange={() => {}} ariaLabel="Member" options={[{ value: 'me', label: who }]} /></label>
+        <label><span className="abc-label">Status</span><Select width={180} value={status} onChange={setStatus} ariaLabel="Status" options={['Active', 'Expired', 'All'].map(x => ({ value: x, label: x }))} /></label>
+        <Button onClick={() => setApplied(status)}>Search</Button>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+        <Button kind="primary" size="sm" onClick={() => act('alert', member)}>Create Alert</Button>
+      </div>
+      <div className="md-tile" style={{ padding: '8px 16px' }}>
+        <div className="md-table">
+          <div className="md-tr md-th" style={cols}><span>MESSAGE ({list.length})</span><span>DATE &amp; TIME</span><span>EXPIRATION</span><span>ACKNOWLEDGED</span></div>
+          {list.length === 0 && <NoRows />}
+          {list.map(a => (
+            <div key={a.i} className="md-tr" style={cols}>
+              <span><b style={{ color: ALERT_TEXT[alertKind(a)] }}>{String(a.text).toUpperCase()}</b>{a.note && <div className="md-sub">{a.note}</div>}</span>
+              <span>{a.at ? dtShort(a.at) : '--'}</span>
+              <span>{a.expires ? mdy(`${a.expires}T12:00:00`) : '--'}</span>
+              <span>No</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="md-sub" style={{ marginTop: 10 }}>Alerts show on Club Check In and the member card when the member checks in. Use them only for what staff must see at the desk (a nickname, &ldquo;see a manager&rdquo;); everything else goes in Notes.</div>
+    </div>
+  )
+}
+
+// Documents: Location starts on "Club" (which finds nothing); switch to All
+// and Search to list everything. The magnifier opens the document.
+function DocumentsTab({ member, state, now }) {
+  const [loc, setLoc] = useState('Club')
+  const [applied, setApplied] = useState('Club')
+  const [view, setView] = useState(null)
+  const docs = documentsAt(memberDocuments(member, state, now), applied)
+  const p = personal(member)
+  const cols = { gridTemplateColumns: '40px 170px 1fr 170px 110px 130px' }
+  return (
+    <div>
+      <div className="md-filter" style={{ borderBottom: 0 }}>
+        <div style={{ width: '100%', fontSize: 18, fontWeight: 500 }}>Document</div>
+        <label><span className="abc-label">Location</span><Select width={200} value={loc} onChange={setLoc} ariaLabel="Location" options={DOC_LOCATIONS.map(x => ({ value: x, label: x }))} /></label>
+        <label><span className="abc-label">Member</span><Select width={240} value="me" onChange={() => {}} ariaLabel="Member" options={[{ value: 'me', label: `${fullName(member).toUpperCase()} (${statusLabel(member)})` }]} /></label>
+        <Button onClick={() => setApplied(loc)}>Search</Button>
+      </div>
+      <div className="md-filter" style={{ borderTop: 0, paddingTop: 0 }}>
+        <label><span className="abc-label">Email address</span><input className="abc-input" readOnly value={p.email} style={{ width: 260 }} /></label>
+        <Button>Edit</Button>
+      </div>
+      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 12 }}>
+        <Button size="sm">Upload</Button><Button size="sm">Scan</Button>
+      </div>
+      <div className="md-tile" style={{ padding: '8px 16px' }}>
+        <div className="md-table">
+          <div className="md-tr md-th" style={cols}><span /><span>DOCUMENT LOCATION ({docs.length})</span><span>FILE NAME</span><span>DATE</span><span>TYPE</span><span /></div>
+          {docs.length === 0 && <NoRows />}
+          {docs.map(d => (
+            <div key={d.id} className="md-tr" style={cols}>
+              <span><button type="button" className="md-mag" aria-label={`Open ${d.name}`} onClick={() => setView(d)}><SearchGlass /></button></span>
+              <span>{d.location}</span><span>{d.file}</span><span>{dtShort(d.at)}</span><span>{d.type}</span>
+              <span>{d.location === 'EMail' ? <a className="abc-link">Resend</a> : d.location === 'Member Document' ? <><a className="abc-link">Email</a><a className="abc-link" style={{ marginLeft: 16 }}>Delete</a></> : null}</span>
+            </div>
+          ))}
+        </div>
       </div>
       {view && (
         <Modal title={view.name} onClose={() => setView(null)} width={560} footer={<Button kind="primary" onClick={() => setView(null)}>Close</Button>}>
           <div className="abc-modal-body" style={{ display: 'grid', gap: 10, paddingBottom: 20 }}>
             <div><b>{fullName(member)}</b> · Agreement # {member.agreement_number}</div>
-            <div>Date: {mdy(view.at)}</div>
-            <div style={{ color: '#75707D' }}>Practice copy. The real document has the club&apos;s terms and the member&apos;s signature.</div>
-            <div style={{ fontFamily: 'cursive', fontSize: 24, borderTop: '1px solid #E6E6E6', paddingTop: 10 }}>{view.signed ? fullName(member) : ''}</div>
+            <div>{view.location} · {view.type} · {dtShort(view.at)}</div>
+            {view.type === 'EMAIL'
+              ? <div style={{ color: '#75707D' }}>Practice copy of the welcome email sent to {p.email}.</div>
+              : <div style={{ color: '#75707D' }}>Practice copy. The real document has the club&apos;s terms and the member&apos;s signature.</div>}
+            {view.type !== 'EMAIL' && <div style={{ fontFamily: 'cursive', fontSize: 24, borderTop: '1px solid #E6E6E6', paddingTop: 10 }}>{view.signed ? fullName(member) : ''}</div>}
           </div>
         </Modal>
       )}
-    </Tile>
+    </div>
   )
 }
+
+const SearchGlass = () => (
+  <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="7.5" cy="7.5" r="5" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M11 11l5 5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /><path d="M5.5 6h4M5.5 8.5h3" stroke="currentColor" strokeWidth="1" /></svg>
+)
 
 export default function MemberDetails({ member, state, act, now, tab, setTab, onBack }) {
   return (
@@ -299,7 +513,7 @@ export default function MemberDetails({ member, state, act, now, tab, setTab, on
         <div className="md-crumb"><a className="abc-link" onClick={onBack}>Manage Members</a> › {fullName(member)}</div>
         <MemberHeader member={member} act={act} />
         {tab === 'Dashboard' && <Dashboard member={member} act={act} go={setTab} state={state} />}
-        {tab === 'Invoices' && <Invoices member={member} act={act} now={now} />}
+        {tab === 'Invoices' && <Invoices member={member} act={act} now={now} state={state} />}
         {tab !== 'Dashboard' && tab !== 'Invoices' && <SimpleTab tab={tab} member={member} act={act} state={state} now={now} />}
       </div>
     </div>

@@ -243,7 +243,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
     body = (
       <PointOfSale key={posItem?.n || 'pos'} initialItemId={posItem?.id || null} state={state} cart={cart} cartDispatch={cartDispatch} busy={busy} toast={push}
         openFindMember={(mode, prefill, onPick) => openFind(mode, prefill, (m) => { setFind(null); onPick(m) })}
-        completeSale={(sale) => dispatch({ ...sale, type: 'complete_sale' })} />
+        completeSale={(sale) => dispatch({ ...sale, type: 'complete_sale' })} onOpenMember={(id) => openMember(id)} />
     )
   } else if (tab === 'calendar') {
     body = <AbcCalendar state={state} now={now} member={byId(calMember)} setMember={(m) => setCalMember(m ? m.id : null)}
@@ -291,7 +291,7 @@ function AbcWorkspace({ state, dispatch, startTab = 'home' }) {
           {blocked && <Blocker />}
           {dialogEl}
           {find && (
-            <FindMember key={JSON.stringify(find.prefill) + find.mode} members={state.members || []} mode={find.mode === 'checkin' ? 'checkin' : 'select'}
+            <FindMember key={JSON.stringify(find.prefill) + find.mode} members={state.members || []} mode={find.mode}
               prefill={find.prefill} onPick={find.onPick} onView={(m) => openMember(m.id)} onClose={() => setFind(null)} />
           )}
           <Toasts toasts={toasts} fade={fade} />
