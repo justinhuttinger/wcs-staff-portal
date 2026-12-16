@@ -24,8 +24,8 @@ export default function ReceiptsApp({ Header, onBack }) {
   // Filters live here so opening a receipt and coming back keeps them.
   const [filters, setFilters] = useState({ scope: 'all', status: 'active', sort: 'purchased_desc', range: 'all', from: '', to: '', location_slug: '', person: '', category: '', q: '' })
   // Everyone starts on the simple page: snap / upload + your own recent
-  // receipts. Accounting can switch to the full all-receipts view.
-  const [accountingView, setAccountingView] = useState(false)
+  // receipts.
+  const accountingView = false // full accounting view (filters, totals, export) is hidden for now
 
   useEffect(() => {
     api.meta().then(setMeta).catch(e => setMetaError(e.message || 'Could not load receipts'))
@@ -56,7 +56,6 @@ export default function ReceiptsApp({ Header, onBack }) {
       filters={accountingView && meta.is_accounting ? filters : SIMPLE_FILTERS}
       setFilters={setFilters}
       simple={!(accountingView && meta.is_accounting)}
-      onToggleAccounting={meta.is_accounting ? () => setAccountingView(v => !v) : null}
       onOpen={(id, autoRead) => setScreen({ name: 'detail', id, autoRead })}
     />
   )
@@ -114,7 +113,7 @@ const labelCls = 'block text-xs font-semibold text-text-muted mb-1'
 const PAGE = 50
 const ALLOWED_UPLOAD = /^image\/(?!svg)|^application\/pdf$/
 
-function List({ Header, onBack, meta, filters, setFilters, simple, onToggleAccounting, onOpen }) {
+function List({ Header, onBack, meta, filters, setFilters, simple, onOpen }) {
   const [rows, setRows] = useState([])
   const [summary, setSummary] = useState(null)
   const [totalRows, setTotalRows] = useState(0)
@@ -259,14 +258,7 @@ function List({ Header, onBack, meta, filters, setFilters, simple, onToggleAccou
   return (
     <div onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={onDragOver} onDrop={onDrop} className="min-h-full">
     <Shell>
-      <Header title="Receipts" subtitle={simple ? 'My receipts' : 'Accounting'} onBack={onBack} rightAction={
-        onToggleAccounting ? (
-          <button onClick={onToggleAccounting}
-            className="px-3 py-2 text-xs font-bold rounded-lg border border-border text-text-primary bg-surface">
-            {simple ? 'Accounting' : 'Done'}
-          </button>
-        ) : null
-      } />
+      <Header title="Receipts" subtitle={simple ? 'My receipts' : 'Accounting'} onBack={onBack} />
 
       {/* Capture — the thing people come here to do. Phones get the camera
           first; desktops get a drop zone for emailed invoices and PDFs. */}
