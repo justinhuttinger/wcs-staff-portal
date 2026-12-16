@@ -163,6 +163,7 @@ app.get('/.well-known/openid-configuration', (req, res) => {
 })
 app.use('/reports/leaderboard', require('./routes/leaderboard'))
 app.use('/home/today', require('./routes/homeToday'))
+app.use('/home/staff', require('./routes/homeStaff'))
 app.use('/reports/pt-roster', require('./routes/ptRoster'))
 app.use('/reports/pt-new-clients', require('./routes/ptNewClients'))
 app.use('/reports/session-frequency', require('./routes/sessionFrequency'))
