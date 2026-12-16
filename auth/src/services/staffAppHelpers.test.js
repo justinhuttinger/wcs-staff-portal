@@ -44,4 +44,7 @@ test('explainGroupError', () => {
   assert.strictEqual(explainGroupError(403, { error: { message: 'Not Authorized to access this resource/api' } }).reason, 'not_authorized')
   assert.strictEqual(explainGroupError(412, { error: { message: 'Cannot add external member' } }).reason, 'external_blocked')
   assert.strictEqual(explainGroupError(404, {}).reason, 'group_not_found')
+  const disabled = explainGroupError(403, { error: { message: 'Admin SDK API has not been used in project 123 before or it is disabled.' } })
+  assert.strictEqual(disabled.reason, 'api_disabled')
+  assert.match(explainGroupError(403, { error: { message: 'Not Authorized to access this resource/api' } }).message, /Not Authorized to access/)
 })
