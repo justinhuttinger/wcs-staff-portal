@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
+import { showWelcome, firstNameOf } from './components/welcome'
 import ToolGrid from './components/ToolGrid'
 import LoginScreen from './components/LoginScreen'
 import BrandLogin from './components/login/BrandLogin'
@@ -476,6 +477,7 @@ export default function App() {
 
   async function handleLogin(data) {
     setLoading(true)
+    showWelcome(firstNameOf(data?.staff))
     try {
       const meData = await getMe()
       setUser(meData)
