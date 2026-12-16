@@ -16,6 +16,8 @@ const P = {
   receipt: 'M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z',
 }
 
+const SHORT = { tour: 'Tour', dayone: 'Day One', vip: 'VIP', ticket: 'Ticket', receipt: 'Receipt' }
+
 function Glyph({ name }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
@@ -86,6 +88,37 @@ function ClubPick({ title, clubs, onPick, onClose }) {
   )
 }
 
+// The phone's "New" sheet: every quick action as a row.
+function NewMenu({ items, onPick, onClose }) {
+  useEffect(() => {
+    const esc = e => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', esc)
+    return () => document.removeEventListener('keydown', esc)
+  }, [onClose])
+  return createPortal(
+    <div className="b-sheet hq-pick" role="dialog" aria-modal="true" aria-label="New">
+      <button type="button" className="b-sheet__scrim" aria-label="Close" onClick={onClose} />
+      <div className="b-sheet__panel">
+        <div className="b-sheet__grip" />
+        <button type="button" className="b-sheet__x" onClick={onClose} aria-label="Close" title="Close">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
+        </button>
+        <div className="b-sheet__head"><div><h2 className="b-display b-sheet__title">New</h2></div></div>
+        <div className="hq-menu">
+          {items.map(i => (
+            <button key={i.key} type="button" className="hq-menu__row" onClick={() => onPick(i)}>
+              <span className="hq-menu__ic"><Glyph name={i.icon} /></span>
+              <span>{i.label}</span>
+              <svg className="hq-menu__chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 /**
  * @param location  the person's own club
  * @param clubs     every club they cover ([{ slug, name }]); more than one asks first
@@ -99,6 +132,7 @@ export default function HomeActions({ location, clubs = [], club = null, extra =
   const [popup, setPopup] = useState(null)
   const [asking, setAsking] = useState(null) // { key, label }
   const [missing, setMissing] = useState(null)
+  const [menu, setMenu] = useState(false)
 
   const forms = [
     { key: 'tour', label: 'Book tour', icon: 'tour' },
@@ -130,14 +164,26 @@ export default function HomeActions({ location, clubs = [], club = null, extra =
 
   return (
     <>
-      <nav className={`hq hq--${variant}`} aria-label="Quick actions">
-        {items.map(i => (
-          <button key={i.key} type="button" className="hq-btn" onClick={i.onClick}>
-            <span className="hq-btn__ic"><Glyph name={i.icon} /></span>
-            <span className="hq-btn__l">{i.label}</span>
-          </button>
-        ))}
-      </nav>
+      {variant === 'phone' ? (
+        // Phone: one red "New" button; the actions slide up from it.
+        <button type="button" className="hq-new" onClick={() => setMenu(true)} aria-haspopup="dialog">
+          <span className="hq-new__plus" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+          </span>
+          <span className="hq-new__t">New</span>
+          <span className="hq-new__s">{items.map(i => SHORT[i.key] || i.label).join(' · ')}</span>
+        </button>
+      ) : (
+        <nav className={`hq hq--${variant}`} aria-label="Quick actions">
+          {items.map(i => (
+            <button key={i.key} type="button" className="hq-btn" onClick={i.onClick}>
+              <span className="hq-btn__ic"><Glyph name={i.icon} /></span>
+              <span className="hq-btn__l">{i.label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+      {menu && <NewMenu items={items} onPick={i => { setMenu(false); i.onClick() }} onClose={() => setMenu(false)} />}
       {asking && <ClubPick title={asking.label} clubs={clubs} onPick={pick} onClose={() => setAsking(null)} />}
       {missing && createPortal(<div className="hq-toast" role="status">{missing}</div>, document.body)}
       {popup && <ActionPopup title={popup.title} url={popup.url} onClose={() => setPopup(null)} />}

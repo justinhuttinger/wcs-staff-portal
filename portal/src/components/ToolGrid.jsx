@@ -341,7 +341,7 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, abcLocat
 
   if (activeGroup) {
     return (
-      <div className="w-full max-w-4xl mx-auto px-8">
+      <div className="tg-page w-full max-w-4xl mx-auto px-8">
         <button
           onClick={() => setActiveGroup(null)}
           className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border bg-surface text-text-muted hover:text-text-primary hover:border-text-muted transition-colors mb-4 mt-2"
@@ -366,7 +366,7 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, abcLocat
 
   if (showOrdering) {
     return (
-      <div className="w-full max-w-4xl mx-auto px-8">
+      <div className="tg-page w-full max-w-4xl mx-auto px-8">
         <button
           onClick={() => setShowOrdering(false)}
           className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border bg-surface text-text-muted hover:text-text-primary hover:border-text-muted transition-colors mb-4 mt-2"
@@ -438,7 +438,7 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, abcLocat
 
   if (showMarketing) {
     return (
-      <div className="w-full max-w-4xl mx-auto px-8">
+      <div className="tg-page w-full max-w-4xl mx-auto px-8">
         <button
           onClick={() => setShowMarketing(false)}
           className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border bg-surface text-text-muted hover:text-text-primary hover:border-text-muted transition-colors mb-4 mt-2"
@@ -485,7 +485,7 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, abcLocat
 
   if (showMore) {
     return (
-      <div className="w-full max-w-4xl mx-auto px-8">
+      <div className="tg-page w-full max-w-4xl mx-auto px-8">
         <button
           onClick={() => setShowMore(false)}
           className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border bg-surface text-text-muted hover:text-text-primary hover:border-text-muted transition-colors mb-4 mt-2"
@@ -605,7 +605,7 @@ export default function ToolGrid({ only, exclude, driveInTools, abcUrl, abcLocat
     // forms/quizzes/ghlScripts grants), not the custom tile list.
     if (marketingCells.length > 0 && only !== 'apps' && !omitted.has('marketing')) cells.push(tile('marketing'))
     return (
-      <div className="w-full max-w-4xl mx-auto px-8 pt-4">
+      <div className="tg-page w-full max-w-4xl mx-auto px-8 pt-4">
         <p className="inline-block bg-surface/95 backdrop-blur-sm border border-border rounded-full px-3 py-1 text-xs font-semibold text-text-primary uppercase tracking-widest mb-3 shadow-sm">
           {userName ? `${userName}'s Portal` : 'Portal'}
         </p>
