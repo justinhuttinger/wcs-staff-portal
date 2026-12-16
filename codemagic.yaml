@@ -60,13 +60,15 @@ workflows:
         submit_to_testflight: true
 
   android-internal:
-    name: Android → Play internal testing
+    name: Android → Play closed testing
     instance_type: linux_x2
     max_build_duration: 45
     environment:
-      android_signing:
-        - wcs-staff-upload
+      # android_keystore: the Play upload key, base64, with its password and
+      # alias (secure app variables, set through Codemagic's API).
+      # google_play: GCLOUD_SERVICE_ACCOUNT_CREDENTIALS, the Play service account JSON.
       groups:
+        - android_keystore
         - google_play
       node: 22
       java: 21
@@ -75,6 +77,13 @@ workflows:
       tag_patterns:
         - pattern: "app-v*"
     scripts:
+      - name: Upload key
+        script: |
+          echo "$WCS_KEYSTORE_B64" | base64 --decode > "$CM_BUILD_DIR/upload.jks"
+          echo "CM_KEYSTORE_PATH=$CM_BUILD_DIR/upload.jks" >> "$CM_ENV"
+          echo "CM_KEYSTORE_PASSWORD=$WCS_KEYSTORE_PASSWORD" >> "$CM_ENV"
+          echo "CM_KEY_PASSWORD=$WCS_KEYSTORE_PASSWORD" >> "$CM_ENV"
+          echo "CM_KEY_ALIAS=$WCS_KEY_ALIAS" >> "$CM_ENV"
       - name: Install
         script: cd mobile-app && npm ci
       - name: Sync native project
@@ -89,5 +98,6 @@ workflows:
     publishing:
       google_play:
         credentials: $GCLOUD_SERVICE_ACCOUNT_CREDENTIALS
-        track: internal
-        submit_as_draft: true
+        # Closed testing (Alpha): the track the staff Google Group installs from.
+        # Each release goes to Google's review (about a day), then out.
+        track: alpha

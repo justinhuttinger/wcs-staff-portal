@@ -54,16 +54,19 @@ the phone restarts, or it goes weeks unused:
    **WCS App Store Connect**.
 3. Team settings → Code signing identities:
    - iOS certificates: generate a new **Apple Distribution** certificate.
-   - Android keystores: upload `wcs-staff-upload.jks`, reference name
-     **wcs-staff-upload**.
+   - Android: the upload key is not in Code signing identities. It is stored
+     as secure app variables in group **android_keystore**:
+     `WCS_KEYSTORE_B64` (the `.jks`, base64), `WCS_KEYSTORE_PASSWORD`,
+     `WCS_KEY_ALIAS` (`upload`). The build decodes it.
 4. Environment variables: group **google_play**, variable
    `GCLOUD_SERVICE_ACCOUNT_CREDENTIALS` = the service account JSON (secure).
 
 ## Releasing a build
 
 Push a tag starting with `app-v` (for example `app-v1.0.0`). Codemagic builds
-both apps and uploads iOS to **TestFlight** and Android to Play's **internal
-testing** track as a draft. Both workflows can also be started by hand from
+both apps and uploads iOS to **TestFlight** and Android to Play's **closed
+testing (Alpha)** track, where Google reviews it (about a day) and then the
+staff Google Group gets it. Both workflows can also be started by hand from
 Codemagic's dashboard.
 
 The very first Android upload has to be done by hand in Play Console (Google's
