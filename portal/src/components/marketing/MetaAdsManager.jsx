@@ -12,6 +12,7 @@ import DateRangePicker from '../reports/DateRangePicker'
 import MetaEditorHost from './MetaEditors'
 import MetaBuilder from './meta/MetaBuilder'
 import InstantFormsLibrary from './meta/InstantForms'
+import MetaBudgets from './meta/MetaBudgets'
 
 // ---------- Columns ----------
 
@@ -161,19 +162,20 @@ export default function MetaAdsManager() {
         </div>
       </div>
       <div className="flex items-center mb-3">
-        <Tabs value={view} onChange={setView} tabs={[{ key: 'table', label: 'Campaigns & ads' }, { key: 'breakdown', label: 'Audience breakdowns' }, { key: 'forms', label: 'Instant forms' }]} />
+        <Tabs value={view} onChange={setView} tabs={[{ key: 'table', label: 'Campaigns & ads' }, { key: 'budgets', label: 'Budgets' }, { key: 'breakdown', label: 'Audience breakdowns' }, { key: 'forms', label: 'Instant forms' }]} />
         {notice && <span className="ml-3 text-xs text-emerald-700">{notice} <button type="button" className="text-text-muted hover:underline" onClick={() => setNotice('')}>dismiss</button></span>}
       </div>
       <ErrorNote error={error} />
       {error && /not configured|META_/i.test(error) && <p className="text-xs text-text-muted mb-3">Set META_ACCESS_TOKEN and META_AD_ACCOUNT_ID on the API service to use this page.</p>}
 
-      {view !== 'forms' && <Scope campaign={campaign} adset={adset} onCrumb={crumb} />}
-      {view !== 'forms' && data && <KpiRow totals={data.totals} change={compare ? data.change : null} />}
+      {!['forms', 'budgets'].includes(view) && <Scope campaign={campaign} adset={adset} onCrumb={crumb} />}
+      {!['forms', 'budgets'].includes(view) && data && <KpiRow totals={data.totals} change={compare ? data.change : null} />}
 
       {view === 'table' && (
         <RowsTable data={data} meta={meta} level={level} onLevel={pickLevel} compare={compare} q={q}
           onDrill={drill} onDetail={setDetail} onChanged={refresh} onEdit={setEditor} />
       )}
+      {view === 'budgets' && <MetaBudgets range={range} q={q} onChanged={refresh} rangeLabel={AD_QUICK_RANGES.find(r => r.key === range.key)?.label.toLowerCase()} />}
       {view === 'breakdown' && <Breakdowns start={range.start} end={range.end} id={scopeId} reload={reload} />}
       {view === 'forms' && <InstantFormsLibrary onUseForm={(f) => setBuilder(f)} />}
 

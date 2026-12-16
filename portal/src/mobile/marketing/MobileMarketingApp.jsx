@@ -23,6 +23,7 @@ import CopyGenerator from '../../components/marketing/CopyGenerator'
 import ProjectsView from '../../components/projects/ProjectsView'
 import MarketingNeeds from '../../components/MarketingNeeds'
 import { StatusDot } from '../../components/marketing/MetaAdsManager'
+import MetaBudgets from '../../components/marketing/meta/MetaBudgets'
 import { rangeFor, fmtMoney, fmtNum, ymd } from '../../components/marketing/ui'
 
 const TAB_ROUTES = ['home', 'ads', 'reports', 'calendar']
@@ -352,6 +353,7 @@ function Toggle({ on, disabled, onChange, label }) {
 }
 
 function AdsView() {
+  const [mode, setMode] = useState('campaigns')
   const [rangeKey, setRangeKey] = useState('last_7')
   const [path, setPath] = useState([]) // [{level, id, name}]
   const [showOff, setShowOff] = useState(false)
@@ -399,7 +401,13 @@ function AdsView() {
   return (
     <Page title={path.length ? path[path.length - 1].name : 'Meta ads'} subtitle={path.length ? LEVEL_LABEL[level] : 'Facebook & Instagram'}
       onBack={path.length ? () => setPath(p => p.slice(0, -1)) : undefined}>
+      {path.length === 0 && (
+        <div className="mb-2"><Chips value={mode} options={[{ key: 'campaigns', label: 'Campaigns' }, { key: 'budgets', label: 'Budgets' }]} onChange={setMode} /></div>
+      )}
       <Chips value={rangeKey} options={AD_RANGES} onChange={setRangeKey} />
+      {mode === 'budgets' && path.length === 0 ? (
+        <div className="mt-3"><MetaBudgets range={range} rangeLabel={AD_RANGES.find(r => r.key === rangeKey)?.label.toLowerCase()} /></div>
+      ) : (<>
       {t && (
         <div className="grid grid-cols-3 gap-2 my-3">
           {[['Spend', fmtMoney(t.spend, 2)], ['Leads', fmtNum(t.leads)], ['Cost / lead', t.cost_per_lead != null ? fmtMoney(t.cost_per_lead, 2) : '—']].map(([l, v]) => (
@@ -450,6 +458,7 @@ function AdsView() {
         </button>
       )}
       <p className="text-[11px] text-text-muted mt-4">Turning a campaign or ad set off stops everything inside it; turning it back on resumes them. Create and edit campaigns on a computer.</p>
+      </>)}
     </Page>
   )
 }
