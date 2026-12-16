@@ -28,7 +28,7 @@ function PostChip({ p, onOpen, draggable, onDragStart }) {
       <Thumb m={p.media?.[0]} className="w-6 h-6 shrink-0" />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1"><PlatformIcons platforms={p.platforms} size={11} /><span className="text-text-muted">{p.scheduled_at ? timeOf(p.scheduled_at) : ''}</span></span>
-        <span className="block truncate text-text-primary">{p.caption || TYPE_LABEL[p.post_type]}</span>
+        <span className={`block truncate text-text-primary ${p.title ? 'font-semibold' : ''}`}>{p.title || p.caption || TYPE_LABEL[p.post_type]}</span>
       </span>
     </button>
   )
@@ -166,7 +166,8 @@ function PostRow({ p, onOpen, meta, extra, compact }) {
           <span>{TYPE_LABEL[p.post_type]}{p.media?.length > 1 ? ` · ${p.media.length} items` : ''}</span>
           <span className="truncate">· {p.page_name || (meta ? clubName(meta, p.location_slug) : p.location_slug)}</span>
         </div>
-        <p className="text-sm text-text-primary truncate">{p.caption || <span className="text-text-muted">No caption</span>}</p>
+        {p.title && <p className="text-sm font-semibold text-text-primary truncate">{p.title}</p>}
+        <p className={`truncate ${p.title ? 'text-xs text-text-muted' : 'text-sm text-text-primary'}`}>{p.caption || <span className="text-text-muted">No caption</span>}</p>
         {p.error && <p className="text-[11px] text-red-700 truncate">{p.error}</p>}
       </div>
       {extra}
@@ -342,6 +343,7 @@ function Assignments({ meta, onOpenPost, refreshKey }) {
                     <span className="text-sm font-semibold text-text-primary">{a.title}</span>
                     <span className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold ${A_TONE[a.status]}`}>{A_STATUS[a.status]}</span>
                     {overdue && <span className="text-[11px] font-semibold text-wcs-red">Overdue</span>}
+                    {a.post_id && <button type="button" className="text-[11px] font-semibold text-wcs-red hover:underline" onClick={() => onOpenPost(a.post_id)}>Linked post ›</button>}
                   </div>
                   <div className="text-xs text-text-muted mt-0.5">
                     {clubName(meta, a.location_slug)} · {TYPE_LABEL[a.post_type]} · {a.assignee_name || 'Unassigned'}

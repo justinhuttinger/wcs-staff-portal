@@ -2987,6 +2987,7 @@ export const marketingSocial = {
   postStats: (id) => api(`/marketing-hub/social/posts/${id}/stats`, { method: 'POST' }),
   duplicatePost: (id) => api(`/marketing-hub/social/posts/${id}/duplicate`, { method: 'POST' }),
   deletePost: (id) => api(`/marketing-hub/social/posts/${id}`, { method: 'DELETE' }),
+  postUploadLink: (id, body) => api(`/marketing-hub/social/posts/${id}/upload-link`, mhJson('POST', body || {})),
   assignments: () => api('/marketing-hub/social/assignments'),
   createAssignment: (body) => api('/marketing-hub/social/assignments', mhJson('POST', body)),
   updateAssignment: (id, body) => api(`/marketing-hub/social/assignments/${id}`, mhJson('PATCH', body)),
