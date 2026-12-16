@@ -290,6 +290,8 @@ app.use('/public/social-upload', require('./routes/publicSocialUpload'))
 app.use('/hub', require('./routes/hubTasks'))
 app.use('/projects', require('./routes/projects'))
 app.use('/projects-chat', require('./routes/projectsChat'))
+// iPhone Shortcut voice requests (personal key, no login): see the route.
+app.use('/projects-voice', require('./routes/projectsVoice'))
 app.use('/hub', require('./routes/hubPeople'))
 app.use('/hub', require('./routes/hubDeliverables'))
 app.use('/hub', require('./routes/hubContacts').router)
