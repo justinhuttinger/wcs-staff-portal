@@ -1919,30 +1919,22 @@ button.home-stat:hover { background: var(--sh-hover); }
 .b-splash.is-go .b-splash__logo { animation: b-pop .62s cubic-bezier(.2,.9,.25,1.15) forwards; }
 /* Logo already on screen from mobile.html: no pop, the ring starts sooner. */
 .b-splash.is-painted .b-splash__logo { opacity: 1; transform: none; animation: none; }
-.b-splash.is-painted.is-go .b-splash__ring { animation-delay: .05s; }
 @keyframes b-pop { to { opacity: 1; transform: scale(1); } }
-/* A thin red ring pulses out of the logo once it has landed. */
-.b-splash__ring {
-  position: absolute; left: 50%; top: 50%; z-index: 2; width: 124px; height: 124px; margin: -62px 0 0 -62px;
-  border-radius: 50%; border: 3px solid #ff0000; opacity: 0; transform: scale(.9); will-change: transform, opacity;
+/* Red sweep: a red panel slides in from the left over the logo, the splash's
+   own ground drops away under it, then the panel carries on off the right. */
+.b-splash__sweep {
+  position: absolute; inset: 0; z-index: 4; background: var(--b-red, #e10600);
+  transform: translateX(-101%); will-change: transform;
 }
-.b-splash.is-go .b-splash__ring { animation: b-ring .9s .38s cubic-bezier(.2,.7,.3,1) forwards; }
-@keyframes b-ring { 0% { opacity: .9; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.9); } }
-/* The red circle: 360px drawn once, scaled from a dot to past the screen's
-   corners (3.4 x 360 > any phone's diagonal). Big enough to stay crisp while
-   moving, small enough to stay cheap for the GPU. */
-.b-splash__iris {
-  position: absolute; left: 50%; top: 50%; z-index: 4; width: 360px; height: 360px; margin: -180px 0 0 -180px;
-  border-radius: 50%; background: #ff0000; transform: scale(0); will-change: transform;
-}
-.b-splash--iris .b-splash__iris,
-.b-splash--out .b-splash__iris { transform: scale(3.4); transition: transform .56s cubic-bezier(.7,0,.25,1); }
+.b-splash--cover .b-splash__sweep { transform: none; transition: transform .44s cubic-bezier(.7,0,.3,1); }
+.b-splash--uncover { background: transparent; }
+.b-splash.b-splash--uncover .b-splash__logo { opacity: 0 !important; animation: none; }
+.b-splash--uncover .b-splash__sweep { transform: translateX(101%); transition: transform .48s cubic-bezier(.7,0,.3,1); }
 .b-splash--out { opacity: 0; transition: opacity .34s ease; }
 
 @media (prefers-reduced-motion: reduce) {
   .b-splash.is-go .b-splash__logo { animation: none; opacity: 1; transform: none; }
-  .b-splash.is-go .b-splash__ring { animation: none; }
-  .b-splash--iris .b-splash__iris, .b-splash--out .b-splash__iris { transform: scale(0); transition: none; }
+  .b-splash__sweep { display: none; }
 }
 
 /* ── WCS Leaderboard ── */
