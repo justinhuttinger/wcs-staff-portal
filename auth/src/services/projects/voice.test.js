@@ -96,3 +96,15 @@ test('extractTasks handles a refusal and a missing client', async () => {
   assert.equal(out.tasks.length, 0)
   await assert.rejects(voice.extractTasks('x', { ...ctx, actor: members[0], today: { date: 'd', weekday: 'w' } }, null), /ANTHROPIC_API_KEY/)
 })
+
+test('keyProblem says which side is wrong', () => {
+  const req = h => ({ get: () => h })
+  const good = `j@x.com=${KEY}`
+  assert.match(voice.keyProblem(req(`Bearer ${KEY}`), ''), /not set up on the server/)
+  assert.match(voice.keyProblem(req(`Bearer ${KEY}`), KEY), /not in the right form/)
+  assert.match(voice.keyProblem(req(`Bearer ${KEY}`), 'j@x.com=short'), /not in the right form/)
+  assert.match(voice.keyProblem(req(undefined), good), /No key was sent/)
+  assert.match(voice.keyProblem(req(KEY), good), /must start with the word Bearer/)
+  assert.match(voice.keyProblem(req('Bearer nope'), good), /does not match.*4 characters/)
+  assert.equal(voice.keyProblem(req(`Bearer ${KEY}`), good), null)
+})

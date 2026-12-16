@@ -49,6 +49,26 @@ function bearer(req) {
   return m ? m[1].trim() : null
 }
 
+// Why a request's key is refused, in words the Shortcut can show, or null if
+// it matches. Says which side is wrong (server setting, missing header, or a
+// different key) without revealing anything about the configured keys.
+function keyProblem(req, rawKeys) {
+  const entries = parseVoiceKeys(rawKeys)
+  if (!entries.length) {
+    return String(rawKeys || '').trim()
+      ? 'The server setting PROJECTS_VOICE_KEYS is not in the right form. It must be your email, an equals sign, then a key of at least 24 characters, like you@wcstrength.com=yourkey.'
+      : 'Voice keys are not set up on the server yet. Add PROJECTS_VOICE_KEYS in Render and redeploy.'
+  }
+  const header = req.get('authorization')
+  if (!header) return 'No key was sent. In the Shortcut, add a header named Authorization with the value Bearer, a space, then your key.'
+  const key = bearer(req)
+  if (!key) return 'The Authorization header must start with the word Bearer, then a space, then your key.'
+  if (!emailForKey(key, entries)) {
+    return `That key does not match the one on the server. The Shortcut sent a key ${key.length} characters long. Copy and paste it again instead of typing it.`
+  }
+  return null
+}
+
 // Today's date and weekday at the clubs, so "Friday" resolves correctly.
 function todayParts(now = new Date()) {
   const date = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
@@ -173,6 +193,6 @@ async function extractTasks(text, ctx, client = claudeClient()) {
 }
 
 module.exports = {
-  MODEL, MAX_TEXT, parseVoiceKeys, emailForKey, bearer, todayParts, systemPrompt,
+  MODEL, MAX_TEXT, parseVoiceKeys, emailForKey, keyProblem, bearer, todayParts, systemPrompt,
   toTaskBodies, summarize, extractTasks, OUTPUT_SCHEMA,
 }
