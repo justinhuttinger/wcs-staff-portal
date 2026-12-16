@@ -2973,6 +2973,21 @@ export const marketingHub = {
 }
 
 // Marketing → Social (Facebook + Instagram posting). See auth/src/routes/marketingSocial.js.
+export const marketingIdeas = {
+  meta: () => api('/marketing-hub/ideas/meta'),
+  list: (params) => api('/marketing-hub/ideas' + mhQs(params)),
+  update: (id, body) => api(`/marketing-hub/ideas/${id}`, mhJson('PATCH', body)),
+  remove: (id) => api(`/marketing-hub/ideas/${id}`, { method: 'DELETE' }),
+  make: (id, body) => api(`/marketing-hub/ideas/${id}/make`, mhJson('POST', body)),
+  startRun: (brief) => api('/marketing-hub/ideas/runs', mhJson('POST', brief)),
+  run: (id) => api(`/marketing-hub/ideas/runs/${id}`),
+  runs: () => api('/marketing-hub/ideas/runs'),
+  trends: () => api('/marketing-hub/ideas/trends'),
+  trendHistory: () => api('/marketing-hub/ideas/trends/history'),
+  trendReport: (id) => api(`/marketing-hub/ideas/trends/${id}`),
+  startTrends: (focus) => api('/marketing-hub/ideas/trends', mhJson('POST', { focus })),
+}
+
 export const marketingSocial = {
   accounts: (fresh) => api('/marketing-hub/social/accounts' + mhQs({ fresh: fresh ? 1 : undefined })),
   analytics: (params) => api('/marketing-hub/social/analytics' + mhQs(params)),

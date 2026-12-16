@@ -278,6 +278,8 @@ app.use('/follow-ups', require('./routes/followUps'))
 // Marketing instance (owner-only): budget, calendar, copy, Google Ads.
 // Social posting (Facebook + Instagram) sits under /marketing-hub/social.
 app.use('/marketing-hub/social', require('./routes/marketingSocial'))
+// Ideas (Claude-made campaign ideas + trend research) sit under /marketing-hub/ideas.
+app.use('/marketing-hub/ideas', require('./routes/marketingIdeas'))
 app.use('/marketing-hub', require('./routes/marketingHub'))
 app.use('/marketing-hub', require('./routes/marketingHubMore'))
 // An unknown marketing route answers in JSON, so the portal shows a real
