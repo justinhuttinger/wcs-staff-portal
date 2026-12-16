@@ -1,43 +1,40 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { getDriveFolders, listDriveContents, searchDrive, fetchDriveFileBlob } from '../lib/api'
+import ToolPage from './shell/ToolPage'
+import './drive.css'
 
 const FOLDER_MIME = 'application/vnd.google-apps.folder'
 
-function fileIcon(mimeType) {
-  if (mimeType === FOLDER_MIME) {
-    return (
-      <svg viewBox="0 0 24 24" fill="currentColor" className="w-7 h-7 text-amber-500">
-        <path d="M19.5 21a3 3 0 0 0 3-3v-7.5A3 3 0 0 0 19.5 7.5h-7.875a1.125 1.125 0 0 1-.9-.45l-1.05-1.4a3 3 0 0 0-2.4-1.2H4.5a3 3 0 0 0-3 3v10.5a3 3 0 0 0 3 3h15Z" />
-      </svg>
-    )
-  }
-  if (mimeType?.startsWith('application/vnd.google-apps.document')) {
-    return <FileGlyph color="#1A73E8" letter="D" />
-  }
-  if (mimeType?.startsWith('application/vnd.google-apps.spreadsheet')) {
-    return <FileGlyph color="#0F9D58" letter="S" />
-  }
-  if (mimeType?.startsWith('application/vnd.google-apps.presentation')) {
-    return <FileGlyph color="#F4B400" letter="P" />
-  }
-  if (mimeType?.startsWith('image/')) {
-    return <FileGlyph color="#9c27b0" letter="🖼" />
-  }
-  if (mimeType === 'application/pdf') {
-    return <FileGlyph color="#DB4437" letter="P" />
-  }
-  if (mimeType?.startsWith('video/')) {
-    return <FileGlyph color="#DB4437" letter="V" />
-  }
-  return <FileGlyph color="#5f6368" letter="📄" />
+const FOLDER_PATH = 'M19.5 21a3 3 0 0 0 3-3v-7.5A3 3 0 0 0 19.5 7.5h-7.875a1.125 1.125 0 0 1-.9-.45l-1.05-1.4a3 3 0 0 0-2.4-1.2H4.5a3 3 0 0 0-3 3v10.5a3 3 0 0 0 3 3h15Z'
+
+function FolderGlyph() {
+  return <svg viewBox="0 0 24 24" fill="currentColor"><path d={FOLDER_PATH} /></svg>
 }
 
-function FileGlyph({ color, letter }) {
-  return (
-    <div className="w-7 h-7 rounded flex items-center justify-center text-white text-xs font-bold" style={{ backgroundColor: color }}>
-      {letter}
-    </div>
-  )
+// Short coloured type label (PNG / PDF / MP4 / DOC ...) for the file-type badge.
+function fileType(file) {
+  const m = file?.mimeType || ''
+  if (m === FOLDER_MIME) return null
+  if (m === 'application/vnd.google-apps.document') return { label: 'DOC', color: '#1A73E8' }
+  if (m === 'application/vnd.google-apps.spreadsheet') return { label: 'SHEET', color: '#0F9D58' }
+  if (m === 'application/vnd.google-apps.presentation') return { label: 'SLIDE', color: '#F4B400' }
+  if (m === 'application/vnd.google-apps.drawing') return { label: 'DRAW', color: '#DB4437' }
+  if (m === 'application/vnd.google-apps.form') return { label: 'FORM', color: '#673AB7' }
+  const ext = (/\.([a-z0-9]{1,5})$/i.exec(file?.name || '')?.[1] || '').toUpperCase()
+  if (m === 'application/pdf') return { label: 'PDF', color: '#DB4437' }
+  if (m.startsWith('image/')) return { label: ext || m.slice(6, 10).toUpperCase() || 'IMG', color: '#9c27b0' }
+  if (m.startsWith('video/')) return { label: ext || 'VID', color: '#111111' }
+  if (m.startsWith('audio/')) return { label: ext || 'AUD', color: '#0891b2' }
+  if (/word/.test(m)) return { label: ext || 'DOC', color: '#2563eb' }
+  if (/sheet|excel|csv/.test(m)) return { label: ext || 'XLS', color: '#16a34a' }
+  if (/presentation|powerpoint/.test(m)) return { label: ext || 'PPT', color: '#ea580c' }
+  return { label: ext || 'FILE', color: '#5f6368' }
+}
+
+function FileBadge({ file }) {
+  const t = fileType(file)
+  if (!t) return <div className="drv-badge drv-badge--folder"><FolderGlyph /></div>
+  return <div className="drv-badge" style={{ backgroundColor: t.color }}>{t.label}</div>
 }
 
 function fmtSize(bytes) {
@@ -83,7 +80,7 @@ function getEditUrl(file) {
 
 function EditableBadge() {
   return (
-    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide bg-green-100 text-green-700 shrink-0">
+    <span className="tp-chip tp-chip--green shrink-0">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-2.5 h-2.5">
         <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Z" />
       </svg>
@@ -114,8 +111,58 @@ function getDownloadUrl(file) {
   return file.webContentLink || `https://drive.google.com/uc?id=${file.id}&export=download`
 }
 
+// Eyebrow breadcrumb: "Shared Drive › Marketing › Holiday 2026". Every
+// segment except the last is clickable; onHome returns to the drive list.
+function Crumbs({ onHome, path = [], onNavigate, tail }) {
+  const segs = path.map((p, i) => ({ ...p, i }))
+  return (
+    <div className="drv-crumbs">
+      {segs.length === 0 && !tail ? <b>Shared Drive</b> : <button type="button" onClick={onHome}>Shared Drive</button>}
+      {segs.map(seg => {
+        const last = seg.i === segs.length - 1 && !tail
+        return (
+          <span key={seg.id} className="drv-crumbs">
+            <span className="drv-crumbs__sep">›</span>
+            {last ? <b>{seg.name}</b> : <button type="button" onClick={() => onNavigate(seg.i)}>{seg.name}</button>}
+          </span>
+        )
+      })}
+      {tail && <><span className="drv-crumbs__sep">›</span><b>{tail}</b></>}
+    </div>
+  )
+}
 
-export default function DriveView({ onBack }) {
+// Left folder column: the shared drives, with the open drive's current path
+// nested (indented) underneath it and the current folder highlighted.
+function FolderTree({ roots, activeRootId, path, onPickRoot, onNavigate }) {
+  return (
+    <nav className="tp-card drv-tree" aria-label="Folders">
+      <div className="tp-lab">Folders</div>
+      {roots.map(r => {
+        const active = r.id === activeRootId
+        return (
+          <div key={r.id}>
+            <button type="button" title={r.name}
+              className={`drv-tree__it${active && path.length === 1 ? ' is-on' : ''}`}
+              onClick={() => active ? onNavigate(0) : onPickRoot(r)}>
+              <FolderGlyph /><span>{r.name}</span>
+            </button>
+            {active && path.slice(1).map((seg, i) => (
+              <button key={seg.id} type="button" title={seg.name}
+                className={`drv-tree__it${i + 1 === path.length - 1 ? ' is-on' : ''}`}
+                style={{ paddingLeft: 8 + (i + 1) * 14 }}
+                onClick={() => onNavigate(i + 1)}>
+                <FolderGlyph /><span>{seg.name}</span>
+              </button>
+            ))}
+          </div>
+        )
+      })}
+    </nav>
+  )
+}
+
+export default function DriveView({ onBack, tabs, tab, onTab }) {
   const [folders, setFolders] = useState([])
   const [selected, setSelected] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -129,51 +176,41 @@ export default function DriveView({ onBack }) {
   }, [])
 
   if (selected) {
-    return <DriveBrowser root={selected} onBack={() => setSelected(null)} />
+    return (
+      <DriveBrowser key={selected.id} root={selected} roots={folders}
+        onPickRoot={setSelected} onBack={() => setSelected(null)}
+        tabs={tabs} tab={tab} onTab={onTab} />
+    )
   }
 
   return (
-    <div className="w-full max-w-3xl mx-auto px-8 pb-12">
-      <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-6">
-        <h2 className="text-lg font-bold text-text-primary">Shared Drive</h2>
-      </div>
-
+    <ToolPage className="drv" eyebrow={<Crumbs />} title="Shared Drive"
+      tabs={tabs} tab={tab} onTab={onTab}>
       {loading ? (
         <p className="loading-card mx-auto block my-6">Loading...</p>
       ) : error ? (
-        <p className="text-wcs-red text-sm py-4 text-center">{error}</p>
+        <div className="tp-card drv-err">{error}</div>
       ) : folders.length === 0 ? (
-        <div className="text-center py-12 bg-surface rounded-xl border border-border">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-10 h-10 text-text-muted mx-auto mb-3">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
-          </svg>
-          <p className="text-sm font-medium text-text-primary">No drive folders available</p>
-          <p className="text-xs text-text-muted mt-1">Ask your admin to add some</p>
+        <div className="tp-card tp-empty">
+          <p className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>No drive folders available</p>
+          <p className="text-xs mt-1">Ask your admin to add some</p>
         </div>
       ) : (
-        <div className="grid grid-cols-3 gap-4">
-          {folders.map(folder => (
-            <button
-              key={folder.id}
-              onClick={() => setSelected(folder)}
-              className="group flex flex-col items-center justify-center gap-3 rounded-[14px] bg-surface border border-border p-8 min-h-[160px] cursor-pointer transition-all duration-200 hover:-translate-y-[1px] hover:shadow-[0_8px_32px_rgba(0,0,0,0.12)]"
-            >
-              <div className="flex items-center justify-center w-14 h-14 rounded-full bg-bg group-hover:bg-wcs-red/10 transition-all duration-200">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="w-7 h-7 text-wcs-red">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z" />
-                </svg>
-              </div>
-              <div className="text-center">
-                <span className="block text-base font-semibold text-text-primary">{folder.name}</span>
-                {folder.description && (
-                  <span className="block text-xs font-medium text-tile-sub uppercase tracking-[0.8px] mt-1">{folder.description}</span>
-                )}
-              </div>
-            </button>
-          ))}
+        <div className="tp-card overflow-hidden">
+          <table className="tp-table drv-table">
+            <thead><tr><th>Name</th><th>Description</th></tr></thead>
+            <tbody>
+              {folders.map(folder => (
+                <tr key={folder.id} className="is-click" onClick={() => setSelected(folder)}>
+                  <td><div className="drv-name"><FileBadge file={{ mimeType: FOLDER_MIME }} /><b>{folder.name}</b></div></td>
+                  <td className="m">{folder.description || ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
-    </div>
+    </ToolPage>
   )
 }
 
@@ -181,7 +218,7 @@ export default function DriveView({ onBack }) {
 // In-portal Drive browser
 // ---------------------------------------------------------------------------
 
-function DriveBrowser({ root, onBack }) {
+function DriveBrowser({ root, roots, onPickRoot, onBack, tabs, tab, onTab }) {
   const [path, setPath] = useState([{ id: root.folder_id, name: root.name }])
   const [files, setFiles] = useState([])
   const [loading, setLoading] = useState(true)
@@ -263,6 +300,14 @@ function DriveBrowser({ root, onBack }) {
     return [...out].sort(cmp)
   }, [files, searchResults, isSearching, sortBy, sortDir, dateFilter])
 
+  // "Recent": the four most recently modified files in this folder. Only shown
+  // when the folder has more files than that, so it never just repeats the list.
+  const recentFiles = useMemo(() => {
+    const onlyFiles = files.filter(f => f.mimeType !== FOLDER_MIME && f.modifiedTime)
+    if (onlyFiles.length <= 4) return []
+    return [...onlyFiles].sort((a, b) => new Date(b.modifiedTime) - new Date(a.modifiedTime)).slice(0, 4)
+  }, [files])
+
   function toggleSort(column) {
     if (sortBy === column) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
     else { setSortBy(column); setSortDir(column === 'name' ? 'asc' : 'desc') }
@@ -288,6 +333,7 @@ function DriveBrowser({ root, onBack }) {
   }
 
   function navigateTo(idx) {
+    setPreviewFile(null)
     setPath(p => p.slice(0, idx + 1))
   }
 
@@ -313,105 +359,50 @@ function DriveBrowser({ root, onBack }) {
     if (previewFile) setPreviewLoading(true)
   }, [previewFile?.id])
 
+  const crumbs = (tail) => <Crumbs onHome={onBack} path={path} onNavigate={navigateTo} tail={tail} />
+
   if (previewFile) {
     const downloadUrl = getDownloadUrl(previewFile)
     const copyUrl = getCopyUrl(previewFile)
     const editUrl = getEditUrl(previewFile)
     return (
-      <div className="w-full flex flex-col px-8 pb-4" style={{ height: 'calc(100vh - 80px)' }}>
-        <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-4 mb-4 shrink-0 flex items-center gap-3 flex-wrap">
-          <button
-            onClick={() => setPreviewFile(null)}
-            className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border bg-bg text-text-muted hover:text-text-primary hover:border-text-muted transition-colors"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3 h-3">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-            Back to Folder
-          </button>
-          <div className="inline-flex rounded-lg border border-border bg-bg overflow-hidden">
-            <button
-              onClick={() => hasPrev && setPreviewFile(previewableSiblings[previewIndex - 1])}
-              disabled={!hasPrev}
-              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-text-muted hover:text-text-primary transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-text-muted border-r border-border"
-              title="Previous file"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
-              </svg>
-              Prev
-            </button>
-            <button
-              onClick={() => hasNext && setPreviewFile(previewableSiblings[previewIndex + 1])}
-              disabled={!hasNext}
-              className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-text-muted hover:text-text-primary transition-colors disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:text-text-muted"
-              title="Next file"
-            >
-              Next
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
-              </svg>
-            </button>
+      <ToolPage className="drv drv--preview" eyebrow={crumbs(previewFile.name)}
+        title={<><span className="truncate">{previewFile.name}</span>{editUrl && <EditableBadge />}</>}
+        actions={<>
+          <button type="button" className="tp-btn" onClick={() => setPreviewFile(null)}>&larr; Back to folder</button>
+          <div className="tp-seg">
+            <button type="button" disabled={!hasPrev} className="disabled:opacity-30" title="Previous file"
+              onClick={() => hasPrev && setPreviewFile(previewableSiblings[previewIndex - 1])}>‹ Prev</button>
+            <button type="button" disabled={!hasNext} className="disabled:opacity-30" title="Next file"
+              onClick={() => hasNext && setPreviewFile(previewableSiblings[previewIndex + 1])}>Next ›</button>
           </div>
           {previewIndex >= 0 && previewableSiblings.length > 1 && (
-            <span className="text-[11px] text-text-muted shrink-0">{previewIndex + 1} of {previewableSiblings.length}</span>
+            <span className="drv-sub">{previewIndex + 1} of {previewableSiblings.length}</span>
           )}
-          <h2 className="text-lg font-bold text-text-primary truncate flex-1 min-w-0 flex items-center gap-2">
-            <span className="truncate">{previewFile.name}</span>
-            {editUrl && <EditableBadge />}
-          </h2>
-          <div className="flex items-center gap-2 shrink-0">
-            <PrintButton file={previewFile} />
-            {copyUrl && (
-              <a
-                href={copyUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border bg-bg text-text-primary hover:bg-surface transition-colors"
-                title="Make a copy in your own Google Drive"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 17.25v3.375c0 .621-.504 1.125-1.125 1.125h-9.75a1.125 1.125 0 0 1-1.125-1.125V7.875c0-.621.504-1.125 1.125-1.125H6.75a9.06 9.06 0 0 1 1.5.124m7.5 10.376h3.375c.621 0 1.125-.504 1.125-1.125V11.25c0-4.46-3.243-8.161-7.5-8.876a9.06 9.06 0 0 0-1.5-.124H9.375c-.621 0-1.125.504-1.125 1.125v3.5m7.5 10.375H9.375a1.125 1.125 0 0 1-1.125-1.125v-9.25m12 6.625v-1.875a3.375 3.375 0 0 0-3.375-3.375h-1.5a1.125 1.125 0 0 1-1.125-1.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H9.75" />
-                </svg>
-                Make a Copy
-              </a>
-            )}
-            {downloadUrl && (
-              <a
-                href={downloadUrl}
-                download={previewFile.name}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-wcs-red text-white hover:bg-red-700 transition-colors"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                </svg>
-                Download
-              </a>
-            )}
-            <a
-              href={previewFile.webViewLink || `https://drive.google.com/file/d/${previewFile.id}/view`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs font-semibold text-wcs-red hover:underline"
-            >
-              Open in Drive ↗
+          <PrintButton file={previewFile} />
+          {copyUrl && (
+            <a href={copyUrl} target="_blank" rel="noopener noreferrer" className="tp-btn" title="Make a copy in your own Google Drive">Make a Copy</a>
+          )}
+          {downloadUrl && (
+            <a href={downloadUrl} download={previewFile.name} target="_blank" rel="noopener noreferrer" className="tp-btn tp-btn--red">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              Download
             </a>
-          </div>
-        </div>
-        <div className="flex-1 rounded-xl border border-border overflow-hidden bg-white relative">
+          )}
+          <a href={previewFile.webViewLink || `https://drive.google.com/file/d/${previewFile.id}/view`}
+            target="_blank" rel="noopener noreferrer" className="tp-btn">Open in Drive ↗</a>
+        </>}>
+        <div className="tp-card drv-frame">
           {previewLoading && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/95 z-10 pointer-events-none">
-              <div className="w-8 h-8 border-2 border-wcs-red border-t-transparent rounded-full animate-spin" />
-              <p className="text-xs font-medium text-text-muted truncate max-w-[80%]">Loading {previewFile.name}…</p>
-            </div>
+            <div className="drv-frame__load"><i /><p className="truncate max-w-[80%]">Loading {previewFile.name}…</p></div>
           )}
           <iframe
             key={previewFile.id}
             src={editUrl || `https://drive.google.com/file/d/${previewFile.id}/preview`}
             title={previewFile.name}
-            className="w-full h-full border-0"
+            className="is-main"
             allow={editUrl ? 'autoplay; clipboard-read; clipboard-write' : 'autoplay'}
             referrerPolicy="no-referrer-when-downgrade"
             onLoad={() => setPreviewLoading(false)}
@@ -441,212 +432,144 @@ function DriveBrowser({ root, onBack }) {
             />
           )}
         </div>
-      </div>
+      </ToolPage>
     )
   }
 
+  const arrow = (col) => sortBy === col ? <span className="drv-arrow">{sortDir === 'asc' ? ' ↑' : ' ↓'}</span> : null
+  const matchNote = isSearching && <p className="drv-sub mb-2">{visibleFiles.length} match{visibleFiles.length === 1 ? '' : 'es'} across all folders</p>
+
   return (
-    <div className="w-full max-w-5xl mx-auto px-8 pb-12">
-      <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-4 mb-4 flex items-center gap-3 flex-wrap">
-        <button
-          onClick={onBack}
-          className="redundant-back flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border bg-bg text-text-muted hover:text-text-primary hover:border-text-muted transition-colors shrink-0"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3 h-3">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-          </svg>
-          All Drives
-        </button>
-        {path.length > 1 && (
-          <button
-            onClick={() => navigateTo(path.length - 2)}
-            className="flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border bg-bg text-text-muted hover:text-text-primary hover:border-text-muted transition-colors shrink-0"
-            title="Up one folder"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3 h-3">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15M9 12l3-3m0 0 3 3m-3-3v12" />
+    <ToolPage className="drv" eyebrow={crumbs()} title={path[path.length - 1].name}
+      tabs={tabs} tab={tab} onTab={onTab}
+      actions={<>
+        <div className="drv-search">
+          {searchLoading ? <span className="drv-search__spin" /> : (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="drv-search__ic">
+              <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
             </svg>
-            Back
-          </button>
-        )}
-        <div className="flex items-center gap-1 text-sm flex-wrap">
-          {path.map((seg, i) => (
-            <span key={seg.id} className="flex items-center gap-1">
-              {i > 0 && <span className="text-text-muted">/</span>}
-              {i === path.length - 1 ? (
-                <span className="font-semibold text-text-primary">{seg.name}</span>
-              ) : (
-                <button
-                  onClick={() => navigateTo(i)}
-                  className="text-text-muted hover:text-wcs-red hover:underline"
-                >
-                  {seg.name}
-                </button>
-              )}
-            </span>
-          ))}
-        </div>
-        <div className="ml-auto flex items-center gap-3">
-          <div className="inline-flex rounded-lg border border-border bg-bg overflow-hidden">
-            <button
-              onClick={() => changeViewMode('list')}
-              className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'list' ? 'bg-text-primary text-white' : 'text-text-muted hover:text-text-primary'}`}
-              title="List view"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+          )}
+          <input
+            type="text"
+            className="tp-input"
+            value={search}
+            onChange={e => {
+              setSearch(e.target.value)
+              if (e.target.value.trim().length >= 2) setSearchLoading(true)
+            }}
+            placeholder={`Search across "${root.name}"...`}
+          />
+          {search && (
+            <button type="button" className="drv-search__x" onClick={() => setSearch('')} title="Clear">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
               </svg>
-              List
             </button>
-            <button
-              onClick={() => changeViewMode('grid')}
-              className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold transition-colors ${viewMode === 'grid' ? 'bg-text-primary text-white' : 'text-text-muted hover:text-text-primary'}`}
-              title="Grid view"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
-              </svg>
-              Grid
-            </button>
-          </div>
-          <button
-            onClick={() => load(currentFolderId, { refresh: true })}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-border bg-bg text-text-muted hover:text-text-primary hover:border-text-muted transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            title="Bypass cache and refetch from Google Drive"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
-            </svg>
-            Refresh
-          </button>
-          <a
-            href={`https://drive.google.com/drive/folders/${currentFolderId}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs font-semibold text-wcs-red hover:underline"
-          >
-            Open in Drive ↗
-          </a>
-        </div>
-      </div>
-
-      {!loading && !error && (files.length > 0 || isSearching) && (
-        <div className="bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-3 mb-4 flex items-center gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-[200px]">
-            {searchLoading ? (
-              <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none w-4 h-4 border-2 border-wcs-red border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none">
-                <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607Z" />
-              </svg>
-            )}
-            <input
-              type="text"
-              value={search}
-              onChange={e => {
-                setSearch(e.target.value)
-                if (e.target.value.trim().length >= 2) setSearchLoading(true)
-              }}
-              placeholder={`Search across "${root.name}"...`}
-              className="w-full pl-9 pr-9 py-1.5 rounded-lg border border-border bg-bg text-text-primary text-sm focus:outline-none focus:ring-2 focus:ring-wcs-red"
-            />
-            {search && (
-              <button
-                onClick={() => setSearch('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
-                title="Clear"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" />
-                </svg>
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-text-muted">Sort:</span>
-            <select
-              value={`${sortBy}-${sortDir}`}
-              onChange={e => { const [b, d] = e.target.value.split('-'); setSortBy(b); setSortDir(d) }}
-              className="px-2.5 py-1 rounded-lg border border-border bg-bg text-text-primary text-xs focus:outline-none focus:ring-2 focus:ring-wcs-red"
-            >
-              <option value="name-asc">Name A→Z</option>
-              <option value="name-desc">Name Z→A</option>
-              <option value="modified-desc">Newest first</option>
-              <option value="modified-asc">Oldest first</option>
-              <option value="size-desc">Largest</option>
-              <option value="size-asc">Smallest</option>
-            </select>
-          </div>
-        </div>
-      )}
-
-      {loading ? (
-        <p className="loading-card mx-auto block my-6">Loading...</p>
-      ) : error ? (
-        <div className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700">
-          {error}
-          {error.toLowerCase().includes('insufficient') && (
-            <p className="mt-2 text-xs">
-              The Google account connected to the portal needs the Drive scope. Open
-              <code className="bg-white px-1 mx-1 rounded">/google-business/authorize</code>
-              on the auth API to reconnect with the new scope.
-            </p>
           )}
         </div>
-      ) : isSearching && searchLoading ? (
-        <p className="loading-card mx-auto block my-6">Searching across {root.name}...</p>
-      ) : isSearching && searchError ? (
-        <p className="text-wcs-red text-sm py-4 text-center">{searchError}</p>
-      ) : !isSearching && files.length === 0 ? (
-        <p className="empty-card mx-auto block my-6">This folder is empty.</p>
-      ) : visibleFiles.length === 0 ? (
-        <p className="empty-card mx-auto block my-6">{isSearching ? 'No matches.' : 'No files match your filter.'}</p>
-      ) : viewMode === 'grid' ? (
-        <>
-          {isSearching && <p className="text-xs text-text-muted mb-2">{visibleFiles.length} match{visibleFiles.length === 1 ? '' : 'es'} across all folders</p>}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-            {visibleFiles.map(file => (
-              <GridTile key={file.id} file={file} onClick={() => openItem(file)} showLocation={isSearching} />
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          {isSearching && <p className="text-xs text-text-muted mb-2">{visibleFiles.length} match{visibleFiles.length === 1 ? '' : 'es'} across all folders</p>}
-          <div className="bg-surface border border-border rounded-xl overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-bg">
-                <tr>
-                  <SortableTh label="Name" col="name" sortBy={sortBy} sortDir={sortDir} onClick={() => toggleSort('name')} />
-                  {isSearching && <th className="text-left px-4 py-2 text-xs font-semibold text-text-muted uppercase tracking-wide w-40">In Folder</th>}
-                  <SortableTh label="Modified" col="modified" sortBy={sortBy} sortDir={sortDir} onClick={() => toggleSort('modified')} align="right" width="w-32" />
-                  <SortableTh label="Size" col="size" sortBy={sortBy} sortDir={sortDir} onClick={() => toggleSort('size')} align="right" width="w-24" />
-                </tr>
-              </thead>
-              <tbody>
-                {visibleFiles.map(file => (
-                  <tr
-                    key={file.id}
-                    onClick={() => openItem(file)}
-                    className="border-t border-border hover:bg-bg cursor-pointer"
-                  >
-                    <td className="px-4 py-2 flex items-center gap-3">
-                      {fileIcon(file.mimeType)}
-                      <span className="font-medium text-text-primary truncate">{file.name}</span>
-                      {getEditUrl(file) && <EditableBadge />}
-                    </td>
-                    {isSearching && <td className="px-4 py-2 text-xs text-text-muted truncate">{file.parent_name || ''}</td>}
-                    <td className="px-4 py-2 text-right text-xs text-text-muted">{fmtDate(file.modifiedTime)}</td>
-                    <td className="px-4 py-2 text-right text-xs text-text-muted">{file.mimeType === FOLDER_MIME ? '—' : fmtSize(file.size)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
-    </div>
+        <select className="tp-input" title="Sort" value={`${sortBy}-${sortDir}`}
+          onChange={e => { const [b, d] = e.target.value.split('-'); setSortBy(b); setSortDir(d) }}>
+          <option value="name-asc">Name A→Z</option>
+          <option value="name-desc">Name Z→A</option>
+          <option value="modified-desc">Newest first</option>
+          <option value="modified-asc">Oldest first</option>
+          <option value="size-desc">Largest</option>
+          <option value="size-asc">Smallest</option>
+        </select>
+        <div className="tp-seg" role="group" aria-label="View">
+          <button type="button" className={viewMode === 'list' ? 'is-on' : ''} onClick={() => changeViewMode('list')} title="List view">☰ List</button>
+          <button type="button" className={viewMode === 'grid' ? 'is-on' : ''} onClick={() => changeViewMode('grid')} title="Grid view">▦ Grid</button>
+        </div>
+        <button type="button" className="tp-btn" onClick={() => load(currentFolderId, { refresh: true })} disabled={loading}
+          title="Bypass cache and refetch from Google Drive">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+          Refresh
+        </button>
+        <a href={`https://drive.google.com/drive/folders/${currentFolderId}`} target="_blank" rel="noopener noreferrer" className="tp-btn">Open in Drive ↗</a>
+      </>}>
+      <div className="drv-layout">
+        <FolderTree roots={roots} activeRootId={root.id} path={path} onPickRoot={onPickRoot} onNavigate={navigateTo} />
+        <div className="drv-main">
+          {loading ? (
+            <p className="loading-card mx-auto block my-6">Loading...</p>
+          ) : error ? (
+            <div className="tp-card drv-err">
+              {error}
+              {error.toLowerCase().includes('insufficient') && (
+                <p className="mt-2 text-xs">
+                  The Google account connected to the portal needs the Drive scope. Open
+                  <code className="mx-1">/google-business/authorize</code>
+                  on the auth API to reconnect with the new scope.
+                </p>
+              )}
+            </div>
+          ) : isSearching && searchLoading ? (
+            <p className="loading-card mx-auto block my-6">Searching across {root.name}...</p>
+          ) : isSearching && searchError ? (
+            <p className="text-wcs-red text-sm py-4 text-center">{searchError}</p>
+          ) : !isSearching && files.length === 0 ? (
+            <div className="tp-card tp-empty">This folder is empty.</div>
+          ) : visibleFiles.length === 0 ? (
+            <div className="tp-card tp-empty">{isSearching ? 'No matches.' : 'No files match your filter.'}</div>
+          ) : (
+            <>
+              {!isSearching && recentFiles.length > 0 && (
+                <>
+                  <div className="tp-lab">Recent</div>
+                  <div className="drv-recent">
+                    {recentFiles.map(file => (
+                      <Tile key={file.id} file={file} onClick={() => openItem(file)} sub={fmtDate(file.modifiedTime)} />
+                    ))}
+                  </div>
+                </>
+              )}
+              {matchNote}
+              {viewMode === 'grid' ? (
+                <div className="drv-grid">
+                  {visibleFiles.map(file => (
+                    <Tile key={file.id} square file={file} onClick={() => openItem(file)}
+                      sub={isSearching && file.parent_name
+                        ? `in ${file.parent_name}`
+                        : file.mimeType === FOLDER_MIME ? 'Folder' : fmtSize(file.size) || fmtDate(file.modifiedTime)} />
+                  ))}
+                </div>
+              ) : (
+                <div className="tp-card overflow-hidden">
+                  <table className="tp-table drv-table">
+                    <thead>
+                      <tr>
+                        <th className="is-sort" onClick={() => toggleSort('name')}>Name{arrow('name')}</th>
+                        {isSearching && <th style={{ width: 180 }}>In folder</th>}
+                        <th className="is-sort" style={{ width: 140 }} onClick={() => toggleSort('modified')}>Modified{arrow('modified')}</th>
+                        <th className="is-sort n" style={{ width: 110 }} onClick={() => toggleSort('size')}>Size{arrow('size')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleFiles.map(file => (
+                        <tr key={file.id} className="is-click" onClick={() => openItem(file)}>
+                          <td>
+                            <div className="drv-name">
+                              <FileBadge file={file} />
+                              <b title={file.name}>{file.name}</b>
+                              {getEditUrl(file) && <EditableBadge />}
+                            </div>
+                          </td>
+                          {isSearching && <td className="m truncate">{file.parent_name || ''}</td>}
+                          <td className="m">{fmtDate(file.modifiedTime)}</td>
+                          <td className="m n">{file.mimeType === FOLDER_MIME ? '—' : fmtSize(file.size)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </ToolPage>
   )
 }
 
@@ -693,77 +616,28 @@ function PrintButton({ file }) {
   }
 
   return (
-    <button
-      onClick={handlePrint}
-      disabled={printing}
-      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border bg-bg text-text-primary hover:bg-surface transition-colors disabled:opacity-60"
-      title="Open browser print dialog"
-    >
-      {printing ? (
-        <span className="w-3.5 h-3.5 border-2 border-text-primary border-t-transparent rounded-full animate-spin" />
-      ) : (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z" />
-        </svg>
-      )}
+    <button type="button" onClick={handlePrint} disabled={printing} className="tp-btn" title="Open browser print dialog">
+      {printing && <span className="w-3.5 h-3.5 border-2 border-text-primary border-t-transparent rounded-full animate-spin" />}
       {printing ? 'Loading...' : 'Print'}
     </button>
   )
 }
 
-function SortableTh({ label, col, sortBy, sortDir, onClick, align = 'left', width = '' }) {
-  const active = sortBy === col
-  const arrow = active ? (sortDir === 'asc' ? '↑' : '↓') : ''
-  return (
-    <th className={`px-4 py-2 text-xs font-semibold text-text-muted uppercase tracking-wide cursor-pointer hover:text-text-primary select-none ${width} ${align === 'right' ? 'text-right' : 'text-left'}`} onClick={onClick}>
-      {label} {arrow && <span className="text-wcs-red">{arrow}</span>}
-    </th>
-  )
-}
-
-function GridTile({ file, onClick, showLocation }) {
+// Card tile used for the Recent row and the grid view. thumbnailLink from the
+// Drive API is small by default; request a bigger one via the size suffix.
+function Tile({ file, onClick, sub, square = false }) {
   const isFolder = file.mimeType === FOLDER_MIME
-  // thumbnailLink from Drive API contains a sized thumbnail. Default size is small;
-  // we can request a bigger one by replacing the size suffix.
-  const thumb = file.thumbnailLink ? file.thumbnailLink.replace(/=s\d+$/, '=s400') : null
-
+  const thumb = !isFolder && file.thumbnailLink ? file.thumbnailLink.replace(/=s\d+$/, '=s400') : null
   return (
-    <button
-      onClick={onClick}
-      className="group flex flex-col bg-surface border border-border rounded-xl overflow-hidden cursor-pointer transition-all duration-200 hover:-translate-y-[1px] hover:shadow-[0_8px_32px_rgba(0,0,0,0.12)] text-left"
-    >
-      <div className="aspect-square bg-bg flex items-center justify-center overflow-hidden">
-        {isFolder ? (
-          <svg viewBox="0 0 24 24" fill="currentColor" className="w-16 h-16 text-amber-500">
-            <path d="M19.5 21a3 3 0 0 0 3-3v-7.5A3 3 0 0 0 19.5 7.5h-7.875a1.125 1.125 0 0 1-.9-.45l-1.05-1.4a3 3 0 0 0-2.4-1.2H4.5a3 3 0 0 0-3 3v10.5a3 3 0 0 0 3 3h15Z" />
-          </svg>
-        ) : thumb ? (
-          <img
-            src={thumb}
-            alt={file.name}
-            className="w-full h-full object-cover"
-            referrerPolicy="no-referrer"
-            loading="lazy"
-            onError={(e) => { e.target.style.display = 'none' }}
-          />
-        ) : (
-          <div className="scale-[2]">{fileIcon(file.mimeType)}</div>
-        )}
+    <button type="button" onClick={onClick} className={`tp-card drv-tile${square ? ' drv-tile--sq' : ''}`}>
+      <div className="drv-tile__th">
+        {thumb ? (
+          <img src={thumb} alt={file.name} referrerPolicy="no-referrer" loading="lazy"
+            onError={(e) => { e.target.style.display = 'none' }} />
+        ) : <FileBadge file={file} />}
       </div>
-      <div className="p-2.5 flex items-center gap-2 min-w-0">
-        <div className="shrink-0">{fileIcon(file.mimeType)}</div>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-text-primary truncate flex items-center gap-1.5" title={file.name}>
-            <span className="truncate">{file.name}</span>
-            {getEditUrl(file) && <EditableBadge />}
-          </p>
-          <p className="text-[10px] text-text-muted truncate">
-            {showLocation && file.parent_name
-              ? `in ${file.parent_name}`
-              : isFolder ? 'Folder' : fmtSize(file.size) || fmtDate(file.modifiedTime)}
-          </p>
-        </div>
-      </div>
+      <b title={file.name}><span>{file.name}</span>{getEditUrl(file) && <EditableBadge />}</b>
+      {sub && <span className="drv-sub truncate">{sub}</span>}
     </button>
   )
 }
