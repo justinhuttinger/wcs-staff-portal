@@ -2,7 +2,8 @@ import { Fragment, useEffect, useState } from 'react'
 import Icon from '../shell/icons'
 import UserMenu from '../UserMenu'
 import InstanceSwitcher from '../InstanceSwitcher'
-import AdsManagerView from '../AdsManagerView'
+import InstancePicker from '../InstancePicker'
+import { availableInstances } from '../../config/instances'
 import MarketingNeeds from '../MarketingNeeds'
 import ProjectsView from '../projects/ProjectsView'
 import MarketingOverview from './MarketingOverview'
@@ -15,7 +16,7 @@ import MetaAdsManager from './MetaAdsManager'
 import EmailMarketing from './EmailMarketing'
 import MarketingAdmin, { ADMIN_KEYS } from './MarketingAdmin'
 import { REPORT_KEYS } from './MarketingReporting'
-import { PageHeader, Tabs, useHubMeta, btnPrimary, btnGhost } from './ui'
+import { PageHeader, useHubMeta } from './ui'
 import { logEvent } from '../../lib/audit'
 
 // The Marketing instance: the same shell as the Operations portal (dark left
@@ -27,7 +28,7 @@ import { logEvent } from '../../lib/audit'
 // link (a tab inside the page) without a menu line of their own.
 const SECTIONS = [
   { key: 'home', label: 'Overview', icon: 'home' },
-  { key: 'ads', label: 'Ads Manager', icon: 'mega', subs: [{ key: 'ads/meta', label: 'Meta' }, { key: 'ads/google', label: 'Google' }], hidden: ['ads/meta-build'] },
+  { key: 'ads', label: 'Ads Manager', icon: 'target', subs: [{ key: 'ads/meta', label: 'Meta' }, { key: 'ads/google', label: 'Google' }], hidden: ['ads/meta-build'] },
   // Reporting opens its own report sidebar, like Operations reporting.
   { key: 'reporting', label: 'Reporting', icon: 'reporting', hidden: REPORT_KEYS },
   { key: 'budget', label: 'Budget', icon: 'cash' },
@@ -40,7 +41,6 @@ const SECTIONS = [
 // Marketing Admin opens from the Admin button in the top bar, like ops Admin.
 const ADMIN = { key: 'admin', label: 'Marketing Admin' }
 const ALL_KEYS = [...SECTIONS.flatMap(s => [s.key, ...(s.subs || []).map(x => x.key), ...(s.hidden || [])]), ...ADMIN_KEYS]
-const ADS_TABS = [{ key: 'ads/meta', label: 'Meta (Facebook & Instagram)' }, { key: 'ads/google', label: 'Google Ads' }]
 
 function readSection() {
   const m = window.location.hash.match(/^#m\/([\w/-]+)/)
@@ -50,6 +50,7 @@ function readSection() {
 export default function MarketingInstance({ user, onSwitchInstance, onSignOut, onProfile }) {
   const [section, setSection] = useState(readSection)
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('wcs-nav-collapsed') === '1' } catch { return false } })
+  const [picking, setPicking] = useState(false)
   const meta = useHubMeta()
 
   useEffect(() => {
@@ -122,9 +123,12 @@ export default function MarketingInstance({ user, onSwitchInstance, onSignOut, o
           {sub && <><span className="shell-crumbs__sep" aria-hidden="true">›</span><span aria-current="page">{sub.label}</span></>}
         </nav>
         <div className="shell-top__right">
+          <div className="hidden md:block"><InstanceSwitcher staff={user?.staff} current="marketing" onChange={onSwitchInstance} /></div>
           <button type="button" onClick={() => go('admin')} className="shell-btn" aria-current={top === 'admin' ? 'page' : undefined}>Admin</button>
-          <InstanceSwitcher staff={user?.staff} current="marketing" onChange={onSwitchInstance} />
-          <UserMenu name={user?.staff?.display_name || user?.staff?.email} variant="press" onProfile={onProfile} onSignOut={onSignOut} />
+          <UserMenu name={user?.staff?.display_name || user?.staff?.email} variant="press" onProfile={onProfile} onSignOut={onSignOut}
+            onSwitchPortal={availableInstances(user?.staff).length > 1 ? () => setPicking(true) : undefined} />
+          {picking && <InstancePicker staff={user?.staff} current="marketing" onClose={() => setPicking(false)}
+            onPick={(k) => { setPicking(false); onSwitchInstance(k) }} onSignOut={onSignOut} />}
         </div>
       </header>
 
@@ -132,18 +136,9 @@ export default function MarketingInstance({ user, onSwitchInstance, onSignOut, o
         {section === 'home' && <MarketingOverview go={go} userName={user?.staff?.first_name || (user?.staff?.display_name || '').split(' ')[0]} />}
         {top === 'ads' && (
           <>
-            {section === 'ads/meta-build' ? (
-              <PageHeader title="Create a Meta campaign" sub="Build and launch a new campaign, ad set and ad">
-                <button type="button" className={btnGhost} onClick={() => go('ads/meta')}>← Back to Meta Ads Manager</button>
-              </PageHeader>
-            ) : (
-              <PageHeader title="Ads Manager" sub="Run Meta and Google from one place">
-                {section === 'ads/meta' && <button type="button" className={btnPrimary} onClick={() => go('ads/meta-build')}>+ Create campaign</button>}
-                <Tabs value={section} onChange={go} tabs={ADS_TABS} />
-              </PageHeader>
-            )}
-            {section === 'ads/meta' && <MetaAdsManager />}
-            {section === 'ads/meta-build' && <div className="marketing-embed"><AdsManagerView onBack={() => go('ads/meta')} /></div>}
+            <PageHeader title={section === 'ads/google' ? 'Google Ads' : 'Meta Ads'}
+              sub={section === 'ads/google' ? 'Campaigns, ad groups, keywords and budgets' : 'Facebook and Instagram: results, edits and new campaigns in one place'} />
+            {(section === 'ads/meta' || section === 'ads/meta-build') && <MetaAdsManager />}
             {section === 'ads/google' && <GoogleAdsView meta={meta} />}
           </>
         )}

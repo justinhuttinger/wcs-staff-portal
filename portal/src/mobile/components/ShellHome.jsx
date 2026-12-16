@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import InstancePicker, { openInstance } from '../../components/InstancePicker'
+import { availableInstances } from '../../config/instances'
 import { useTodayBoard, greeting, timeLabel, ordinal } from '../../lib/useTodayBoard'
 
 // Phone Home for the top-nav themes (Press and Athletic): the shift first,
@@ -14,6 +17,7 @@ function initials(name) {
 
 export default function ShellHome({ theme, user, tiles, navigate, onLogout, showLeaderboard }) {
   const staff = user?.staff || {}
+  const [picking, setPicking] = useState(false)
   const locations = staff.locations || []
   const primary = locations.find(l => l.is_primary) || locations[0] || {}
   const location = primary.name || ''
@@ -42,9 +46,11 @@ export default function ShellHome({ theme, user, tiles, navigate, onLogout, show
 
   return (
     <div className="mh">
+      {picking && <InstancePicker staff={staff} current="ops" onClose={() => setPicking(false)} onPick={openInstance} onSignOut={onLogout} />}
       <header className="mh-top">
         <span className="mh-eyebrow">{dateLine}{location ? ` · ${location}` : ''}</span>
-        <button type="button" className="mh-avatar" onClick={onLogout} aria-label="Log out" title="Log out">
+        <button type="button" className="mh-avatar" onClick={() => (availableInstances(staff).length > 1 ? setPicking(true) : onLogout())}
+          aria-label={availableInstances(staff).length > 1 ? 'Account' : 'Log out'} title={availableInstances(staff).length > 1 ? 'Switch portal or sign out' : 'Log out'}>
           {initials(staff.display_name || staff.first_name)}
         </button>
       </header>

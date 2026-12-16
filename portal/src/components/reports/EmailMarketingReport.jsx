@@ -28,7 +28,7 @@ const SOURCE_LABELS = {
   'email-campaigns': 'Campaign',
   'workflow-campaigns': 'Workflow',
 }
-function sourceLabel(s) {
+export function sourceLabel(s) {
   return SOURCE_LABELS[s] || s || '—'
 }
 
@@ -67,7 +67,7 @@ function StatCard({ label, value, sub }) {
 // Evergreen workflow emails. GHL only reports lifetime totals per workflow, so
 // these figures come from diffing daily snapshots; a row with no snapshot from
 // before the range shows its lifetime total, labelled as such.
-function AutomationsTable({ data }) {
+export function AutomationsTable({ data }) {
   const rows = data?.automations || []
   if (!rows.length) return null
   const anyLifetime = rows.some(r => r.is_lifetime)

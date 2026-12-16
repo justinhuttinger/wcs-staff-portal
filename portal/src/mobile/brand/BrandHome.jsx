@@ -6,6 +6,8 @@ import { toolGlyph } from '../../lib/toolGlyphs'
 import useHomeClubs from '../../lib/useHomeClubs'
 import ClubSwitch from '../../components/home/ClubSwitch'
 import DayStrip from '../../components/home/DayStrip'
+import InstancePicker, { openInstance } from '../../components/InstancePicker'
+import { availableInstances } from '../../config/instances'
 
 // The WCS theme's phone Home, laid out like the member app's: logo and an
 // account menu up top, a welcome over the name, six of today's numbers (each
@@ -15,8 +17,10 @@ function initials(name) {
   return (name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('')
 }
 
-function AccountMenu({ staff, location, onLogout, navigate }) {
+function AccountMenu({ staff, location, onLogout }) {
   const [open, setOpen] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const canSwitch = availableInstances(staff).length > 1
   const ref = useRef(null)
   useEffect(() => {
     if (!open) return
@@ -45,14 +49,17 @@ function AccountMenu({ staff, location, onLogout, navigate }) {
             <span className="b-menu__name">{name}</span>
             <span className="b-menu__meta">{[staff.role && staff.role.replace('_', ' '), location].filter(Boolean).join(' · ')}</span>
           </div>
-          <button type="button" role="menuitem" className="b-menu__item" onClick={() => { setOpen(false); navigate('leaderboard') }}>
-            Leaderboard
-          </button>
+          {canSwitch && (
+            <button type="button" role="menuitem" className="b-menu__item" onClick={() => { setOpen(false); setPicking(true) }}>
+              Switch portal
+            </button>
+          )}
           <button type="button" role="menuitem" className="b-menu__item b-menu__item--danger" onClick={() => { setOpen(false); onLogout() }}>
             Sign out
           </button>
         </div>
       )}
+      {picking && <InstancePicker staff={staff} current="ops" onClose={() => setPicking(false)} onPick={openInstance} />}
     </div>
   )
 }
@@ -116,7 +123,7 @@ export default function BrandHome({ user, tiles, navigate, onLogout, showLeaderb
     <div className="b-home">
       <header className="b-home__bar">
         <img className="b-home__logo" src="/wcs-logo.png" alt="West Coast Strength" />
-        <AccountMenu staff={staff} location={location} onLogout={onLogout} navigate={navigate} />
+        <AccountMenu staff={staff} location={location} onLogout={onLogout} />
       </header>
 
       <div className="b-home__head">

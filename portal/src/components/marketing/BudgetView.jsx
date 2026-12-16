@@ -4,6 +4,8 @@ import {
   PageHeader, Stat, ErrorNote, Tabs, PaceBar, Modal, Field, BarList,
   inputCls, btnPrimary, btnGhost, cardCls, fmtMoney, useHubMeta, clubName, ymd,
 } from './ui'
+import { DonutChart, PaceChart } from './charts'
+import { PALETTE, OTHER_COLOR } from '../analytics/chartPalette'
 
 const SOURCE_LABEL = { manual: 'Entered', csv: 'Imported', meta: 'Meta (auto)', google: 'Google (auto)' }
 
@@ -47,7 +49,6 @@ export default function BudgetView({ go }) {
           <input type="month" className={`${inputCls} !w-auto !py-1.5 text-xs`} value={month} onChange={e => e.target.value && setMonth(e.target.value)} aria-label="Month" />
           <button type="button" className={btnGhost} aria-label="Next month" onClick={() => setMonth(m => shiftMonth(m, 1))}>›</button>
         </div>
-        {go && <button type="button" className={btnGhost} onClick={() => go('admin/plan')}>Set monthly budget</button>}
         <button type="button" className={btnGhost} onClick={() => setImporting(true)}>Import CSV</button>
         <button type="button" className={btnPrimary} onClick={() => setEditing({})}>+ Log payment</button>
       </PageHeader>
@@ -78,7 +79,15 @@ export default function BudgetView({ go }) {
       </div>
 
       {!data && !error && <p className="text-sm text-text-muted">Loading…</p>}
-      {data && tab === 'overview' && <Overview data={data} meta={meta} />}
+      {data && tab === 'overview' && (
+        <div className="space-y-4">
+          <div className="grid lg:grid-cols-5 gap-4">
+            <div className="lg:col-span-3"><PacePanel range={range} month={month} /></div>
+            <div className="lg:col-span-2"><SpendMix data={data} meta={meta} /></div>
+          </div>
+          <Overview data={data} meta={meta} />
+        </div>
+      )}
       {data && tab === 'payments' && <Payments data={data} meta={meta} onEdit={setEditing} onChanged={load} />}
       {data && tab === 'ads' && <AdSpend data={data} meta={meta} />}
 
@@ -86,6 +95,110 @@ export default function BudgetView({ go }) {
       {importing && <ImportModal meta={meta} onClose={() => setImporting(false)} onSaved={() => { setImporting(false); load() }} />}
     </div>
   )
+}
+
+// ---------- Pace ----------
+
+const PACE_STATUS = {
+  over: { label: 'Over pace', cls: 'bg-red-50 text-wcs-red border-red-200' },
+  under: { label: 'Under pace', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  on_track: { label: 'On track', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
+  no_budget: { label: 'No plan set', cls: 'bg-bg text-text-muted border-border' },
+}
+
+// Spent by day N, the daily run rate, and where that rate lands the month.
+function PacePanel({ range, month }) {
+  const [p, setP] = useState(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let live = true
+    setP(null); setError('')
+    marketingHub.budgetPace({ start: range.start, end: range.end })
+      .then(r => { if (live) setP(r) }).catch(e => { if (live) setError(e.message) })
+    return () => { live = false }
+  }, [range.start, range.end])
+  const st = p ? PACE_STATUS[p.status] : null
+  const past = p && p.days_left === 0
+  const future = p && p.days_elapsed === 0
+  return (
+    <div className={`${cardCls} p-4 h-full`}>
+      <div className="flex items-center gap-2 mb-1 flex-wrap">
+        <h3 className="text-sm font-bold text-text-primary">Pace</h3>
+        {st && <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${st.cls}`}>{st.label}</span>}
+      </div>
+      <ErrorNote error={error} />
+      {!p && !error && <p className="text-sm text-text-muted">Loading…</p>}
+      {p && (
+        <>
+          <p className="text-sm text-text-primary mb-3">
+            {future ? <>This month hasn't started. The plan is <b>{fmtMoney(p.budget)}</b>, about <b>{fmtMoney(p.budget / p.days_total)}</b> a day.</>
+              : past ? <>Spent <b>{fmtMoney(p.spent)}</b> over {p.days_total} days, <b>{fmtMoney(p.per_day)}</b> a day{p.budget ? <> against a plan of <b>{fmtMoney(p.budget)}</b> ({p.spent > p.budget ? `${fmtMoney(p.spent - p.budget)} over` : `${fmtMoney(p.budget - p.spent)} under`})</> : null}.</>
+              : <>Spent <b>{fmtMoney(p.spent)}</b> by day {p.days_elapsed} of {p.days_total}, <b>{fmtMoney(p.per_day)}</b> a day. At that pace {monthShort(month)} ends at <b>{fmtMoney(p.projected)}</b>
+                {p.budget ? <>, {p.projected_vs_budget > 0 ? <b className="text-wcs-red">{fmtMoney(p.projected_vs_budget)} over</b> : <b className="text-emerald-700">{fmtMoney(-p.projected_vs_budget)} under</b>} the {fmtMoney(p.budget)} plan.</> : '.'}</>}
+          </p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+            <MiniStat label="Spent" value={fmtMoney(p.spent)} sub={p.plan_to_date != null && !future ? `plan to date ${fmtMoney(p.plan_to_date)}` : null} />
+            <MiniStat label="Per day" value={fmtMoney(p.per_day)} sub={p.budget ? `plan ${fmtMoney(p.budget / p.days_total)}/day` : null} />
+            <MiniStat label="Projected" value={fmtMoney(p.projected)} sub={p.budget ? `${Math.round(p.projected / p.budget * 100)}% of plan` : null} />
+            <MiniStat label="To stay on plan" value={p.needed_per_day != null ? `${fmtMoney(p.needed_per_day)}/day` : '—'} sub={p.budget && !past ? `${fmtMoney(Math.max(0, p.remaining))} left, ${p.days_left} days` : null} />
+          </div>
+          <PaceChart series={p.series} projected={p.projected} budget={p.budget} format={(n) => fmtMoney(n)} />
+          <p className="text-[11px] text-text-muted mt-2">Meta and Google spend by day, plus payments on the day they were paid. A monthly retainer logged on the 1st makes the start of the month look steep.</p>
+          {p.warnings?.map((w, i) => <p key={i} className="text-[11px] text-amber-700 mt-1">{w}</p>)}
+        </>
+      )}
+    </div>
+  )
+}
+
+function MiniStat({ label, value, sub }) {
+  return (
+    <div className="rounded-lg border border-border px-2.5 py-2">
+      <div className="text-[10px] uppercase tracking-[0.6px] text-text-muted font-semibold">{label}</div>
+      <div className="text-sm font-bold tabular-nums text-text-primary">{value}</div>
+      {sub && <div className="text-[10px] text-text-muted">{sub}</div>}
+    </div>
+  )
+}
+const monthShort = (m) => new Date(m + '-15T12:00:00').toLocaleDateString('en-US', { month: 'long' })
+
+// What the month's money went on, by category. Colours follow the category's
+// place in the category list (Admin → Budget categories), never its size, so a
+// category is the same colour every month. Past eight, the rest fold into Other.
+function SpendMix({ data, meta }) {
+  const [by, setBy] = useState('category')
+  const s = data.summary
+  const parts = useMemo(() => {
+    if (by === 'club') {
+      const clubs = ['all', ...(meta?.clubs || []).map(c => c.slug)]
+      const rows = clubs.map(c => ({ key: c, label: c === 'all' ? 'Corporate' : clubName(meta, c), value: s.byClub[c]?.actual || 0 }))
+      return fold(rows)
+    }
+    const order = [...new Set([...(meta?.categories || []), ...Object.keys(s.byCategory)])]
+    return fold(order.map(c => ({ key: c, label: c, value: s.byCategory[c]?.actual || 0 })))
+  }, [by, s, meta])
+  return (
+    <div className={`${cardCls} p-4 h-full`}>
+      <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+        <h3 className="text-sm font-bold text-text-primary">Where it went</h3>
+        <Tabs value={by} onChange={setBy} tabs={[{ key: 'category', label: 'Category' }, { key: 'club', label: 'Club' }]} />
+      </div>
+      <DonutChart parts={parts} format={(n) => fmtMoney(n)} centerLabel="Spent" size={160} />
+    </div>
+  )
+}
+// Colour = the entry's place in the full, stable list (first eight slots);
+// anything past the eighth folds into Other.
+function fold(rows) {
+  const out = []
+  let other = 0, otherN = 0
+  rows.forEach((r, i) => {
+    if (!(r.value > 0)) return
+    if (i < PALETTE.length) out.push({ ...r, color: PALETTE[i] })
+    else { other += r.value; otherN++ }
+  })
+  if (otherN) out.push({ key: '__other', label: `Other (${otherN})`, value: other, color: OTHER_COLOR })
+  return out
 }
 
 // ---------- Budget vs actual ----------
@@ -434,22 +547,16 @@ function PlanEditor({ data, meta, onSaved }) {
     setSaving(true)
     try { await marketingHub.saveBudgetLines(lines); setMsg('Saved'); onSaved() } catch (e) { setMsg(e.message) } finally { setSaving(false) }
   }
-  async function copyForward() {
-    const [y, m] = month.split('-').map(Number)
-    const to = []
-    for (let i = m + 1; i <= 12; i++) to.push(`${y}-${String(i).padStart(2, '0')}`)
-    if (!to.length) return setMsg('Nothing left in the year to copy into')
-    if (!confirm(`Copy this month's saved plan into ${to.length} later month(s) of ${y}? Existing plan lines there are replaced.`)) return
-    try { const r = await marketingHub.copyBudget(month, to); setMsg(`Copied ${r.copied} lines`); onSaved() } catch (e) { setMsg(e.message) }
-  }
-
+  const [copying, setCopying] = useState(false)
+  const dirty = Object.keys(cells).length > 0
   return (
     <div className={`${cardCls} p-4 overflow-x-auto`}>
       <div className="flex items-center gap-2 flex-wrap mb-3">
         <input type="month" className={`${inputCls} !w-auto`} value={month} onChange={e => setMonth(e.target.value)} />
         <span className="text-sm text-text-muted">Plan total <b className="text-text-primary">{fmtMoney(grand)}</b></span>
         <span className="ml-auto text-xs text-text-muted">{msg}</span>
-        <button type="button" className={btnGhost} onClick={copyForward}>Copy to rest of year</button>
+        <button type="button" className={btnGhost} disabled={dirty} title={dirty ? 'Save this month first' : ''}
+          onClick={() => setCopying(true)}>Copy to months…</button>
         <button type="button" className={btnPrimary} disabled={saving || !Object.keys(cells).length} onClick={save}>{saving ? 'Saving…' : 'Save plan'}</button>
       </div>
       <table className="text-xs min-w-full">
@@ -479,7 +586,61 @@ function PlanEditor({ data, meta, onSaved }) {
           ))}
         </tbody>
       </table>
+      {copying && <CopyMonthsModal from={month} onClose={() => setCopying(false)}
+        onDone={(n) => { setCopying(false); setMsg(`Copied ${n} lines`); onSaved() }} />}
     </div>
+  )
+}
+
+// Pick which months get this month's saved plan. Shows this year and next.
+function CopyMonthsModal({ from, onClose, onDone }) {
+  const y = Number(from.slice(0, 4))
+  const years = [y, y + 1]
+  const [picked, setPicked] = useState(() => new Set())
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const key = (yr, i) => `${yr}-${String(i + 1).padStart(2, '0')}`
+  const toggle = (m) => setPicked(p => { const n = new Set(p); n.has(m) ? n.delete(m) : n.add(m); return n })
+  const setMany = (ms, on) => setPicked(p => { const n = new Set(p); ms.forEach(m => (on ? n.add(m) : n.delete(m))); return n })
+  const yearMonths = (yr) => Array.from({ length: 12 }, (_, i) => key(yr, i)).filter(m => m !== from)
+  async function go() {
+    const to = [...picked].sort()
+    if (!to.length) return
+    setBusy(true); setError('')
+    try { const r = await marketingHub.copyBudget(from, to); onDone(r.copied) } catch (e) { setError(e.message); setBusy(false) }
+  }
+  return (
+    <Modal title={`Copy ${monthLabel(from)}'s plan to…`} onClose={onClose}>
+      <p className="text-xs text-text-muted mb-3">Pick the months to fill with this month's saved plan. Plan lines already in those months, for the same category and club, are replaced.</p>
+      {years.map(yr => (
+        <div key={yr} className="mb-3">
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="text-sm font-bold text-text-primary">{yr}</span>
+            <button type="button" className="text-[11px] text-wcs-red hover:underline" onClick={() => setMany(yearMonths(yr).filter(m => m > from), true)}>All after {monthShort(from)}</button>
+            <button type="button" className="text-[11px] text-text-muted hover:underline" onClick={() => setMany(yearMonths(yr), true)}>Whole year</button>
+            <button type="button" className="text-[11px] text-text-muted hover:underline" onClick={() => setMany(yearMonths(yr), false)}>Clear</button>
+          </div>
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+            {Array.from({ length: 12 }, (_, i) => {
+              const m = key(yr, i)
+              const self = m === from
+              const on = picked.has(m)
+              return (
+                <button key={m} type="button" disabled={self} onClick={() => toggle(m)} aria-pressed={on}
+                  className={`px-2 py-1.5 rounded-lg border text-xs font-semibold ${self ? 'border-border text-text-muted opacity-50 cursor-not-allowed' : on ? 'border-wcs-red bg-wcs-red text-white' : 'border-border text-text-primary hover:border-wcs-red'}`}>
+                  {new Date(yr, i, 15).toLocaleDateString('en-US', { month: 'short' })}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+      <ErrorNote error={error} />
+      <div className="flex justify-end gap-2 mt-2">
+        <button type="button" className={btnGhost} onClick={onClose}>Cancel</button>
+        <button type="button" className={btnPrimary} disabled={busy || !picked.size} onClick={go}>{busy ? 'Copying…' : `Copy to ${picked.size} month${picked.size === 1 ? '' : 's'}`}</button>
+      </div>
+    </Modal>
   )
 }
 

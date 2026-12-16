@@ -17,7 +17,7 @@ import { initials } from '../lib/initials'
  * header's own stacking context can never rise above that sibling no matter
  * its own z-index. Portaling escapes the header's stacking context entirely.
  */
-export default function UserMenu({ name, onProfile, onSignOut, variant = 'plain' }) {
+export default function UserMenu({ name, onProfile, onSignOut, onSwitchPortal, variant = 'plain' }) {
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
   const panelRef = useRef(null)
@@ -123,6 +123,16 @@ export default function UserMenu({ name, onProfile, onSignOut, variant = 'plain'
           >
             Profile
           </button>
+          {onSwitchPortal && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => { setOpen(false); onSwitchPortal() }}
+              className="w-full text-left px-3 py-2 text-sm font-semibold text-text-primary hover:bg-bg transition-colors"
+            >
+              Switch portal
+            </button>
+          )}
           <button
             type="button"
             role="menuitem"

@@ -44,7 +44,8 @@ import ProjectsView from './components/projects/ProjectsView'
 // Marketing instance (owner-only) loads on first use, like Admin.
 const MarketingInstance = lazy(() => import('./components/marketing/MarketingInstance'))
 import InstanceSwitcher from './components/InstanceSwitcher'
-import { readInstance, saveInstance, canUseMarketingInstance } from './config/instances'
+import InstancePicker from './components/InstancePicker'
+import { readInstance, saveInstance, canUseMarketingInstance, availableInstances } from './config/instances'
 import { canUseProjects } from './config/projects'
 // Side effect: picks the GHL session out of #open/workflowTransfer?ghl=...
 // and wipes it from the address bar before anything else reads the hash.
@@ -163,6 +164,7 @@ export default function App() {
   const [showProfile, setShowProfile] = useState(false)
   // Which portal instance is showing: 'ops' (this shell) or 'marketing'.
   const [instance, setInstance] = useState(readInstance)
+  const [pickingInstance, setPickingInstance] = useState(false)
   const [savePrompt, setSavePrompt] = useState(null)
   const [locationOverride, setLocationOverride] = useState(() => localStorage.getItem('wcs_location_override') || '')
   // Press theme swaps the classic header for a persistent top nav (PortalNav).
@@ -752,6 +754,7 @@ export default function App() {
     )
   }
 
+  const canPickInstance = availableInstances(user?.staff).length > 1
   const isHome = !showAdmin && !showCalendar && !showTrainerAvail && !showGroupX && !showFacility && !showTill && !showCoaching && !showTraining && !showGhlScripts && !showTicketsBoard && !showHelpCenter && !showDrive && !showDriveHub && !showMediaLibrary && !showHR && !showCommunicationNotes && !showLeaderboard && !showReporting && !showMarketingTracker && !showEventCalendar && !showMemos && !showInventory && !showReceipts && !showForms && !showQuizzes && !showNps && !showAdsManager && !showWorkflowTransfer && !showHub && !showProjects && !showAnalytics && !showProfile
 
   function exitImpersonation() {
@@ -1021,6 +1024,7 @@ export default function App() {
           <div className="fixed inset-0 z-0 bg-black" style={{ opacity: bgPrefs.backgroundDim / 100 }} />
         </>
       )}
+      {pickingInstance && <InstancePicker staff={user?.staff} current="ops" onClose={() => setPickingInstance(false)} onPick={(k) => { setPickingInstance(false); switchInstance(k) }} onSignOut={handleLogout} />}
       {press ? (
         <PortalNav
           active={activeTab}
@@ -1042,7 +1046,9 @@ export default function App() {
           location={location}
           isAdmin={isAdmin}
           userRole={user?.staff?.role}
-          rightSlot={<><InstanceSwitcher staff={user?.staff} current="ops" onChange={switchInstance} /><WhatsNew user={user} bgImage={null} /></>}
+          onSwitchPortal={canPickInstance ? () => setPickingInstance(true) : undefined}
+          multiInstance={canPickInstance}
+          rightSlot={<><span className="hidden md:contents"><InstanceSwitcher staff={user?.staff} current="ops" onChange={switchInstance} /></span><WhatsNew user={user} bgImage={null} /></>}
           points={
             // Rank and points used to sit in the board's banner strip, which
             // Press drops. Same audience as that strip and as Quick Actions:
@@ -1078,7 +1084,7 @@ export default function App() {
           <h1 className={`text-2xl font-black tracking-[-0.5px] ${bgImage ? 'text-white' : 'text-text-primary'}`}>Portal</h1>
         </div>
         <div className="flex items-center gap-4">
-          <InstanceSwitcher staff={user?.staff} current="ops" onChange={switchInstance} variant={bgImage ? 'photo' : 'press'} />
+          <span className="hidden md:contents"><InstanceSwitcher staff={user?.staff} current="ops" onChange={switchInstance} variant={bgImage ? 'photo' : 'press'} /></span>
           <WhatsNew user={user} bgImage={bgImage} />
           {isAdmin && (
             <button
@@ -1098,6 +1104,7 @@ export default function App() {
             variant={bgImage ? 'photo' : 'plain'}
             onProfile={() => { window.location.hash = '#profile'; setShowProfile(true) }}
             onSignOut={handleLogout}
+            onSwitchPortal={canPickInstance ? () => setPickingInstance(true) : undefined}
           />
         </div>
       </header>

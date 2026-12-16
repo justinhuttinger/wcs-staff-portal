@@ -3,12 +3,13 @@
 // filters the ops reports use. The section lives in the hash (#m/reporting/<key>).
 import { useEffect, useMemo, useState } from 'react'
 import { marketingHub } from '../../lib/api'
-import MetaAdsView from '../MetaAdsView'
 import GoogleMarketingView from '../GoogleMarketingView'
 import LocationMultiSelect from '../LocationMultiSelect'
 import DateRangePicker from '../reports/DateRangePicker'
 import { LeadsReport, WebsiteLeadsReport, WebJoinsReport, VipReport } from './LeadsReports'
-import { SentEmailsReport, GhlEmailReport } from './EmailMarketing'
+import { EmailCampaignsReport } from './EmailMarketing'
+import MetaReport from './MetaReport'
+import ClarityReport from './ClarityReport'
 import { Overview as BudgetOverview } from './BudgetView'
 import { Stat, ErrorNote, BarList, PaceBar, cardCls, fmtMoney, fmtNum, useHubMeta, clubName, ymd } from './ui'
 
@@ -21,17 +22,17 @@ export const REPORT_GROUPS = [
     { key: 'website', label: 'Website leads', filters: true },
     { key: 'vip', label: 'VIP passes', filters: true },
     { key: 'webjoins', label: 'Web joins', filters: true },
+    { key: 'clarity', label: 'Website behavior (Clarity)', filters: 'dates' },
   ] },
   { title: 'Spend', reports: [
     { key: 'spend', label: 'Spend & results', filters: true },
     { key: 'budget', label: 'Budget vs actual', filters: true },
   ] },
   { title: 'Email', reports: [
-    { key: 'email', label: 'Portal emails', filters: true },
-    { key: 'ghl-email', label: 'GoHighLevel campaigns', filters: true },
+    { key: 'email', label: 'Email campaigns', filters: true },
   ] },
   { title: 'Channels', reports: [
-    { key: 'meta', label: 'Meta ads', filters: false },
+    { key: 'meta', label: 'Meta ads', filters: true },
     { key: 'google', label: 'Google Business & Analytics', filters: false },
   ] },
 ]
@@ -105,7 +106,7 @@ export default function MarketingReporting({ report, go }) {
         <div className="rpt-head relative z-20 bg-surface/95 backdrop-blur-sm rounded-xl border border-border p-5 mb-6">
           <div className={`flex items-center gap-3 ${active.filters ? 'mb-4' : ''}`}>
             <h2 className="text-xl font-bold text-text-primary">{active.label}</h2>
-            {active.filters && (
+            {active.filters && active.filters !== 'dates' && (
               <div className="ml-auto flex-shrink-0">
                 <LocationMultiSelect value={f.loc} onChange={(loc) => setF(p => ({ ...p, loc }))} options={options} />
               </div>
@@ -126,14 +127,9 @@ export default function MarketingReporting({ report, go }) {
         {active.key === 'webjoins' && <WebJoinsReport {...props} />}
         {active.key === 'spend' && <SpendReport {...props} />}
         {active.key === 'budget' && <BudgetReport {...props} />}
-        {active.key === 'email' && <SentEmailsReport start={f.start} end={f.end} clubs={clubs} />}
-        {active.key === 'ghl-email' && (
-          <>
-            {clubs && clubs.length > 1 && <p className="text-xs text-text-muted mb-2">This report shows one club or all clubs; showing all clubs.</p>}
-            <GhlEmailReport start={f.start} end={f.end} club={clubs?.length === 1 ? clubs[0] : 'all'} />
-          </>
-        )}
-        {active.key === 'meta' && <div className="marketing-embed"><MetaAdsView onBack={() => go('reporting/spend')} /></div>}
+        {active.key === 'email' && <EmailCampaignsReport start={f.start} end={f.end} clubs={clubs} />}
+        {active.key === 'clarity' && <ClarityReport start={f.start} end={f.end} />}
+        {active.key === 'meta' && <MetaReport start={f.start} end={f.end} clubs={clubs} />}
         {active.key === 'google' && <div className="marketing-embed"><GoogleMarketingView onBack={() => go('reporting/spend')} /></div>}
       </div>
     </div>

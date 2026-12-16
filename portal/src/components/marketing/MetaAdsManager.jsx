@@ -1,13 +1,15 @@
 // Meta Ads Manager for the Marketing instance: the performance side.
 // Campaign → ad set → ad drill-down with column presets, comparisons, inline
 // on/off and budget edits, a daily trend, audience breakdowns and a detail
-// panel with the creative. Building new campaigns stays in the existing
-// builder (Ads Manager → Meta: create & launch).
-import { useCallback, useEffect, useMemo, useState } from 'react'
+// panel with the creative. Creating, editing, duplicating and deleting open
+// the builder's own dialogs through MetaEditors.jsx.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { marketingHub, updateAdsManagerCampaign, updateAdsManagerAdset, updateAdsManagerAd } from '../../lib/api'
-import { ErrorNote, RangePicker, rangeFor, Tabs, Modal, inputCls, btnPrimary, btnGhost, cardCls, fmtMoney, fmtNum, useHubMeta, clubName } from './ui'
+import { ErrorNote, rangeFor, AD_QUICK_RANGES, Tabs, Modal, inputCls, btnPrimary, btnGhost, cardCls, fmtMoney, fmtNum, useHubMeta, clubName } from './ui'
 import { Delta, Legend, TrendChart, SERIES_COLORS } from './charts'
 import { OTHER_COLOR } from '../analytics/chartPalette'
+import DateRangePicker from '../reports/DateRangePicker'
+import MetaEditorHost from './MetaEditors'
 
 // ---------- Columns ----------
 
@@ -18,7 +20,7 @@ const dec2 = (n) => (n == null || !Number.isFinite(n) ? '—' : n.toFixed(2))
 const roas = (n) => (n == null || !Number.isFinite(n) ? '—' : `${n.toFixed(2)}×`)
 
 // good: 'up' when more is better, 'down' when less is better, null when neither.
-const COLUMNS = {
+export const COLUMNS = {
   spend: { label: 'Spend', fmt: money2, good: null },
   impressions: { label: 'Impressions', fmt: fmtNum, good: 'up' },
   reach: { label: 'Reach', fmt: fmtNum, good: 'up', note: 'People reached. Does not add across rows.' },
@@ -73,7 +75,7 @@ const LEVELS = [
   { key: 'adset', label: 'Ad sets' },
   { key: 'ad', label: 'Ads' },
 ]
-const OBJECTIVE = (o) => String(o || '').replace(/^OUTCOME_/, '').replace(/_/g, ' ').toLowerCase()
+export const OBJECTIVE = (o) => String(o || '').replace(/^OUTCOME_/, '').replace(/_/g, ' ').toLowerCase()
 const store = {
   get: (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d } catch { return d } },
   set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* private mode */ } },
@@ -83,7 +85,13 @@ const store = {
 
 export default function MetaAdsManager() {
   const meta = useHubMeta()
-  const [range, setRange] = useState(() => ({ key: 'last_30', ...rangeFor('last_30') }))
+  const [range, setRange] = useState(() => store.get('mam-range', null) || { key: 'last_30', ...rangeFor('last_30') })
+  useEffect(() => { store.set('mam-range', range) }, [range])
+  // A saved quick range is re-read so "Last 30 days" still means the last 30.
+  useEffect(() => { if (range.key) setRange(r => ({ ...r, ...rangeFor(r.key) })) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const [q, setQ] = useState('')
+  const [editor, setEditor] = useState(null)
+  const [notice, setNotice] = useState('')
   const [compare, setCompare] = useState(true)
   const [view, setView] = useState('table')
   // Drill path: campaign then ad set. level is what the table lists.
@@ -128,12 +136,24 @@ export default function MetaAdsManager() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-3 flex-wrap">
-        <RangePicker value={range} onChange={setRange} />
+      <div className={`${cardCls} p-3 mb-3 flex items-center gap-2 flex-wrap`}>
+        <div className="relative">
+          <input className={`${inputCls} !w-64 !py-2 pl-8 text-sm`} placeholder="Search campaign, ad set or ad names" value={q} onChange={e => setQ(e.target.value)} aria-label="Search names" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted" aria-hidden="true"><path d="m21 21-5.2-5.2M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Z" /></svg>
+        </div>
+        <DateRangePicker start={range.start} end={range.end} quickRanges={AD_QUICK_RANGES} activeQuick={range.key}
+          onQuick={(k) => setRange({ key: k, ...rangeFor(k) })}
+          onRange={(a, b) => setRange({ key: null, start: a, end: b })} />
         <label className="flex items-center gap-1.5 text-xs text-text-primary"><input type="checkbox" checked={compare} onChange={e => setCompare(e.target.checked)} /> Compare with the period before</label>
         <button type="button" className={btnGhost} onClick={refresh} title="Meta numbers are cached for 5 minutes">Refresh</button>
         {data?.loading && <span className="text-xs text-text-muted">Updating…</span>}
-        <div className="ml-auto"><Tabs value={view} onChange={setView} tabs={[{ key: 'table', label: 'Campaigns & ads' }, { key: 'breakdown', label: 'Audience breakdowns' }]} /></div>
+        <div className="ml-auto flex items-center gap-2">
+          <CreateMenu campaign={campaign} adset={adset} onPick={setEditor} />
+        </div>
+      </div>
+      <div className="flex items-center mb-3">
+        <Tabs value={view} onChange={setView} tabs={[{ key: 'table', label: 'Campaigns & ads' }, { key: 'breakdown', label: 'Audience breakdowns' }]} />
+        {notice && <span className="ml-3 text-xs text-emerald-700">{notice} <button type="button" className="text-text-muted hover:underline" onClick={() => setNotice('')}>dismiss</button></span>}
       </div>
       <ErrorNote error={error} />
       {error && /not configured|META_/i.test(error) && <p className="text-xs text-text-muted mb-3">Set META_ACCESS_TOKEN and META_AD_ACCOUNT_ID on the API service to use this page.</p>}
@@ -143,12 +163,13 @@ export default function MetaAdsManager() {
       <TrendCard start={range.start} end={range.end} id={scopeId} compare={compare} reload={reload} />
 
       {view === 'table' && (
-        <RowsTable data={data} meta={meta} level={level} onLevel={pickLevel} compare={compare}
-          onDrill={drill} onDetail={setDetail} onChanged={refresh} />
+        <RowsTable data={data} meta={meta} level={level} onLevel={pickLevel} compare={compare} q={q}
+          onDrill={drill} onDetail={setDetail} onChanged={refresh} onEdit={setEditor} />
       )}
       {view === 'breakdown' && <Breakdowns start={range.start} end={range.end} id={scopeId} reload={reload} />}
 
-      {detail && <DetailPanel row={detail} meta={meta} range={range} compare={compare} onClose={() => setDetail(null)} onDrill={(r) => { setDetail(null); drill(r) }} />}
+      {detail && <DetailPanel row={detail} meta={meta} range={range} compare={compare} onClose={() => setDetail(null)} onDrill={(r) => { setDetail(null); drill(r) }} onEdit={(req) => { setDetail(null); setEditor(req) }} />}
+      {editor && <MetaEditorHost request={editor} onClose={() => setEditor(null)} onChanged={refresh} onNotice={setNotice} />}
     </div>
   )
 }
@@ -171,7 +192,7 @@ const KPIS = [
   ['spend', 'Spend'], ['leads', 'Leads'], ['cost_per_lead', 'Cost / lead'], ['link_clicks', 'Link clicks'], ['link_ctr', 'Link CTR'],
   ['cost_per_link_click', 'Cost / link click'], ['impressions', 'Impressions'], ['reach', 'Reach'], ['frequency', 'Frequency'], ['cpm', 'CPM'],
 ]
-function KpiRow({ totals, change }) {
+export function KpiRow({ totals, change }) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-4">
       {KPIS.map(([key, label]) => (
@@ -189,7 +210,7 @@ function KpiRow({ totals, change }) {
 
 // ---------- Trend ----------
 
-function TrendCard({ start, end, id, compare, reload, width = 800 }) {
+export function TrendCard({ start, end, id, compare, reload, width = 800 }) {
   const [metric, setMetric] = useState(() => store.get('mam-trend', 'spend'))
   const [d, setD] = useState(null)
   const [error, setError] = useState('')
@@ -240,13 +261,12 @@ function TrendCard({ start, end, id, compare, reload, width = 800 }) {
 
 // ---------- Table ----------
 
-function RowsTable({ data, meta, level, onLevel, compare, onDrill, onDetail, onChanged }) {
+function RowsTable({ data, meta, level, onLevel, compare, q, onDrill, onDetail, onChanged, onEdit }) {
   const [preset, setPreset] = useState(() => store.get('mam-preset', 'performance'))
   const [custom, setCustom] = useState(() => store.get('mam-cols', null))
   const [chooser, setChooser] = useState(false)
   const [statusFilter, setStatusFilter] = useState('delivering')
   const [club, setClub] = useState('')
-  const [q, setQ] = useState('')
   const [sort, setSort] = useState({ key: 'spend', dir: -1 })
   const [selected, setSelected] = useState(new Set())
   const [busy, setBusy] = useState(false)
@@ -261,7 +281,7 @@ function RowsTable({ data, meta, level, onLevel, compare, onDrill, onDetail, onC
     else if (statusFilter === 'active') list = list.filter(r => r.status === 'ACTIVE')
     else if (statusFilter === 'off') list = list.filter(r => r.status !== 'ACTIVE')
     if (club) list = list.filter(r => r.club === club)
-    if (q.trim()) { const n = q.trim().toLowerCase(); list = list.filter(r => r.name.toLowerCase().includes(n) || (r.campaign_name || '').toLowerCase().includes(n)) }
+    if (q?.trim()) { const n = q.trim().toLowerCase(); list = list.filter(r => r.name.toLowerCase().includes(n) || (r.campaign_name || '').toLowerCase().includes(n) || (r.adset_name || '').toLowerCase().includes(n)) }
     const val = (r) => (sort.key === 'name' ? r.name.toLowerCase() : sort.key === 'budget' ? (r.daily_budget || r.lifetime_budget || 0) : (r.metrics[sort.key] ?? -Infinity))
     return [...list].sort((a, b) => (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : 0) * sort.dir)
   }, [data, statusFilter, club, q, sort])
@@ -305,7 +325,6 @@ function RowsTable({ data, meta, level, onLevel, compare, onDrill, onDetail, onC
           <option value="all">Corporate / no club</option>
           {(meta?.clubs || []).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
         </select>
-        <input className={`${inputCls} !w-48 !py-1.5 text-xs`} placeholder="Search names" value={q} onChange={e => setQ(e.target.value)} aria-label="Search" />
         <div className="ml-auto flex items-center gap-2">
           <select className={`${inputCls} !w-auto !py-1.5 text-xs`} value={preset} onChange={e => setPreset(e.target.value)} aria-label="Columns">
             {Object.entries(PRESETS).map(([k, p]) => <option key={k} value={k}>Columns: {p.label}</option>)}
@@ -336,11 +355,12 @@ function RowsTable({ data, meta, level, onLevel, compare, onDrill, onDetail, onC
               <Th label={LEVELS.find(l => l.key === level).label.replace(/s$/, '')} k="name" sort={sort} onSort={toggleSort} left />
               {level !== 'ad' && <Th label="Budget" k="budget" sort={sort} onSort={toggleSort} />}
               {cols.map(c => <Th key={c} label={COLUMNS[c].label} k={c} sort={sort} onSort={toggleSort} title={COLUMNS[c].note} />)}
+              <th className="w-10" aria-label="Actions" />
             </tr>
           </thead>
           <tbody className="divide-y divide-border/70">
-            {!data && <tr><td colSpan={cols.length + 4} className="py-8 text-center text-xs text-text-muted">Loading…</td></tr>}
-            {data && rows.length === 0 && <tr><td colSpan={cols.length + 4} className="py-8 text-center text-xs text-text-muted">Nothing matches. Try “Everything” or a longer date range.</td></tr>}
+            {!data && <tr><td colSpan={cols.length + 5} className="py-8 text-center text-xs text-text-muted">Loading…</td></tr>}
+            {data && rows.length === 0 && <tr><td colSpan={cols.length + 5} className="py-8 text-center text-xs text-text-muted">Nothing matches. Try “Everything” or a longer date range.</td></tr>}
             {rows.map(r => (
               <tr key={r.id} className="hover:bg-bg/60">
                 <td className="py-2 pl-3"><input type="checkbox" checked={selected.has(r.id)} onChange={() => setSelected(s => { const n = new Set(s); n.has(r.id) ? n.delete(r.id) : n.add(r.id); return n })} aria-label={`Select ${r.name}`} /></td>
@@ -368,6 +388,7 @@ function RowsTable({ data, meta, level, onLevel, compare, onDrill, onDetail, onC
                     {compare && r.prev && <Delta className="block" value={chgOf(r.metrics[c], r.prev[c])} goodWhenUp={COLUMNS[c].good !== 'down'} />}
                   </td>
                 ))}
+                <td className="py-2 pr-3 text-right"><RowMenu row={r} level={level} onEdit={onEdit} onDrill={onDrill} /></td>
               </tr>
             ))}
           </tbody>
@@ -378,6 +399,7 @@ function RowsTable({ data, meta, level, onLevel, compare, onDrill, onDetail, onC
                 <td className="py-2 px-2 text-text-primary">Total of {rows.length}</td>
                 {level !== 'ad' && <td className="py-2 px-2 text-right tabular-nums text-text-muted">{fmtMoney(rows.reduce((t, r) => t + (r.daily_budget || 0), 0))}/day</td>}
                 {cols.map(c => <td key={c} className="py-2 px-2 text-right tabular-nums" title={c === 'reach' || c === 'frequency' ? 'Reach adds the rows; the same person can be counted more than once.' : undefined}>{COLUMNS[c].fmt(totals[c])}</td>)}
+                <td />
               </tr>
             </tfoot>
           )}
@@ -389,6 +411,73 @@ function RowsTable({ data, meta, level, onLevel, compare, onDrill, onDetail, onC
       </p>
 
       {chooser && <ColumnChooser cols={cols} onClose={() => setChooser(false)} onSave={(list) => { setCustom(list); store.set('mam-cols', list); setPreset('custom'); setChooser(false) }} />}
+    </div>
+  )
+}
+
+// "+ Create" menu. What it offers follows where you are: inside a campaign you
+// can add an ad set to it, inside an ad set you can add ads to it.
+function CreateMenu({ campaign, adset, onPick }) {
+  const items = [
+    { label: 'New campaign', req: { type: 'newCampaign' } },
+    campaign && { label: `New ad set in “${trim(campaign.name)}”`, req: { type: 'newAdset', campaignId: campaign.id, campaignName: campaign.name } },
+    adset && { label: `New ads in “${trim(adset.name)}”`, req: { type: 'newAds', adsetId: adset.id, campaignId: campaign?.id } },
+    adset && { label: 'One ad, many versions', req: { type: 'newFlexibleAd', adsetId: adset.id, campaignId: campaign?.id } },
+    { divider: true },
+    { label: 'Launch to clubs…', req: { type: 'launch' } },
+    { label: 'Club setup (Pages, areas)', req: { type: 'clubSetup' } },
+  ].filter(Boolean)
+  return <Dropdown label="+ Create" primary items={items} onPick={onPick} hint={!campaign ? 'Open a campaign to add an ad set to it' : !adset ? 'Open an ad set to add ads to it' : null} />
+}
+const trim = (s) => (s && s.length > 28 ? s.slice(0, 27) + '…' : s || '')
+
+function RowMenu({ row, level, onEdit, onDrill }) {
+  const items = level === 'campaign' ? [
+    { label: 'Edit campaign', req: { type: 'editCampaign', id: row.id } },
+    { label: 'Add an ad set', req: { type: 'newAdset', campaignId: row.id, campaignName: row.name } },
+    { label: 'Open ad sets', action: () => onDrill(row) },
+    { divider: true },
+    { label: 'Delete…', danger: true, req: { type: 'delete', level, id: row.id, name: row.name } },
+  ] : level === 'adset' ? [
+    { label: 'Edit ad set', req: { type: 'editAdset', id: row.id, campaignId: row.campaign_id } },
+    { label: 'Add ads', req: { type: 'newAds', adsetId: row.id, campaignId: row.campaign_id } },
+    { label: 'Duplicate…', req: { type: 'duplicateAdset', id: row.id, campaignId: row.campaign_id } },
+    { label: 'Open ads', action: () => onDrill(row) },
+    { divider: true },
+    { label: 'Delete…', danger: true, req: { type: 'delete', level, id: row.id, name: row.name } },
+  ] : [
+    { label: 'Edit ad', req: { type: 'editAd', id: row.id, adsetId: row.adset_id, campaignId: row.campaign_id } },
+    { label: 'Add ads to this ad set', req: { type: 'newAds', adsetId: row.adset_id, campaignId: row.campaign_id } },
+    { divider: true },
+    { label: 'Delete…', danger: true, req: { type: 'delete', level, id: row.id, name: row.name } },
+  ]
+  return <Dropdown label="⋯" ariaLabel={`Actions for ${row.name}`} items={items} onPick={onEdit} />
+}
+
+function Dropdown({ label, ariaLabel, items, onPick, primary, hint }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return
+    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
+  }, [open])
+  return (
+    <div className="relative inline-block text-left" ref={ref}>
+      <button type="button" className={primary ? btnPrimary : 'px-2 py-0.5 rounded-md text-text-muted hover:bg-bg hover:text-text-primary text-base leading-none'}
+        aria-haspopup="menu" aria-expanded={open} aria-label={ariaLabel} onClick={() => setOpen(o => !o)}>{label}</button>
+      {open && (
+        <div role="menu" className="absolute right-0 mt-1 z-30 min-w-56 rounded-lg border border-border bg-surface shadow-lg py-1">
+          {items.map((it, i) => it.divider
+            ? <div key={i} className="my-1 border-t border-border" />
+            : <button key={i} type="button" role="menuitem"
+                className={`w-full text-left px-3 py-1.5 text-sm hover:bg-bg ${it.danger ? 'text-wcs-red' : 'text-text-primary'}`}
+                onClick={() => { setOpen(false); it.action ? it.action() : onPick(it.req) }}>{it.label}</button>)}
+          {hint && <p className="px-3 pt-1 pb-1.5 text-[11px] text-text-muted border-t border-border mt-1">{hint}</p>}
+        </div>
+      )}
     </div>
   )
 }
@@ -414,7 +503,7 @@ function Switch({ on, onChange, disabled, label }) {
   )
 }
 
-function StatusDot({ s }) {
+export function StatusDot({ s }) {
   const [label, cls] = STATUS[s] || [String(s || '').toLowerCase().replace(/_/g, ' '), 'bg-zinc-300']
   return <span className="inline-flex items-center gap-1"><span className={`inline-block w-1.5 h-1.5 rounded-full ${cls}`} aria-hidden="true" />{label}</span>
 }
@@ -486,10 +575,10 @@ function ColumnChooser({ cols, onClose, onSave }) {
   )
 }
 
-const chgOf = (cur, prev) => (prev ? ((cur || 0) - prev) / prev : null)
+export const chgOf = (cur, prev) => (prev ? ((cur || 0) - prev) / prev : null)
 
 // Same rules as the server's sumMetrics: add the counts, recompute every ratio.
-function sumRows(rows) {
+export function sumRows(rows) {
   const add = ['spend', 'impressions', 'reach', 'clicks', 'link_clicks', 'landing_page_views', 'leads', 'purchases', 'registrations', 'checkouts', 'video_plays', 'thruplays', 'engagement']
   const t = Object.fromEntries(add.map(k => [k, rows.reduce((a, r) => a + (Number(r.metrics[k]) || 0), 0)]))
   const per = (a, b) => (b ? a / b : null)
@@ -511,7 +600,7 @@ const BREAKDOWNS = [
   { key: 'region', label: 'Region' }, { key: 'hour', label: 'Hour of day' },
 ]
 
-function Breakdowns({ start, end, id, reload }) {
+export function Breakdowns({ start, end, id, reload }) {
   const [by, setBy] = useState('age')
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
@@ -577,7 +666,7 @@ function Breakdowns({ start, end, id, reload }) {
 
 // ---------- Detail panel ----------
 
-function DetailPanel({ row, meta, range, compare, onClose, onDrill }) {
+function DetailPanel({ row, meta, range, compare, onClose, onDrill, onEdit }) {
   const m = row.metrics
   const facts = [
     ['Status', <StatusDot key="s" s={row.effective_status} />],
@@ -617,7 +706,12 @@ function DetailPanel({ row, meta, range, compare, onClose, onDrill }) {
           <dl className="text-xs space-y-1.5">
             {facts.map(([k, v]) => <div key={k} className="flex justify-between gap-3"><dt className="text-text-muted">{k}</dt><dd className="text-text-primary text-right capitalize">{v}</dd></div>)}
           </dl>
-          {row.level !== 'ad' && <button type="button" className={btnGhost} onClick={() => onDrill(row)}>Open its {row.level === 'campaign' ? 'ad sets' : 'ads'} →</button>}
+          <div className="flex gap-2 flex-wrap">
+            <button type="button" className={btnPrimary} onClick={() => onEdit(row.level === 'campaign' ? { type: 'editCampaign', id: row.id }
+              : row.level === 'adset' ? { type: 'editAdset', id: row.id, campaignId: row.campaign_id }
+              : { type: 'editAd', id: row.id, adsetId: row.adset_id, campaignId: row.campaign_id })}>Edit {row.level === 'adset' ? 'ad set' : row.level}</button>
+            {row.level !== 'ad' && <button type="button" className={btnGhost} onClick={() => onDrill(row)}>Open its {row.level === 'campaign' ? 'ad sets' : 'ads'} →</button>}
+          </div>
           <a className="block text-xs text-wcs-red font-semibold hover:underline" href={`https://adsmanager.facebook.com/adsmanager/manage/${row.level === 'campaign' ? 'campaigns' : row.level === 'adset' ? 'adsets' : 'ads'}?selected_${row.level === 'adset' ? 'adset' : row.level}_ids=${row.id}`} target="_blank" rel="noreferrer">Open in Meta Ads Manager →</a>
         </div>
         <div className="md:col-span-2 space-y-4">

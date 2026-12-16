@@ -578,6 +578,10 @@ app.listen(PORT, () => {
   // through GHL and refreshes delivery stats. Off with MARKETING_EMAIL_WORKER_DISABLED=1.
   require('./services/marketingEmail').startEmailWorker()
 
+  // Microsoft Clarity website snapshots for the Marketing website report
+  // (no-op without CLARITY_API_TOKEN).
+  try { require('./services/clarity').start() } catch (err) { console.error('[clarity] failed to start:', err.message) }
+
   // Coaching exercise library: nightly YMove metadata sync (no-op without
   // YMOVE_API_KEY).
   require('./services/exerciseSync').startExerciseSyncCron()

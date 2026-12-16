@@ -19,9 +19,11 @@ const L = require('../lib/marketingLeads')
 const { sumMetrics, pctChange } = require('../lib/metaMetrics')
 const metaInsights = require('../services/metaInsights')
 const email = require('../services/marketingEmail')
+const { budgetPace } = require('../lib/budgetPace')
 
 const router = Router()
 router.use(ownerOnly)
+router.use(require('../lib/freshClubs').freshClubs)
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const str = (v, max = 500) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null)
@@ -578,6 +580,69 @@ router.get('/overview/leads', async (req, res) => {
       webJoins: { ...joins, prev: { joins: prevJoins.joins, web: prevJoins.web } },
     })
   } catch (e) { fail(res, e, 'overview leads') }
+})
+
+// ---------- Budget pace ----------
+// Spend per day for the Budget page's pace chart: Meta and Google at account
+// level (one call each), plus logged payments by the day they were paid.
+router.get('/budget/pace', async (req, res) => {
+  try {
+    const { start, end } = range(req.query)
+    const warnings = []
+    const googleAds = require('../services/googleAds')
+    const [metaDays, googleDays, payQ, budgetQ] = await Promise.all([
+      metaInsights.daily({ start, end }).catch(e => { if (e.status !== 412) warnings.push(e.message); return [] }),
+      googleAds.missingConfig().length ? Promise.resolve([])
+        : googleAds.daily(start, end).catch(e => { warnings.push(e.message); return [] }),
+      supabaseAdmin.from('mkt_expenses').select('spent_on, amount, source').gte('spent_on', start).lte('spent_on', end).limit(5000),
+      supabaseAdmin.from('mkt_budget_lines').select('month, amount').gte('month', start.slice(0, 7) + '-01').lte('month', end),
+    ])
+    if (payQ.error) throw payQ.error
+    if (budgetQ.error) throw budgetQ.error
+    const days = [
+      ...metaDays.map(d => ({ day: d.day, meta: d.spend })),
+      ...googleDays.map(d => ({ day: d.date, google: d.spend })),
+      // Ad-platform rows in mkt_expenses are auto entries; only count real payments.
+      ...(payQ.data || []).filter(e => e.source !== 'meta' && e.source !== 'google').map(e => ({ day: e.spent_on, payments: e.amount })),
+    ]
+    const budget = (budgetQ.data || []).reduce((t, l) => t + Number(l.amount || 0), 0)
+    res.json({ start, end, warnings, ...budgetPace({ start, end, today: today(), budget, days }) })
+  } catch (e) { fail(res, e, 'budget pace') }
+})
+
+// ---------- Website behavior (Microsoft Clarity) ----------
+router.get('/clarity', async (req, res) => {
+  try {
+    const clarity = require('../services/clarity')
+    const C = require('../lib/clarity')
+    const { start, end } = range(req.query)
+    const days = Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1
+    const prevEnd = new Date(Date.parse(start) - 86400000).toISOString().slice(0, 10)
+    const prevStart = new Date(Date.parse(start) - days * 86400000).toISOString().slice(0, 10)
+    const [snaps, prev, first] = await Promise.all([clarity.snapshots(start, end), clarity.snapshots(prevStart, prevEnd), clarity.firstDay()])
+    const table = (dim) => C.dimensionTable(C.aggregate(snaps, dim))
+    const totalsDays = new Set(snaps.filter(s => !s.dimension).map(s => s.day))
+    res.json({
+      start, end,
+      connected: clarity.ready(),
+      first_day: first,
+      days_with_data: totalsDays.size,
+      days_in_range: days,
+      last_pulled: snaps.reduce((m, s) => (s.pulled_at > m ? s.pulled_at : m), ''),
+      headline: C.headline(C.aggregate(snaps)),
+      prev: prev.some(s => !s.dimension) ? C.headline(C.aggregate(prev)) : null,
+      daily: C.dailySessions(snaps),
+      pages: table('URL'),
+      devices: table('Device'),
+      channels: table('Channel'),
+      sources: table('Source'),
+    })
+  } catch (e) { fail(res, e, 'clarity') }
+})
+
+// Pull today's missing snapshots now (counts against Clarity's 10 a day).
+router.post('/clarity/pull', async (req, res) => {
+  try { res.json(await require('../services/clarity').pullToday()) } catch (e) { fail(res, e, 'clarity pull') }
 })
 
 module.exports = router
