@@ -4,6 +4,7 @@ const { requireRole } = require('../middleware/role')
 const { supabaseAdmin } = require('../services/supabase')
 const audit = require('../services/auditLog')
 const { computeStats, kindOf, areaOf, labelOf } = require('../lib/activityStats')
+const { clientOf } = require('../lib/activityTracking')
 
 const router = Router()
 router.use(authenticate)
@@ -28,6 +29,8 @@ router.post('/', (req, res) => {
     meta.impersonating = true
     meta.viewing_as_staff_id = req.staff.id
   }
+  const client = clientOf(req.headers['user-agent'], req.headers['x-wcs-client'])
+  if (client && !meta.client) meta.client = client
   audit.record(actorId, String(event_type).slice(0, 120), {
     target: target ? String(target).slice(0, 300) : null,
     metadata: Object.keys(meta).length ? meta : null,
@@ -58,6 +61,7 @@ function applyFilters(query, f) {
     default: break
   }
   if (f.area) query = query.eq('metadata->>area', f.area)
+  if (f.client) query = query.eq('metadata->>client', f.client)
   const q = cleanSearch(f.q)
   if (q) {
     query = query.or([
@@ -79,6 +83,7 @@ async function resolveFilters(qs) {
     event_type: qs.event_type || null,
     kind: qs.kind || null,
     area: qs.area || null,
+    client: qs.client || null,
     q: qs.q || null,
     start_date: qs.start_date || null,
     end_date: qs.end_date || null,

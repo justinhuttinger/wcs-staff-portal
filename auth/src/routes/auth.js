@@ -172,7 +172,11 @@ router.post('/login', loginLimiter, async (req, res) => {
   // Fire-and-forget audit event. Don't await — caller already got their response.
   require('../services/auditLog').record(staff.id, 'session.login', {
     ip: req.ip,
-    metadata: { role: staff.role, location_count: locations.length },
+    metadata: {
+      role: staff.role,
+      location_count: locations.length,
+      client: require('../lib/activityTracking').clientOf(req.headers['user-agent'], req.headers['x-wcs-client']),
+    },
   }).catch(() => {})
   } catch (err) {
     console.error('[Auth] Login error:', err.message)

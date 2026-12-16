@@ -96,3 +96,14 @@ test('empty kiosk auto-fill lookups log once per service, real hand-outs still l
     'Kiosk auto-fill lookup · ghl 0',
   ])
 })
+
+test('requests from the WCS Staff app are tagged as the app', () => {
+  const rows = []
+  const mw = activityTracker({ enabled: true, record: async (id, type, o) => { rows.push(o.metadata.client) } })
+  const req = { method: 'POST', originalUrl: '/memos', query: {}, headers: { 'user-agent': 'Mozilla (iPhone)', 'x-wcs-client': 'app' } }
+  const res = new EventEmitter(); res.statusCode = 200
+  mw(req, res, () => {})
+  req.staff = { id: 's1' }
+  res.emit('finish')
+  assert.deepStrictEqual(rows, ['app'])
+})

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { getMe, getToken, onAuthExpired, logout } from '../lib/api'
+import { logEvent } from '../lib/audit'
 import GlobalProgressBar from '../components/GlobalProgressBar'
 import LoginScreen from './components/LoginScreen'
 import BrandLogin from '../components/login/BrandLogin'
@@ -266,6 +267,18 @@ export default function MobileApp({ onReady }) {
     if (user?.staff?.first_name) rememberSplashName(user.staff.first_name)
     onReady?.()
   }, [loading, user, onReady])
+
+  // Admin › Activity: one entry per screen opened, like the desktop portal.
+  // Keyed on the route so re-renders don't repeat it.
+  useEffect(() => {
+    if (!user?.staff?.id) return
+    const parts = String(route || 'home').split('/').filter(Boolean)
+    const title = parts.map(p => p.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())).join(' › ')
+    logEvent('view.mobile.' + parts.join('.'), {
+      target: route,
+      metadata: { label: 'Opened ' + (title || 'Home'), area: parts[0] ? title.split(' › ')[0] : 'Home', surface: 'mobile' },
+    })
+  }, [route, user?.staff?.id])
 
   function navigate(path) {
     window.location.hash = path

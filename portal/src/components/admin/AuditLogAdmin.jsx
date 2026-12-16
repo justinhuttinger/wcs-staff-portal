@@ -41,7 +41,7 @@ const EVENT_LABELS = {
   'session.password_reset': 'Reset password',
 }
 
-const CLIENT_LABELS = { launcher: 'Kiosk launcher', ipad: 'iPad', phone: 'Phone', tablet: 'Tablet', browser: 'Browser' }
+const CLIENT_LABELS = { app: 'WCS Staff app', launcher: 'Kiosk launcher', browser: 'Browser', phone: 'Phone browser', ipad: 'iPad browser', tablet: 'Tablet browser' }
 
 const TZ = 'America/Los_Angeles'
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -209,7 +209,9 @@ function FeedRow({ e, open, onToggle, onPickStaff }) {
             {e.area && e.kind !== 'session' && <span>{e.area}</span>}
             {m.status && m.ok === false && <span className="text-red-600 font-medium">HTTP {m.status}</span>}
             {m.autofill && m.returned !== undefined && <span>{m.returned === 0 ? 'no login returned' : `${m.returned} login${m.returned === 1 ? '' : 's'} returned`}</span>}
-            {m.client && <span>{CLIENT_LABELS[m.client] || m.client}</span>}
+            {m.client === 'app'
+              ? <span className="px-1.5 rounded border border-wcs-red text-wcs-red font-medium">WCS Staff app</span>
+              : m.client && <span>{CLIENT_LABELS[m.client] || m.client}</span>}
             {e.ip && <span className="font-mono">{e.ip}</span>}
           </div>
         </div>
@@ -491,6 +493,7 @@ export default function AuditLogAdmin() {
   const [locationFilter, setLocationFilter] = useState('')
   const [kind, setKind] = useState('')
   const [area, setArea] = useState('')
+  const [client, setClient] = useState('')
   const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')
   const [live, setLive] = useState(false)
@@ -523,8 +526,9 @@ export default function AuditLogAdmin() {
     location_id: locationFilter,
     kind,
     area,
+    client,
     q: debounced,
-  }), [range, customStart, customEnd, staffFilter, locationFilter, kind, area, debounced])
+  }), [range, customStart, customEnd, staffFilter, locationFilter, kind, area, client, debounced])
 
   const toQs = p => new URLSearchParams(Object.entries(p).filter(([, v]) => v)).toString()
 
@@ -579,7 +583,7 @@ export default function AuditLogAdmin() {
   }
 
   function clearFilters() {
-    setStaffFilter(''); setLocationFilter(''); setKind(''); setArea(''); setSearch('')
+    setStaffFilter(''); setLocationFilter(''); setKind(''); setArea(''); setClient(''); setSearch('')
   }
 
   const locationStaffIds = useMemo(() => {
@@ -590,7 +594,7 @@ export default function AuditLogAdmin() {
   const selectedStaff = staff.find(s => s.id === staffFilter)
   const t = stats?.totals || {}
   const selectCls = 'px-3 py-2 rounded-lg border border-border bg-bg text-text-primary text-sm focus:outline-none focus:border-wcs-red'
-  const anyFilter = staffFilter || locationFilter || kind || area || search
+  const anyFilter = staffFilter || locationFilter || kind || area || client || search
 
   return (
     <div className="space-y-4 max-w-7xl mx-auto">
@@ -659,6 +663,10 @@ export default function AuditLogAdmin() {
           <select value={area} onChange={e => setArea(e.target.value)} className={selectCls}>
             <option value="">All areas</option>
             {(stats?.areas || []).filter(a => a !== 'Sign-in').map(a => <option key={a} value={a}>{a}</option>)}
+          </select>
+          <select value={client} onChange={e => setClient(e.target.value)} className={selectCls}>
+            <option value="">All devices</option>
+            {Object.entries(CLIENT_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
           {anyFilter && (
             <button onClick={clearFilters} className="text-sm text-wcs-red hover:underline">Clear filters</button>
