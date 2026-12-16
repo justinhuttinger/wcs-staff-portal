@@ -118,13 +118,18 @@ export default function PortalHome({
               <ClubMenu clubs={hc.clubs} scope={hc.scope} onChange={hc.setScope} allLabel={hc.clubs.length > 3 ? 'All clubs' : 'All my clubs'} />
             </div>
           )}
-          <button type="button" className="home-search" onClick={onSearch}>
-            <Icon name="search" size={20} />
-            <span>What do you need?</span>
-          </button>
+          {/* WCS: the top bar already has search, so the hero keeps just the quick actions. */}
+          {!wcs && (
+            <button type="button" className="home-search" onClick={onSearch}>
+              <Icon name="search" size={20} />
+              <span>What do you need?</span>
+            </button>
+          )}
           {wcs ? (
             <HomeActions
               location={location}
+              clubs={hc.clubs}
+              club={hc.scope !== 'all' ? hc.clubs.find(c => c.slug === hc.scope)?.name : null}
               extra={[
                 catalog?.find(c => c.key === 'tool:ticketing') && { key: 'ticket', label: 'New ticket', icon: 'ticket', onClick: () => catalog.find(c => c.key === 'tool:ticketing').open() },
                 catalog?.find(c => c.key === 'tool:receipts') && { key: 'receipt', label: 'Receipt', icon: 'receipt', onClick: () => catalog.find(c => c.key === 'tool:receipts').open() },

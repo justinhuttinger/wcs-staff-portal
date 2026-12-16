@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import ActionPopup from '../ActionPopup'
 import { getAppSettings } from '../../lib/api'
 
@@ -23,34 +24,107 @@ function Glyph({ name }) {
   )
 }
 
+// Tours book on the website's own page now; Day One and VIP still come from
+// each club's form link in app settings.
+export const tourUrl = slug => `https://book.westcoaststrength.com/tour/${slug}`
+
+const slugOf = name => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+
+async function formUrl(kind, slug) {
+  if (!slug) return null
+  if (kind === 'tour') return tourUrl(slug)
+  if (kind === 'vip' && slug === 'milwaukie') return null // Milwaukie doesn't run the VIP survey
+  const key = `${kind === 'dayone' ? 'dayone' : 'vip'}_url_${slug}`
+  try { return (await getAppSettings(key))[key] || null } catch { return null }
+}
+
 export function useClubForms(location) {
   const [urls, setUrls] = useState({ tour: null, dayone: null, vip: null })
   useEffect(() => {
-    const slug = (location || '').toLowerCase()
+    const slug = slugOf(location)
     if (!slug) return
     let live = true
-    const pull = key => getAppSettings(key).then(s => s[key] || null).catch(() => null)
-    Promise.all([pull('tour_url_' + slug), pull('dayone_url_' + slug), pull('vip_url_' + slug)])
+    Promise.all(['tour', 'dayone', 'vip'].map(k => formUrl(k, slug)))
       .then(([tour, dayone, vip]) => live && setUrls({ tour, dayone, vip }))
     return () => { live = false }
   }, [location])
   return urls
 }
 
+// "Which club?" — shown first when the person covers more than one club.
+function ClubPick({ title, clubs, onPick, onClose }) {
+  useEffect(() => {
+    const esc = e => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', esc)
+    return () => document.removeEventListener('keydown', esc)
+  }, [onClose])
+  return createPortal(
+    <div className="b-sheet hq-pick" role="dialog" aria-modal="true" aria-label={`${title}: pick a club`}>
+      <button type="button" className="b-sheet__scrim" aria-label="Close" onClick={onClose} />
+      <div className="b-sheet__panel">
+        <div className="b-sheet__grip" />
+        <button type="button" className="b-sheet__x" onClick={onClose} aria-label="Close" title="Close">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
+        </button>
+        <div className="b-sheet__head">
+          <div>
+            <p className="b-eyebrow">{title}</p>
+            <h2 className="b-display b-sheet__title">Which club?</h2>
+          </div>
+        </div>
+        <div className="hq-pick__list">
+          {clubs.map(c => (
+            <button key={c.slug} type="button" className="hq-pick__club" onClick={() => onPick(c)}>
+              <span>{c.name}</span>
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 /**
- * @param location  club name, for the per-club form links
+ * @param location  the person's own club
+ * @param clubs     every club they cover ([{ slug, name }]); more than one asks first
+ * @param club      a club already chosen on Home (skips the question)
  * @param extra     [{ key, label, icon: 'ticket'|'receipt', onClick }]
  */
-export default function HomeActions({ location, extra = [], variant = 'desk' }) {
-  const urls = useClubForms(location)
+export default function HomeActions({ location, clubs = [], club = null, extra = [], variant = 'desk' }) {
+  const multi = !club && clubs.length > 1
+  const fixed = club || (multi ? null : location)
+  const urls = useClubForms(fixed)
   const [popup, setPopup] = useState(null)
-  const noVip = (location || '').toLowerCase() === 'milwaukie'
-  const items = [
-    { key: 'tour', label: 'Book tour', icon: 'tour', url: urls.tour },
-    { key: 'dayone', label: 'Book Day One', icon: 'dayone', url: urls.dayone },
-    { key: 'vip', label: 'Add VIP', icon: 'vip', url: noVip ? null : urls.vip },
-  ].filter(i => i.url).map(i => ({ ...i, onClick: () => setPopup({ title: i.label, url: i.url }) }))
+  const [asking, setAsking] = useState(null) // { key, label }
+  const [missing, setMissing] = useState(null)
+
+  const forms = [
+    { key: 'tour', label: 'Book tour', icon: 'tour' },
+    { key: 'dayone', label: 'Book Day One', icon: 'dayone' },
+    { key: 'vip', label: 'Add VIP', icon: 'vip' },
+  ]
+  const items = (multi ? forms : forms.filter(f => urls[f.key]))
+    .map(f => ({
+      ...f,
+      onClick: () => (multi ? setAsking(f) : setPopup({ title: f.label, url: urls[f.key] })),
+    }))
     .concat(extra.filter(Boolean))
+
+  async function pick(c) {
+    const f = asking
+    setAsking(null)
+    const url = await formUrl(f.key, c.slug)
+    if (url) setPopup({ title: `${f.label} · ${c.name}`, url })
+    else setMissing(`${c.name} has no ${f.key === 'vip' ? 'VIP' : 'Day One'} form set up yet.`)
+  }
+
+  useEffect(() => {
+    if (!missing) return
+    const t = setTimeout(() => setMissing(null), 3500)
+    return () => clearTimeout(t)
+  }, [missing])
 
   if (items.length === 0) return null
 
@@ -64,6 +138,8 @@ export default function HomeActions({ location, extra = [], variant = 'desk' }) 
           </button>
         ))}
       </nav>
+      {asking && <ClubPick title={asking.label} clubs={clubs} onPick={pick} onClose={() => setAsking(null)} />}
+      {missing && createPortal(<div className="hq-toast" role="status">{missing}</div>, document.body)}
       {popup && <ActionPopup title={popup.title} url={popup.url} onClose={() => setPopup(null)} />}
     </>
   )

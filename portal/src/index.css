@@ -2648,3 +2648,28 @@ button.wins-row:hover .wins-line b { color: var(--b-red, #e10600); }
 .cmenu__sep { height: 1px; margin: 4px 6px; background: var(--color-border); }
 /* Phone: keep the two feeds from running the page long. */
 .b-home .wk-body, .b-home .wins-body { max-height: 340px; overflow-y: auto; }
+
+/* ── WCS Home hero: quick actions take the search box's place ── */
+[data-theme='wcs'] .home-hero { grid-template-columns: minmax(0, 1fr) minmax(320px, 470px); }
+[data-theme='wcs'] .home-hero__actions { gap: 12px; }
+[data-theme='wcs'] .home-hero .home-scope { justify-content: flex-end; }
+[data-theme='wcs'] .home-hero .hq--desk { border-radius: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 10px 28px rgb(0 0 0 / 0.06); }
+[data-theme='wcs'] .home-hero .hq--desk .hq-btn { padding: 16px 6px 14px; gap: 9px; font-size: 13px; font-weight: 600; line-height: 1.2; }
+[data-theme='wcs'] .home-hero .hq--desk .hq-btn__ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgb(225 6 0 / 0.08); color: var(--color-wcs-red); }
+[data-theme='wcs'] .home-hero .hq--desk .hq-btn:hover .hq-btn__ic { background: var(--color-wcs-red); color: #fff; }
+
+/* ── Phone quick actions: one dark strip, red icon discs ── */
+.b-home .hq--phone { gap: 0; background: #141414; border-radius: 20px; padding: 14px 4px 12px; box-shadow: 0 10px 24px rgb(0 0 0 / 0.16); }
+.b-home .hq--phone .hq-btn { background: none; border: 0; box-shadow: none; padding: 2px 2px; gap: 8px; color: #fff; font-size: 11.5px; font-weight: 600; letter-spacing: .01em; min-height: 0; }
+.b-home .hq--phone .hq-btn__ic { width: 44px; height: 44px; border-radius: 999px; background: var(--b-red, #e10600); color: #fff; box-shadow: 0 4px 12px rgb(225 6 0 / 0.35); }
+.b-home .hq--phone .hq-btn__ic svg { width: 21px; height: 21px; }
+.b-home .hq--phone .hq-btn:active .hq-btn__ic { transform: scale(.94); }
+.b-home .hq--phone .hq-btn__l { color: rgb(255 255 255 / 0.9); }
+
+/* ── "Which club?" picker for quick actions ── */
+.hq-pick__list { display: grid; gap: 8px; padding: 4px 0 8px; max-height: 60vh; overflow-y: auto; }
+.hq-pick__club { display: flex; align-items: center; justify-content: space-between; padding: 15px 16px; border: 1px solid var(--color-border, #e7e5e0); border-radius: 14px; background: #fff; font-size: 16px; font-weight: 600; color: var(--color-text-primary, #111); cursor: pointer; text-align: left; }
+.hq-pick__club svg { width: 18px; height: 18px; color: var(--b-red, #e10600); }
+.hq-pick__club:hover { border-color: #111; }
+.hq-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 200; background: #111; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.25); }
+.b-home .hq--phone .hq-btn { justify-content: flex-start; }
