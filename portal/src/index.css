@@ -2774,3 +2774,9 @@ button.wins-row:hover .wins-line b { color: var(--b-red, #e10600); }
 @media (prefers-reduced-motion: reduce) {
   .wcs-welcome *, .wcs-welcome__half, .wcs-entering .shell-main, .wcs-entering .b-main, .wcs-entering main, .wcs-entering .shell-side { animation: none !important; }
 }
+
+/* Full-page editors (social post, project task) sit in the content area beside
+   the sidebar and under the top bar, like every other screen, instead of
+   covering the whole window. */
+body:has(.has-shell) .shell-pane { left: var(--shell-w) !important; top: 64px !important; }
+body:has(.has-shell) .shell-pane--sheet { background: var(--color-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
