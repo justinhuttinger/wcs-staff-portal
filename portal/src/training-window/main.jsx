@@ -39,7 +39,7 @@ function TrainingWindow() {
   }
   if (!LABEL[system]) return <Message>Open practice from the Training tile in the portal.</Message>
   if (!getToken() && !link) return <Message>Sign in to the portal first, then open practice from the Training tile.</Message>
-  return <PracticeSession system={system} onExit={exitPractice} />
+  return <PracticeSession system={system} onExit={exitPractice} startMission={params.get('mission')} />
 }
 
 ReactDOM.createRoot(document.getElementById('root')).render(

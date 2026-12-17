@@ -51,10 +51,12 @@ export function ago(iso, now = new Date()) {
 
 // The practice window. It carries who is training, so the window records
 // their progress (a personal link carries the link itself).
-export function practiceWindowUrl(system, { traineeId, link } = {}) {
+// mission: start that mission as soon as the window opens.
+export function practiceWindowUrl(system, { traineeId, link, mission } = {}) {
   const q = new URLSearchParams({ system })
   if (link) q.set('link', link)
   else if (traineeId) q.set('trainee', traineeId)
+  if (mission) q.set('mission', mission)
   return `/training.html?${q}`
 }
 
@@ -69,4 +71,11 @@ export function openPracticeWindow(system, who, open = globalThis.open, scr = gl
   const w = scr?.availWidth || 1920
   const h = scr?.availHeight || 1080
   return open(practiceWindowUrl(system, who), `wcs-practice-${system}`, `popup=yes,left=0,top=0,width=${w},height=${h}`)
+}
+
+// Missions still to do first (in order), passed ones apart so they can be
+// tucked away.
+export function splitMissions(missions) {
+  const list = missions || []
+  return { todo: list.filter(m => !m.passed), passed: list.filter(m => m.passed) }
 }
