@@ -88,32 +88,33 @@ function ClubPick({ title, clubs, onPick, onClose }) {
   )
 }
 
-// The phone's "New" sheet: every quick action as a row.
-function NewMenu({ items, onPick, onClose }) {
+// The phone's floating + in the bottom-right corner. Tapping it turns the +
+// into an x and fans the actions up out of it, one after another.
+function Fab({ items, onPick }) {
+  const [open, setOpen] = useState(false)
   useEffect(() => {
-    const esc = e => { if (e.key === 'Escape') onClose() }
+    if (!open) return
+    const esc = e => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('keydown', esc)
     return () => document.removeEventListener('keydown', esc)
-  }, [onClose])
+  }, [open])
   return createPortal(
-    <div className="b-sheet hq-pick" role="dialog" aria-modal="true" aria-label="New">
-      <button type="button" className="b-sheet__scrim" aria-label="Close" onClick={onClose} />
-      <div className="b-sheet__panel">
-        <div className="b-sheet__grip" />
-        <button type="button" className="b-sheet__x" onClick={onClose} aria-label="Close" title="Close">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" /></svg>
-        </button>
-        <div className="b-sheet__head"><div><h2 className="b-display b-sheet__title">New</h2></div></div>
-        <div className="hq-menu">
-          {items.map(i => (
-            <button key={i.key} type="button" className="hq-menu__row" onClick={() => onPick(i)}>
-              <span className="hq-menu__ic"><Glyph name={i.icon} /></span>
-              <span>{i.label}</span>
-              <svg className="hq-menu__chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m8 5 5 5-5 5" /></svg>
-            </button>
-          ))}
-        </div>
+    <div className={`hq-fab${open ? ' is-open' : ''}`}>
+      <button type="button" className="hq-fab__scrim" aria-label="Close" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)} />
+      <div className="hq-fab__list" role="menu" aria-hidden={!open}>
+        {items.map((i, n) => (
+          <button key={i.key} type="button" role="menuitem" className="hq-fab__item" tabIndex={open ? 0 : -1}
+            style={{ '--i': items.length - 1 - n }}
+            onClick={() => { setOpen(false); onPick(i) }}>
+            <span className="hq-fab__label">{i.label}</span>
+            <span className="hq-fab__ic"><Glyph name={i.icon} /></span>
+          </button>
+        ))}
       </div>
+      <button type="button" className="hq-fab__btn" aria-expanded={open} aria-label={open ? 'Close quick actions' : 'Quick actions'}
+        onClick={() => setOpen(o => !o)}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+      </button>
     </div>,
     document.body,
   )
@@ -132,7 +133,6 @@ export default function HomeActions({ location, clubs = [], club = null, extra =
   const [popup, setPopup] = useState(null)
   const [asking, setAsking] = useState(null) // { key, label }
   const [missing, setMissing] = useState(null)
-  const [menu, setMenu] = useState(false)
 
   const forms = [
     { key: 'tour', label: 'Book tour', icon: 'tour' },
@@ -165,14 +165,7 @@ export default function HomeActions({ location, clubs = [], club = null, extra =
   return (
     <>
       {variant === 'phone' ? (
-        // Phone: one red "New" button; the actions slide up from it.
-        <button type="button" className="hq-new" onClick={() => setMenu(true)} aria-haspopup="dialog">
-          <span className="hq-new__plus" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-          </span>
-          <span className="hq-new__t">New</span>
-          <span className="hq-new__s">{items.map(i => SHORT[i.key] || i.label).join(' · ')}</span>
-        </button>
+        <Fab items={items} onPick={i => i.onClick()} />
       ) : (
         <nav className={`hq hq--${variant}`} aria-label="Quick actions">
           {items.map(i => (
@@ -184,7 +177,6 @@ export default function HomeActions({ location, clubs = [], club = null, extra =
           ))}
         </nav>
       )}
-      {menu && <NewMenu items={items} onPick={i => { setMenu(false); i.onClick() }} onClose={() => setMenu(false)} />}
       {asking && <ClubPick title={asking.label} clubs={clubs} onPick={pick} onClose={() => setAsking(null)} />}
       {missing && createPortal(<div className="hq-toast" role="status">{missing}</div>, document.body)}
       {popup && <ActionPopup title={popup.title} url={popup.url} onClose={() => setPopup(null)} />}
