@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { loadRecent, addRecent, forgetRecent, filterPeople, initials, ago, practiceWindowUrl, personalLinkUrl, openPracticeWindow } from './who.js'
+import { loadRecent, addRecent, forgetRecent, filterPeople, initials, ago, practiceWindowUrl, personalLinkUrl, openPracticeWindow, splitMissions } from './who.js'
 
 const mem = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) } }
 
@@ -50,4 +50,12 @@ test('opens one named, screen-sized popup per system, carrying the trainee', () 
   openPracticeWindow('crm', { traineeId: 't1' }, fake, { availWidth: 2560, availHeight: 1400 })
   assert.deepEqual(calls[0], ['/training.html?system=crm&trainee=t1', 'wcs-practice-crm', 'popup=yes,left=0,top=0,width=2560,height=1400'])
   assert.equal(openPracticeWindow('abc', {}, () => null, {}), null)
+})
+
+test('mission deep link and splitting passed missions off', () => {
+  assert.equal(practiceWindowUrl('crm', { traineeId: 't1', mission: 'crm_reply' }), '/training.html?system=crm&trainee=t1&mission=crm_reply')
+  const { todo, passed } = splitMissions([{ key: 'a', passed: true }, { key: 'b' }, { key: 'c', passed: false }])
+  assert.deepEqual(todo.map(m => m.key), ['b', 'c'])
+  assert.deepEqual(passed.map(m => m.key), ['a'])
+  assert.deepEqual(splitMissions(null), { todo: [], passed: [] })
 })

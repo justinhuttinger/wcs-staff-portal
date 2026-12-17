@@ -16,7 +16,8 @@ import PracticeSession from './PracticeSession'
 import WhoIsTraining from './WhoIsTraining'
 import CallStudio from './calls/CallStudio'
 import TeamPanel from './TeamPanel'
-import { openPracticeWindow, initials, ago } from './who'
+import MissionBoard from './MissionBoard'
+import { openPracticeWindow, practiceWindowUrl, initials, ago } from './who'
 import './training.css'
 
 const SYSTEMS = {
@@ -96,39 +97,6 @@ function RecentCalls({ calls, onCalls }) {
   )
 }
 
-function MissionTable({ missions, onOpen }) {
-  return (
-    <div className="tr-missions">
-      {Object.keys(SYSTEMS).map(k => {
-        const list = missions.filter(m => m.system === k)
-        if (!list.length) return null
-        const passed = list.filter(m => m.passed).length
-        return (
-          <div key={k} className="tp-card tr-list">
-            <div className="tr-list__h">
-              <b>{SYSTEMS[k].label} missions</b>
-              <span className="tr-muted">{passed} of {list.length} passed</span>
-              <button type="button" className="tp-btn" onClick={() => onOpen(k)}>Open {SYSTEMS[k].label}</button>
-            </div>
-            <ul>
-              {list.map((m, i) => (
-                <li key={m.key}>
-                  <span className={`tr-num${m.passed ? ' is-done' : ''}`}>{m.passed ? '✓' : i + 1}</span>
-                  <span className="tr-grow"><b>{m.title}</b>{m.prompt && <small>{m.prompt}</small>}</span>
-                  {m.passed ? <span className="tp-chip tp-chip--green">Passed · {m.best_score}</span>
-                    : m.attempts ? <span className="tp-chip tp-chip--amber">Best {m.best_score}</span>
-                      : <span className="tp-chip tp-chip--grey">Not tried</span>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )
-      })}
-      <p className="tr-muted tr-small">Start a mission from the menu in GHL or ABC practice. A mission passes at 80 or more.</p>
-    </div>
-  )
-}
-
 export default function TrainingApp({ onBack, link = null }) {
   const [me, setMe] = useState(null)
   const [trainee, setTrainee] = useState(null)
@@ -176,10 +144,15 @@ export default function TrainingApp({ onBack, link = null }) {
     setTrainee(t); setPicking(false); setMissions([]); setCalls([]); setError('')
   }
 
-  const open = (k) => {
+  // mission: start that mission as soon as the window opens.
+  const open = (k, mission) => {
     const prev = opened[k]
-    if (prev && prev !== true && !prev.closed) { prev.focus(); return }
-    const win = openPracticeWindow(k, { traineeId: trainee?.id, link })
+    const who = { traineeId: trainee?.id, link, mission }
+    if (prev && prev !== true && !prev.closed) {
+      if (mission) prev.location.assign(practiceWindowUrl(k, who))
+      prev.focus(); return
+    }
+    const win = openPracticeWindow(k, who)
     if (win) { win.focus(); setOpened(o => ({ ...o, [k]: win })) }
     // The WCS desktop app turns new windows into its own tabs and hands back
     // nothing; practice is already open there, so don't open it here too.
@@ -220,7 +193,7 @@ export default function TrainingApp({ onBack, link = null }) {
   const tabs = [
     { key: 'practice', label: 'Practice' },
     { key: 'calls', label: 'Calls', count: calls.filter(c => c.status === 'graded').length || null },
-    { key: 'missions', label: 'Missions', count: missions.length ? `${missions.filter(m => m.passed).length}/${missions.length}` : null },
+    { key: 'missions', label: 'Missions', count: missions.filter(m => !m.passed).length || null },
     ...(me.can_manage ? [{ key: 'team', label: 'Team' }] : []),
   ]
 
@@ -275,7 +248,12 @@ export default function TrainingApp({ onBack, link = null }) {
         </>
       )}
       {tab === 'calls' && <CallStudio traineeName={trainee.name} clubName={club?.name || ''} onCallDone={load} />}
-      {tab === 'missions' && <MissionTable missions={missions} onOpen={open} />}
+      {tab === 'missions' && (
+        <>
+          <MissionBoard missions={missions} onStart={(m) => open(m.system, m.key)} />
+          <p className="tr-muted tr-small">A mission opens GHL or ABC practice and starts straight away. 80 or more passes; passed missions move to the Passed drawer.</p>
+        </>
+      )}
       {tab === 'team' && me.can_manage && <TeamPanel clubs={me.clubs || []} initialClub={trainee.club_number} />}
     </ToolPage>
   )

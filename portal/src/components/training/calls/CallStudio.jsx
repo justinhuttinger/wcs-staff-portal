@@ -2,7 +2,7 @@
 // practice GHL needed. Set up the lead, read the club's script, call, then
 // get the score on the WCS University rubric. Nothing is dialled; the lead is
 // an ElevenLabs voice agent and the call is saved to the trainee's progress.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAiCall, clock } from './useAiCall'
 import { getCallsConfig } from '../crm/callsConfig'
 import { getScripts } from './clubScripts'
@@ -84,6 +84,9 @@ export default function CallStudio({ traineeName = '', clubName = '', onCallDone
   const [scriptName, setScriptName] = useState('')
   const [showScript, setShowScript] = useState(true)
   const c = useAiCall()
+  // The conversation scrolls in its own box and follows the newest line.
+  const liveRef = useRef(null)
+  useEffect(() => { const el = liveRef.current; if (el) el.scrollTop = el.scrollHeight }, [c.lines.length])
 
   useEffect(() => { getCallsConfig().then(setCfg) }, [])
   useEffect(() => { getScripts().then(setScripts) }, [])
@@ -183,8 +186,8 @@ export default function CallStudio({ traineeName = '', clubName = '', onCallDone
               )}
             </div>
             {c.lines.length > 0 && (
-              <div className="tr-live">
-                {c.lines.slice(-6).map((l, i) => <p key={i} className={l.role === 'you' ? 'is-you' : ''}><b>{l.role === 'you' ? 'You' : lead.first_name || 'Lead'}</b>{l.text}</p>)}
+              <div className="tr-live" ref={liveRef} aria-live="polite">
+                {c.lines.map((l, i) => <p key={i} className={l.role === 'you' ? 'is-you' : ''}><b>{l.role === 'you' ? 'You' : lead.first_name || 'Lead'}</b>{l.text}</p>)}
               </div>
             )}
             {c.phase === 'idle' && <p className="tr-muted tr-small tr-center">Uses your microphone. Talk like it&rsquo;s a real call; hang up when you&rsquo;re done and you&rsquo;ll get a score.</p>}

@@ -12,6 +12,8 @@ import { singleFlight, latestOnly } from './sim/guard'
 import { clearDayWorld, loadDayWorld, saveDayWorld } from './sim/dayWorld'
 import { trainingContext } from './trainingApi'
 import ResultPanel from './ResultPanel'
+import MissionBoard from './MissionBoard'
+import './training.css'
 import PracticeWorkspace from './PracticeWorkspace'
 import { TypingContext } from './crm/leadReplies'
 import { useLeadReplies } from './crm/useLeadReplies'
@@ -55,40 +57,29 @@ function MissionCard({ mission, onSubmit, onQuit, submitting }) {
 function PracticeMenu({ system, missions, onStart, onReset, onExit, onClose }) {
   return (
     <div className="fixed inset-0 z-[70] bg-black/40 flex justify-end" onClick={onClose}>
-      <aside className={`w-full max-w-[420px] h-full bg-white text-[#111827] p-4 overflow-y-auto ${ui}`} onClick={e => e.stopPropagation()}>
-        <div className="flex items-center mb-1">
-          <h3 className="text-base font-bold">{LABEL[system]} practice</h3>
-          <button type="button" onClick={onClose} className="ml-auto text-2xl leading-none text-gray-500 hover:text-gray-900" aria-label="Close">×</button>
+      <aside className="tm-menu" onClick={e => e.stopPropagation()}>
+        <div className="tm-menu__head">
+          <div>
+            <div className="tm-menu__kick">Practice mode</div>
+            <h3 className="tm-menu__title">{LABEL[system]} practice</h3>
+          </div>
+          <button type="button" onClick={onClose} className="tm-menu__x" aria-label="Close">&times;</button>
+          <p>Made-up people and data. Nothing here touches the real {LABEL[system]}. Your practice data stays until tomorrow, then starts fresh.</p>
+          <div className="tm-menu__acts">
+            <button type="button" onClick={onReset}>Reset practice data</button>
+            <button type="button" onClick={onExit}>Exit practice</button>
+          </div>
         </div>
-        <p className="text-gray-500 mb-3">Fake people and data. Nothing here touches the real {LABEL[system]}. Your practice data stays until tomorrow, then starts fresh.</p>
-        <div className="flex gap-2 mb-4">
-          <button type="button" onClick={onReset} className="px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50">Reset practice data</button>
-          <button type="button" onClick={onExit} className="px-3 py-1.5 rounded-lg border border-gray-300 hover:bg-gray-50">Exit</button>
-        </div>
-        <h4 className="font-semibold mb-1">Missions</h4>
-        <p className="text-gray-500 mb-2">Each one starts a fresh setup and is scored when you submit. 80 passes.</p>
-        <div className="space-y-2">
-          {missions.length === 0 && <div className="text-gray-500">No missions here yet.</div>}
-          {missions.map(m => (
-            <div key={m.key} className="rounded-lg border border-gray-200 p-3">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold">{m.title}</span>
-                {m.passed && <span className="ml-auto text-[11px] font-semibold text-green-600">Passed</span>}
-              </div>
-              <p className="text-gray-600 mt-1">{m.prompt}</p>
-              <div className="flex items-center mt-2">
-                <span className="text-gray-500 text-xs">{m.attempts ? `Best ${m.best_score} · ${m.attempts} ${m.attempts === 1 ? 'try' : 'tries'}` : 'Not tried yet'}</span>
-                <button type="button" onClick={() => onStart(m.key)} className="ml-auto px-3 py-1 rounded-lg bg-[#c62828] text-white text-xs font-semibold">{m.attempts ? 'Again' : 'Start'}</button>
-              </div>
-            </div>
-          ))}
+        <div className="tm-menu__body">
+          <div className="tr-lab">Missions</div>
+          <MissionBoard missions={missions} onStart={(m) => onStart(m.key)} compact showSystem={false} />
         </div>
       </aside>
     </div>
   )
 }
 
-export default function PracticeSession({ system, onExit }) {
+export default function PracticeSession({ system, onExit, startMission = null }) {
   // Each trainee keeps their own practice world on a shared computer.
   const who = trainingContext()
   const worldId = who.traineeId ? `${system}-${who.traineeId}` : who.link ? `${system}-link` : system
@@ -145,6 +136,14 @@ export default function PracticeSession({ system, onExit }) {
     } catch (e) { setError(e.message) }
   }
 
+  // Opened from a mission on the Training page: start it straight away.
+  const autoStarted = useRef(false)
+  useEffect(() => {
+    if (!startMission || autoStarted.current) return
+    autoStarted.current = true
+    start(startMission)
+  }, [startMission]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const sandboxRef = useRef(null)
   sandboxRef.current = sandbox
   const deliver = useCallback((action) => setSandbox(s => (s ? dispatchSim(s, action) : s)), [])
@@ -169,6 +168,7 @@ export default function PracticeSession({ system, onExit }) {
     setSubmitting(false)
   }), [])
 
+  const todoCount = missions.filter(m => !m.passed).length
   const leaveMission = () => { setAttempt(null); setSim(null); setResult(null); loadMissions() }
 
   return (
@@ -190,7 +190,7 @@ export default function PracticeSession({ system, onExit }) {
           // Top-center tab: the one spot neither app puts a button (their corners hold Pay / Check Out).
           className={`fixed top-0 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2 px-3 py-1 rounded-b-lg bg-[#111827]/90 text-white text-[12px] shadow-lg ring-1 ring-white/10 hover:bg-black ${ui} font-semibold`}>
           <span className="w-2 h-2 rounded-full bg-[#22c55e]" aria-hidden="true" />
-          Practice mode{missions.length ? ` · ${missions.length} ${missions.length === 1 ? 'mission' : 'missions'}` : ''} ▾
+          Practice mode{missions.length ? ` · ${todoCount ? `${todoCount} ${todoCount === 1 ? 'mission' : 'missions'} to go` : 'all missions passed'}` : ''} ▾
         </button>
       )}
 
