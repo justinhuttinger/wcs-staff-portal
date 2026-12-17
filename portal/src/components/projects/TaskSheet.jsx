@@ -95,7 +95,7 @@ export default function TaskSheet({ task, members, categories, defaultAssignee, 
   const assignedBy = task?.created_by ? nameOf(task.created_by) : null
 
   return createPortal(
-    <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex p-2 sm:p-5"
+    <div className="shell-pane shell-pane--sheet fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex p-2 sm:p-5"
       onMouseDown={e => { if (e.target === e.currentTarget) requestClose() }}>
       <div role="dialog" aria-modal="true" aria-label={task ? task.title : 'New task'}
         className="flex-1 min-h-0 bg-surface border border-border rounded-2xl shadow-2xl overflow-y-auto lg:overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(0,3fr)_minmax(340px,2fr)]">
