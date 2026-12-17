@@ -411,7 +411,7 @@ export default function SocialComposer({ post: existing, accounts, startDay, onC
   const stats = existing?.stats || {}
 
   return createPortal(
-    <div className="fixed inset-0 z-[160] bg-bg flex flex-col" role="dialog" aria-modal="true" aria-label="Social post">
+    <div className="shell-pane fixed inset-0 z-[160] bg-bg flex flex-col" role="dialog" aria-modal="true" aria-label="Social post">
       <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-border bg-surface">
         <div className="flex items-center gap-3 min-w-0">
           <h2 className="text-base font-bold text-text-primary truncate">{post.title || (existing ? (locked ? 'Post' : status === 'in_review' ? 'Review submission' : 'Edit post') : 'New post')}</h2>
