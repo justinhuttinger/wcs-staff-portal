@@ -154,7 +154,7 @@ export function PackageActions({ pkg, defaultEmail, onEmailed }) {
           Email
         </button>
         {pkg.worker_id && !inPaychex && (
-          <button type="button" className={BTN} onClick={toPaychex} disabled={!!busy} title="Save this PDF to their Paychex file (HR only, not shown to them)">
+          <button type="button" className={BTN} onClick={toPaychex} disabled={!!busy} title="Save this PDF to their Paychex file, where they can see it">
             {busy === 'paychex' ? 'Saving…' : 'Save to Paychex'}
           </button>
         )}

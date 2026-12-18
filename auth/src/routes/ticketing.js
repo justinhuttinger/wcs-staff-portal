@@ -17,7 +17,7 @@ const { SHARE_TOKEN_BYTES, apiOrigin, buildShareUrl } = require('../lib/ticketSh
 const ticketNotify = require('../services/ticketNotify')
 const { resolveRequestForTicket } = require('../services/saveTicketSync')
 const { getWorkers, createWorker, addWorkerCommunication, uploadWorkerDocument, hiringDocumentCategory } = require('../services/paychex')
-const { isAllowedFile, contentTypeFor, MAX_UPLOAD_BYTES: PAYCHEX_MAX_BYTES } = require('./hrFilesHelpers')
+const { filesForPaychex } = require('../services/paychexFiles')
 const { getPaychexBySlug } = require('../config/paychexLocations')
 const memoryCache = require('../services/memoryCache')
 const {
@@ -575,9 +575,11 @@ async function requireHandler(req, res, next) {
 // caller re-sends with force: true to create them anyway.
 const NEW_HIRE_RE = /new[-\s]?hire/i
 
-// Save a ticket's attachments to the hire's Paychex file (hiring paperwork
-// category, HR-only). Files already sent are skipped, so a retry never makes a
-// duplicate. One failure does not stop the rest; each file reports back.
+// Save a ticket's attachments to the hire's Paychex file, under the hiring
+// paperwork category and visible to the employee (it's paperwork they filled
+// out). A zip is unpacked and each document inside is sent on its own.
+// Files already sent are skipped, so a retry never makes a duplicate. One
+// failure does not stop the rest; each attachment reports back.
 async function sendAttachmentsToPaychex(ticket, workerId, companyId, attachmentIds) {
   const ids = [...new Set((attachmentIds || []).map(String))].slice(0, 25)
   if (!ids.length) return []
@@ -593,17 +595,19 @@ async function sendAttachmentsToPaychex(ticket, workerId, companyId, attachmentI
   for (const a of rows || []) {
     const out = { id: a.id, file_name: a.file_name }
     if (a.paychex_document_id) { results.push({ ...out, ok: true, already: true }); continue }
-    if (!isAllowedFile(a.file_name)) { results.push({ ...out, ok: false, error: 'Paychex only takes PDF, image, Word, Excel or text files' }); continue }
-    if (a.size_bytes && a.size_bytes > PAYCHEX_MAX_BYTES) { results.push({ ...out, ok: false, error: 'Over the 15 MB Paychex limit' }); continue }
     try {
       const { data: blob, error: dlErr } = await supabaseAdmin.storage.from(BUCKET).download(a.storage_path)
       if (dlErr) throw dlErr
-      const buffer = Buffer.from(await blob.arrayBuffer())
-      const { docId } = await uploadWorkerDocument(workerId, buffer, a.file_name, contentTypeFor(a.file_name), { category })
-      const sent = { paychex_document_id: docId || 'uploaded', paychex_uploaded_at: new Date().toISOString() }
+      const { files, skipped } = await filesForPaychex(a.file_name, Buffer.from(await blob.arrayBuffer()))
+      const docIds = []
+      for (const f of files) {
+        const { docId } = await uploadWorkerDocument(workerId, f.buffer, f.name, f.contentType, { category, workerVisible: true })
+        docIds.push(docId || 'uploaded')
+      }
+      const sent = { paychex_document_id: docIds.join(','), paychex_uploaded_at: new Date().toISOString() }
       const { error: upErr } = await supabaseAdmin.from('ticket_attachments').update(sent).eq('id', a.id)
       if (upErr) console.error('[Ticketing] Failed to record Paychex upload:', upErr.message)
-      results.push({ ...out, ok: true, ...sent })
+      results.push({ ...out, ok: true, ...sent, count: files.length, skipped })
     } catch (err) {
       console.error('[Ticketing] Paychex file upload failed:', err.message)
       results.push({ ...out, ok: false, error: err.message })
@@ -613,7 +617,8 @@ async function sendAttachmentsToPaychex(ticket, workerId, companyId, attachmentI
 }
 
 function filesComment(results) {
-  const sent = results.filter(r => r.ok && !r.already).map(r => r.file_name)
+  const sent = results.filter(r => r.ok && !r.already)
+    .map(r => (r.count > 1 ? `${r.file_name} (${r.count} files)` : r.file_name))
   const failed = results.filter(r => !r.ok).map(r => r.file_name)
   const parts = []
   if (sent.length) parts.push(`Saved to their Paychex file: ${sent.join(', ')}.`)

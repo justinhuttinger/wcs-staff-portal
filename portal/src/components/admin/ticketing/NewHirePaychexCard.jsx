@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { ticketing } from '../../../lib/api'
 import { packetFieldsFromTicket, CLUB_INFO } from '../../../lib/newHirePacket'
 
-// Files Paychex takes (the same list HR uploads allow), up to 15 MB.
-const PAYCHEX_FILE_RE = /\.(pdf|jpe?g|png|webp|heic|heif|docx?|xlsx?|txt)$/i
-const PAYCHEX_MAX_BYTES = 15 * 1024 * 1024
+// Files Paychex takes (the same list HR uploads allow). A zip is unpacked on
+// the server and each document inside is sent on its own.
+const PAYCHEX_FILE_RE = /\.(pdf|jpe?g|png|webp|heic|heif|docx?|xlsx?|txt|zip)$/i
 function paychexCanTake(a) {
-  return PAYCHEX_FILE_RE.test(a.file_name || '') && !(a.size_bytes > PAYCHEX_MAX_BYTES)
+  return PAYCHEX_FILE_RE.test(a.file_name || '')
 }
 
 // Tick-list of the ticket's files to save to the hire's Paychex file.
@@ -28,8 +28,9 @@ function FilePicker({ files, picked, onToggle, results }) {
             )}
             <span className="min-w-0">
               <span className={`break-all ${ok || sent ? 'text-text-primary' : 'text-text-muted'}`}>{a.file_name}</span>
-              {sent && <span className="text-green-700"> · in Paychex</span>}
-              {!sent && !ok && <span className="text-text-muted"> · Paychex can't take this file type or size</span>}
+              {sent && <span className="text-green-700"> · in Paychex{r?.count > 1 ? ` (${r.count} files from the zip)` : ''}</span>}
+              {r?.ok && r.skipped?.length > 0 && <span className="block text-text-muted">Left out of the zip: {r.skipped.join(', ')}</span>}
+              {!sent && !ok && <span className="text-text-muted"> · Paychex can't take this file type</span>}
               {r && !r.ok && <span className="block text-wcs-red">Not saved: {r.error}</span>}
             </span>
           </li>
@@ -161,7 +162,7 @@ export default function NewHirePaychexCard({ ticket, type, attachments = [], onS
 
       {attachments.length > 0 && (
         <div className="mt-3">
-          <p className="text-[11px] font-semibold text-text-muted">Also save to their Paychex file (HR only, they won't see these)</p>
+          <p className="text-[11px] font-semibold text-text-muted">Also save to their Paychex file (they'll see these in Paychex; zips are unpacked)</p>
           <FilePicker files={attachments} picked={picked} onToggle={toggle} results={results} />
         </div>
       )}

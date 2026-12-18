@@ -229,7 +229,7 @@ router.get('/:id/pdf', requireRole('manager'), async (req, res) => {
 
 // ---------------------------------------------------------------------------
 // POST /compensation-packages/:id/paychex  (manager+)
-// Saves the package PDF to the person's Paychex file (HR-only). Needs a
+// Saves the package PDF to the person's Paychex file, where they can see it. Needs a
 // package made for someone already in Paychex. Never uploads twice.
 // ---------------------------------------------------------------------------
 router.post('/:id/paychex', requireRole('manager'), async (req, res) => {
@@ -250,7 +250,7 @@ router.post('/:id/paychex', requireRole('manager'), async (req, res) => {
 
     const company = getPaychexBySlug(pkg.location_slug)
     const category = company ? await hiringDocumentCategory(company.companyId) : undefined
-    const { docId } = await uploadWorkerDocument(pkg.worker_id, buf, packageFileName(pkg), 'application/pdf', { category })
+    const { docId } = await uploadWorkerDocument(pkg.worker_id, buf, packageFileName(pkg), 'application/pdf', { category, workerVisible: true })
     const sent = { paychex_document_id: docId || 'uploaded', paychex_uploaded_at: new Date().toISOString() }
     const { error } = await supabaseAdmin.from('compensation_packages').update(sent).eq('id', pkg.id)
     if (error) console.error('[CompPackages] Failed to record Paychex upload:', error.message)
