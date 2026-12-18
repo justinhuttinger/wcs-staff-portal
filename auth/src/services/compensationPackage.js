@@ -4,10 +4,11 @@
 // turn a saved package into the HTML that PDFShift renders. No express or
 // supabase here, so it can be unit-tested on its own.
 
-const { TYPES, EMPLOYMENT_TYPES, getTemplate } = require('../config/compensationTemplates')
+const { TYPES, EMPLOYMENT_TYPES, getTemplate, minimumWageFor } = require('../config/compensationTemplates')
 
 const MAX_ITEMS = 40
 const MAX_BONUSES = 20
+const MAX_TIERS = 10
 
 function str(v, max = 500) {
   if (v == null) return ''
@@ -18,6 +19,23 @@ function num(v) {
   if (v === '' || v == null) return null
   const n = Number(String(v).replace(/[$,%\s]/g, ''))
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null
+}
+
+// Sliding-scale tiers: whole-number thresholds, ascending, no repeats.
+// Returns { tiers } or { error }.
+function cleanTiers(raw, label, mustBeComplete) {
+  const list = Array.isArray(raw) ? raw.slice(0, MAX_TIERS) : []
+  const tiers = list
+    .filter(t => t && typeof t === 'object')
+    .map(t => ({ from: Number.parseInt(t.from, 10), rate: num(t.rate) }))
+  if (!mustBeComplete) return { tiers: tiers.filter(t => Number.isFinite(t.from)) }
+  if (tiers.length === 0) return { error: `Add at least one tier to "${label}"` }
+  for (const [i, t] of tiers.entries()) {
+    if (!Number.isFinite(t.from) || t.from < 1) return { error: `Every tier in "${label}" needs a starting session count` }
+    if (t.rate == null) return { error: `Enter a rate for every tier in "${label}"` }
+    if (i > 0 && t.from <= tiers[i - 1].from) return { error: `Tiers in "${label}" must go up: each starts above the one before` }
+  }
+  return { tiers }
 }
 
 function isoDate(v) {
@@ -46,6 +64,9 @@ function normalizePackage(input = {}) {
   const employee_name = str(input.employee_name, 200)
   if (!employee_name) return { error: 'employee_name is required' }
 
+  const effective_date = isoDate(input.effective_date)
+  const minWage = minimumWageFor(input.location_slug, effective_date)
+
   const rawItems = Array.isArray(input.items) ? input.items.slice(0, MAX_ITEMS) : []
   const items = []
   for (const raw of rawItems) {
@@ -59,30 +80,44 @@ function normalizePackage(input = {}) {
       key: str(raw.key, 60) || null,
       label,
       type,
-      amount: type === 'text' ? null : num(raw.amount),
+      amount: type === 'text' || type === 'tiered' ? null : num(raw.amount),
       unit: str(raw.unit, 80),
       details: str(raw.details, 1000),
       included: required ? true : raw.included !== false,
       // Recorded so the file shows which terms were changed from the standard.
       edited: !!raw.edited,
       custom: !templateItem,
+      base: !!templateItem?.base,
     }
-    if (item.included && type !== 'text' && item.amount == null) {
-      return { error: `Enter an amount for "${label}" or omit it` }
+    if (type === 'tiered') {
+      const { tiers, error } = cleanTiers(raw.tiers, label, item.included)
+      if (error) return { error }
+      item.tiers = tiers
+      item.period = str(raw.period, 40) || 'month'
+    } else if (item.included && type !== 'text' && item.amount == null) {
+      return { error: `Enter an amount for "${label}" or leave it off` }
+    }
+    // Allowed, but recorded: the manager was warned it is under the minimum.
+    if (type === 'hourly' && item.amount != null && item.amount < minWage.rate) {
+      item.below_minimum_wage = minWage.rate
     }
     items.push(item)
+  }
+  if (template.items.some(t => t.base) && !items.some(i => i.included && i.base)) {
+    return { error: 'Switch on base pay (an hourly wage or a salary)' }
   }
   if (!items.some(i => i.included)) return { error: 'The package needs at least one pay item' }
 
   const rawBonuses = Array.isArray(input.bonuses) ? input.bonuses.slice(0, MAX_BONUSES) : []
   const bonuses = []
   for (const raw of rawBonuses) {
-    if (!raw || typeof raw !== 'object') continue
+    if (!raw || typeof raw !== 'object' || raw.included === false) continue
     const title = str(raw.title, 120)
     const how_earned = str(raw.how_earned, 2000)
     if (!title && !how_earned) continue
     if (!title) return { error: 'Every bonus needs a name' }
     if (!how_earned) return { error: `Describe how "${title}" is earned` }
+    if (!str(raw.frequency)) return { error: `Choose how often "${title}" is paid out` }
     bonuses.push({
       title,
       amount: str(raw.amount, 80),
@@ -109,7 +144,7 @@ function normalizePackage(input = {}) {
       employee_email: str(input.employee_email, 200) || null,
       position_title: str(input.position_title, 120) || template.defaultTitle,
       employment_type,
-      effective_date: isoDate(input.effective_date),
+      effective_date,
       items,
       bonuses,
       notes: str(input.notes, 4000) || null,
@@ -125,6 +160,7 @@ const usd = (n, digits) => '$' + Number(n).toLocaleString('en-US', {
 
 /** How a line item's amount reads on the package. '' for text items. */
 function formatAmount(item) {
+  if (item.type === 'tiered') return 'Sliding scale'
   if (item.type === 'text' || item.amount == null) return ''
   switch (item.type) {
     case 'hourly': return `${usd(item.amount, 2)} / hour`
@@ -133,6 +169,17 @@ function formatAmount(item) {
     case 'percent': return item.unit ? `${item.amount}% of ${item.unit}` : `${item.amount}%`
     default: return ''
   }
+}
+
+/** Sliding-scale rows for print: [{ range: '10-19 sessions', rate: '$28.00' }]. */
+function tierRows(item) {
+  const tiers = (item.tiers || []).filter(t => t.rate != null)
+  const unit = item.unit || 'session'
+  return tiers.map((t, i) => {
+    const next = tiers[i + 1]
+    const range = next ? (next.from - 1 > t.from ? `${t.from}-${next.from - 1}` : `${t.from}`) : `${t.from}+`
+    return { range: `${range} ${unit}s`, rate: `${usd(t.rate, 2)} each` }
+  })
 }
 
 function longDate(d) {
@@ -196,6 +243,9 @@ section.s { margin-bottom: 16pt; }
 .grid td.rate .fig { font: 400 15pt/1 var(--disp); display: block; }
 .grid td.rate .per { font-size: 7.8pt; color: var(--s600); font-weight: 600; }
 .grid td.det { color: var(--s800); }
+.tiers { border-collapse: collapse; margin-bottom: 4pt; }
+.tiers td { padding: 2pt 14pt 2pt 0; border-bottom: .75pt solid var(--s200); font-weight: 700; color: var(--ink); }
+.tiers td + td { font: 400 11pt/1 var(--disp); }
 .terms { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12pt; margin-top: 4pt; }
 .term { border: 1.5pt solid var(--red); padding: 8pt 10pt; margin: 6pt 0; break-inside: avoid; }
 .term > b { font: 400 14pt/1 var(--disp); text-transform: uppercase; display: block; color: var(--red); }
@@ -233,6 +283,10 @@ function buildPackageHTML(pkg, { logoUrl } = {}) {
   const footer = `WCS Compensation Package${pkg.employee_name ? `  |  ${pkg.employee_name}` : ''}`
 
   const rows = included.map(i => {
+    if (i.type === 'tiered') {
+      const scale = tierRows(i).map(t => `<tr><td>${e(t.range)}</td><td>${e(t.rate)}</td></tr>`).join('')
+      return `<tr><td class="what">${e(i.label)}</td><td class="rate"><span class="fig">Scale</span><span class="per">per ${e(i.unit || 'session')}, by ${e(i.period || 'month')}</span></td><td class="det"><table class="tiers"><tbody>${scale}</tbody></table>${i.details ? `<p>${e(i.details)}</p>` : ''}</td></tr>`
+    }
     const r = rateParts(i)
     return `<tr><td class="what">${e(i.label)}</td><td class="rate">${
       r ? `<span class="fig">${e(r.fig)}</span><span class="per">${e(r.per)}</span>` : '<span class="per">Included</span>'
@@ -284,5 +338,5 @@ function isEmail(v) {
 }
 
 module.exports = {
-  normalizePackage, buildPackageHTML, formatAmount, packageFileName, escapeHtml, isEmail,
+  normalizePackage, buildPackageHTML, formatAmount, tierRows, packageFileName, escapeHtml, isEmail,
 }

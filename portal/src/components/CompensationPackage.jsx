@@ -17,7 +17,10 @@ import SignaturePad from './SignaturePad'
 // 2. The template's standard terms load as line items. Each is locked to the
 //    standard until the manager clicks Unlock, and each (except base pay) can
 //    be switched off to leave it off this person's package.
-// 3. Add bonuses, each with a blurb on how it is earned.
+//    Hourly wages start at the Oregon minimum wage for the club and effective
+//    date, and warn (but allow) going below it.
+// 3. Bonuses start switched off: turn one on and say what it is, how it is
+//    earned and how often it pays.
 // 4. Review, create: the server saves it and renders the PDF, which can then
 //    be downloaded, printed or emailed from here or from the person's file.
 
@@ -26,7 +29,7 @@ const LABEL = 'text-xs font-semibold text-text-muted uppercase tracking-wider'
 const BTN = 'px-4 py-2 text-sm font-semibold rounded-lg border border-border bg-surface text-text-primary hover:bg-bg transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
 const BTN_RED = 'px-4 py-2 text-sm font-semibold rounded-lg bg-wcs-red text-white hover:bg-wcs-red/90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
 
-const TYPE_LABELS = { hourly: 'Hourly', salary: 'Salary', flat: 'Flat rate', percent: 'Percent', text: 'Text only' }
+const TYPE_LABELS = { hourly: 'Hourly', salary: 'Salary', flat: 'Flat rate', percent: 'Percent', tiered: 'Sliding scale', text: 'Text only' }
 
 const ROLE_ICONS = {
   front_desk: 'M2.25 21h19.5m-18-18v18m10.5-18v18m6-13.5V21M6.75 6.75h.75m-.75 3h.75m-.75 3h.75m3-6h.75m-.75 3h.75m-.75 3h.75M6.75 21v-3.375c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21M3 3h12m-.75 4.5H21m-3.75 3.75h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Zm0 3h.008v.008h-.008v-.008Z',
@@ -40,6 +43,7 @@ const usd = (n, digits) => '$' + Number(n).toLocaleString('en-US', { minimumFrac
 
 // Mirrors formatAmount in auth/src/services/compensationPackage.js.
 export function formatAmount(item) {
+  if (item.type === 'tiered') return 'Sliding scale'
   const n = Number(String(item.amount ?? '').replace(/[$,%\s]/g, ''))
   if (item.type === 'text' || item.amount === '' || item.amount == null || !Number.isFinite(n)) return ''
   switch (item.type) {
@@ -49,6 +53,28 @@ export function formatAmount(item) {
     case 'percent': return item.unit ? `${n}% of ${item.unit}` : `${n}%`
     default: return ''
   }
+}
+
+const toNum = v => {
+  const n = Number(String(v ?? '').replace(/[$,%\s]/g, ''))
+  return v === '' || v == null || !Number.isFinite(n) ? null : n
+}
+
+const todayIso = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+// Mirrors minimumWageFor in auth/src/config/compensationTemplates.js, from the
+// schedule the templates endpoint sends.
+const REGION_LABELS = { portland: 'Portland metro', standard: 'standard', nonurban: 'nonurban' }
+export function minimumWageFor(minimumWage, slug, date) {
+  const schedule = minimumWage?.schedule || []
+  if (!schedule.length) return null
+  const region = minimumWage.clubRegions?.[String(slug || '').toLowerCase()] || 'standard'
+  const on = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : todayIso()
+  const row = [...schedule].reverse().find(r => r.effective <= on) || schedule[0]
+  return { rate: row[region], region, regionLabel: REGION_LABELS[region] }
 }
 
 function formatDate(d) {
@@ -198,42 +224,119 @@ export function PackageDocument({ html }) {
 }
 
 // ---------------------------------------------------------------------------
+// Sliding scale editor: "from N sessions, $X each". The rate of the highest
+// tier reached applies to every session in the period.
+// ---------------------------------------------------------------------------
+function TierEditor({ item, onChange }) {
+  const tiers = item.tiers || []
+  const setTier = (i, patch) => onChange({ tiers: tiers.map((t, n) => (n === i ? { ...t, ...patch } : t)) })
+  const addTier = () => {
+    const last = tiers[tiers.length - 1]
+    onChange({ tiers: [...tiers, { from: last ? Number(last.from || 0) + 10 : 1, rate: '' }] })
+  }
+  const unit = item.unit || 'session'
+  return (
+    <div className="space-y-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <label className="block"><span className="text-[11px] font-semibold text-text-muted">Counted per</span>
+          <input className={INPUT + ' mt-1'} value={item.unit || ''} onChange={e => onChange({ unit: e.target.value })} placeholder="session" /></label>
+        <label className="block"><span className="text-[11px] font-semibold text-text-muted">Over each</span>
+          <select className={INPUT + ' mt-1'} value={item.period || 'month'} onChange={e => onChange({ period: e.target.value })}>
+            {['week', 'pay period', 'month', 'quarter'].map(p => <option key={p} value={p}>{p}</option>)}
+          </select></label>
+      </div>
+      <div className="rounded-lg border border-border overflow-hidden">
+        <div className="grid grid-cols-[1fr_1fr_2.25rem] gap-2 px-3 py-1.5 bg-bg text-[11px] font-semibold text-text-muted uppercase tracking-wider">
+          <span>From ({unit}s in the {item.period || 'month'})</span><span>Pays (each)</span><span />
+        </div>
+        {tiers.map((t, i) => {
+          const next = tiers[i + 1]
+          const range = next && Number(next.from) > Number(t.from) ? `${t.from}–${Number(next.from) - 1}` : `${t.from || '?'}+`
+          return (
+            <div key={i} className="grid grid-cols-[1fr_1fr_2.25rem] gap-2 px-3 py-1.5 border-t border-border items-center">
+              <div className="flex items-center gap-2">
+                <input className={INPUT} inputMode="numeric" value={t.from ?? ''} onChange={e => setTier(i, { from: e.target.value.replace(/\D/g, '') })} aria-label={`Tier ${i + 1} starts at`} />
+                <span className="text-xs text-text-muted whitespace-nowrap">{range}</span>
+              </div>
+              <input className={INPUT} inputMode="decimal" value={t.rate ?? ''} onChange={e => setTier(i, { rate: e.target.value })} placeholder="$ per session" aria-label={`Tier ${i + 1} rate`} />
+              <button type="button" onClick={() => onChange({ tiers: tiers.filter((_, n) => n !== i) })} disabled={tiers.length <= 1}
+                className="p-1.5 rounded-md text-text-muted hover:text-red-600 hover:bg-bg disabled:opacity-30" aria-label={`Remove tier ${i + 1}`}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+              </button>
+            </div>
+          )
+        })}
+      </div>
+      <button type="button" onClick={addTier} className="text-xs font-semibold text-wcs-red hover:underline">+ Add tier</button>
+    </div>
+  )
+}
+
+function TierSummary({ item }) {
+  const tiers = (item.tiers || []).filter(t => toNum(t.rate) != null)
+  if (!tiers.length) return <p className="text-xs text-text-muted">No tier rates set yet. Unlock to fill them in.</p>
+  return (
+    <p className="text-xs text-text-primary">
+      {tiers.map((t, i) => {
+        const next = tiers[i + 1]
+        const range = next ? `${t.from}–${Number(next.from) - 1}` : `${t.from}+`
+        return <span key={i} className="inline-block mr-3"><b>{range}</b>: {usd(toNum(t.rate), 2)} each</span>
+      })}
+      <span className="text-text-muted">per {item.unit || 'session'}, by {item.period || 'month'}</span>
+    </p>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // One pay line in the builder
 // ---------------------------------------------------------------------------
-function LineItem({ item, onChange, onRemove }) {
+function LineItem({ item, minWage, onChange, onRemove }) {
   const unlocked = !item.locked
-  const set = patch => onChange({ ...item, ...patch, edited: item.custom ? item.edited : true })
+  // A line that isn't applied stays one compact row until it's ticked on.
+  const editing = unlocked && (item.included || item.custom)
+  // Only a line that started locked to the standard counts as edited.
+  const set = patch => onChange({ ...item, ...patch, edited: item.edited || !!item.standardLocked })
   const amountLabel = { hourly: '$ per hour', salary: '$ per year', flat: '$ amount', percent: '%' }[item.type]
+  const amount = toNum(item.amount)
+  const belowMin = item.type === 'hourly' && minWage && amount != null && amount < minWage.rate
+
+  function changeType(type) {
+    const patch = { type }
+    if (type === 'tiered' && !item.tiers?.length) patch.tiers = [{ from: 1, rate: '' }, { from: 10, rate: '' }]
+    set(patch)
+  }
 
   return (
-    <div className={`rounded-xl border p-4 transition-colors ${item.included ? 'border-border bg-surface' : 'border-dashed border-border bg-bg/40 opacity-70'}`}>
+    <div className={`rounded-xl border p-4 transition-colors ${item.included ? 'border-border bg-surface' : 'border-dashed border-border bg-bg/40'}`}>
       <div className="flex items-start gap-3">
-        <label className="mt-0.5 shrink-0" title={item.required ? 'Base pay is always included' : item.included ? 'Omit from this package' : 'Include in this package'}>
+        <label className="mt-0.5 shrink-0" title={item.required ? 'Always included' : item.included ? 'Leave off this package' : 'Apply to this package'}>
           <input
             type="checkbox"
             className="w-4 h-4 accent-[#C8102E]"
             checked={item.included}
             disabled={item.required}
             onChange={e => onChange({ ...item, included: e.target.checked })}
-            aria-label={`Include ${item.label}`}
+            aria-label={`Apply ${item.label}`}
           />
         </label>
 
-        <div className="flex-1 min-w-0">
-          {unlocked ? (
+        <div className={`flex-1 min-w-0 ${item.included ? '' : 'opacity-60'}`}>
+          {editing ? (
             <div className="space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-[1fr_9rem] gap-2">
                 <input className={INPUT} value={item.label} onChange={e => set({ label: e.target.value })} placeholder="Line item name" aria-label="Line item name" />
-                <select className={INPUT} value={item.type} onChange={e => set({ type: e.target.value })} aria-label="Pay type" disabled={!!item.required}>
+                <select className={INPUT} value={item.type} onChange={e => changeType(e.target.value)} aria-label="Pay type" disabled={!item.custom}>
                   {Object.entries(TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
-              {item.type !== 'text' && (
+              {item.type === 'tiered' ? (
+                <TierEditor item={item} onChange={set} />
+              ) : item.type !== 'text' && (
                 <div className="grid grid-cols-1 sm:grid-cols-[9rem_1fr] gap-2">
-                  <input className={INPUT} inputMode="decimal" value={item.amount ?? ''} onChange={e => set({ amount: e.target.value })} placeholder={amountLabel} aria-label={amountLabel} />
+                  <input className={INPUT + (belowMin ? ' !border-amber-500' : '')} inputMode="decimal" value={item.amount ?? ''} onChange={e => set({ amount: e.target.value })} placeholder={amountLabel} aria-label={amountLabel} />
                   {(item.type === 'flat' || item.type === 'percent') && (
                     <input className={INPUT} value={item.unit || ''} onChange={e => set({ unit: e.target.value })}
-                      placeholder={item.type === 'flat' ? 'per… (e.g. session delivered)' : 'of… (e.g. PT sales)'} aria-label="Unit" />
+                      placeholder={item.type === 'flat' ? 'per… (e.g. session delivered)' : 'of… (e.g. package value)'} aria-label="Unit" />
                   )}
                 </div>
               )}
@@ -243,16 +346,27 @@ function LineItem({ item, onChange, onRemove }) {
             <div>
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
                 <b className="text-sm text-text-primary">{item.label}</b>
-                <span className="text-sm font-semibold text-text-primary">{formatAmount(item)}</span>
+                {item.type !== 'tiered' && <span className="text-sm font-semibold text-text-primary">{formatAmount(item)}</span>}
                 {item.edited && <span className="text-[10px] font-semibold text-amber-700 bg-amber-100 rounded px-1 py-0.5">edited</span>}
+                {!item.included && <span className="text-[10px] font-semibold text-text-muted bg-bg rounded px-1 py-0.5">not applied</span>}
               </div>
+              {item.type === 'tiered' && <div className="mt-1"><TierSummary item={item} /></div>}
               {item.details && <p className="text-xs text-text-muted mt-0.5">{item.details}</p>}
             </div>
+          )}
+          {item.type === 'hourly' && minWage && (
+            belowMin ? (
+              <p className="mt-2 text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-1">
+                Warning: this is below the Oregon minimum wage of {usd(minWage.rate, 2)}/hour ({minWage.regionLabel}) for this club. You can still save it.
+              </p>
+            ) : item.minWage && (
+              <p className="mt-1 text-[11px] text-text-muted">Oregon minimum wage here: {usd(minWage.rate, 2)}/hour ({minWage.regionLabel})</p>
+            )
           )}
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
-          {item.custom ? (
+          {!item.included && !item.custom ? null : item.custom ? (
             <button type="button" onClick={onRemove} className="p-1.5 rounded-md text-text-muted hover:text-red-600 hover:bg-bg" title="Remove line" aria-label={`Remove ${item.label}`}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
             </button>
@@ -278,25 +392,42 @@ function LineItem({ item, onChange, onRemove }) {
   )
 }
 
-function BonusRow({ bonus, onChange, onRemove }) {
+// A bonus starts switched off. Turned on, it needs what it is, how it is
+// earned and how often it pays.
+function BonusRow({ bonus, frequencies, onChange, onRemove, removable }) {
   const set = patch => onChange({ ...bonus, ...patch })
   return (
-    <div className="rounded-xl border border-border bg-surface p-4 space-y-2">
-      <div className="grid grid-cols-1 sm:grid-cols-[1fr_9rem_9rem_auto] gap-2 items-start">
-        <input className={INPUT} value={bonus.title} onChange={e => set({ title: e.target.value })} placeholder="Bonus name" aria-label="Bonus name" />
-        <input className={INPUT} value={bonus.amount} onChange={e => set({ amount: e.target.value })} placeholder="Amount ($250)" aria-label="Bonus amount" />
-        <select className={INPUT} value={bonus.frequency} onChange={e => set({ frequency: e.target.value })} aria-label="How often">
-          {['', 'One-time', 'Per class', 'Weekly', 'Monthly', 'Quarterly', 'Annually'].map(f => <option key={f} value={f}>{f || 'How often…'}</option>)}
-        </select>
-        <button type="button" onClick={onRemove} className="p-2 rounded-md text-text-muted hover:text-red-600 hover:bg-bg justify-self-end" aria-label="Remove bonus">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
-        </button>
+    <div className={`rounded-xl border p-4 space-y-2 ${bonus.included ? 'border-border bg-surface' : 'border-dashed border-border bg-bg/40'}`}>
+      <div className="flex items-center gap-3">
+        <label className="flex items-center gap-2 text-sm font-semibold text-text-primary cursor-pointer">
+          <input type="checkbox" className="w-4 h-4 accent-[#C8102E]" checked={bonus.included} onChange={e => set({ included: e.target.checked })} />
+          {bonus.included ? (bonus.title || 'Bonus') : 'Add a bonus opportunity'}
+        </label>
+        {removable && (
+          <button type="button" onClick={onRemove} className="ml-auto p-1.5 rounded-md text-text-muted hover:text-red-600 hover:bg-bg" aria-label="Remove bonus">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
+          </button>
+        )}
       </div>
-      <textarea className={INPUT + ' resize-y'} rows={2} value={bonus.how_earned} onChange={e => set({ how_earned: e.target.value })}
-        placeholder="How is this bonus earned? e.g. Earned when 80% of your clients renew in the quarter." aria-label="How the bonus is earned" />
+      {bonus.included && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-[1fr_9rem_9rem] gap-2">
+            <input className={INPUT} value={bonus.title} onChange={e => set({ title: e.target.value })} placeholder="What is the bonus? (e.g. Retention bonus)" aria-label="Bonus name" />
+            <input className={INPUT} value={bonus.amount} onChange={e => set({ amount: e.target.value })} placeholder="Amount ($250)" aria-label="Bonus amount" />
+            <select className={INPUT} value={bonus.frequency} onChange={e => set({ frequency: e.target.value })} aria-label="How often it is paid out">
+              <option value="">Paid out…</option>
+              {frequencies.map(f => <option key={f} value={f}>{f}</option>)}
+            </select>
+          </div>
+          <textarea className={INPUT + ' resize-y'} rows={2} value={bonus.how_earned} onChange={e => set({ how_earned: e.target.value })}
+            placeholder="How is it earned? e.g. Earned when 80% of your clients renew in the quarter." aria-label="How the bonus is earned" />
+        </>
+      )}
     </div>
   )
 }
+
+const blankBonus = () => ({ _id: newId(), included: false, title: '', amount: '', frequency: '', how_earned: '' })
 
 // ---------------------------------------------------------------------------
 // The builder
@@ -316,15 +447,26 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
     getCompensationTemplates().then(setConfig).catch(err => setLoadError(err.message || 'Could not load position templates'))
   }, [])
 
+  const minWage = form && config ? minimumWageFor(config.minimumWage, locationSlug, form.effective_date) : null
+
   function pickRole(t) {
+    const wage = minimumWageFor(config.minimumWage, locationSlug, '')
     setTemplate(t)
     setForm({
       position_title: t.defaultTitle,
       employment_type: t.defaultEmploymentType,
       effective_date: '',
       employee_email: worker.email || '',
-      items: t.items.map(i => ({ ...i, _id: newId(), edited: false, custom: false })),
-      bonuses: [],
+      items: t.items.map(i => ({
+        ...i,
+        _id: newId(),
+        amount: i.minWage && wage ? wage.rate : (i.amount ?? ''),
+        tiers: i.tiers?.map(x => ({ from: x.from, rate: x.rate ?? '' })),
+        edited: false,
+        custom: false,
+        standardLocked: !!i.locked,
+      })),
+      bonuses: [blankBonus()],
       notes: '',
       terms: config.defaultTerms,
       manager_signature: '',
@@ -334,6 +476,20 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
   }
 
   const setField = (k, v) => setForm(f => ({ ...f, [k]: v }))
+
+  // A new effective date can cross a July 1 minimum wage change: carry
+  // minimum-wage lines still at the old minimum over to the new one.
+  function setEffectiveDate(date) {
+    setForm(f => {
+      const before = minimumWageFor(config.minimumWage, locationSlug, f.effective_date)
+      const after = minimumWageFor(config.minimumWage, locationSlug, date)
+      const items = before && after && before.rate !== after.rate
+        ? f.items.map(i => (i.minWage && toNum(i.amount) === before.rate ? { ...i, amount: after.rate } : i))
+        : f.items
+      return { ...f, effective_date: date, items }
+    })
+  }
+
   const updateItem = (id, next) => setForm(f => ({ ...f, items: f.items.map(i => (i._id === id ? next : i)) }))
   const removeItem = id => setForm(f => ({ ...f, items: f.items.filter(i => i._id !== id) }))
   const addItem = () => setForm(f => ({
@@ -342,24 +498,48 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
   }))
   const updateBonus = (id, next) => setForm(f => ({ ...f, bonuses: f.bonuses.map(b => (b._id === id ? next : b)) }))
   const removeBonus = id => setForm(f => ({ ...f, bonuses: f.bonuses.filter(b => b._id !== id) }))
-  const addBonus = (b = {}) => setForm(f => ({
-    ...f,
-    bonuses: [...f.bonuses, { _id: newId(), title: '', amount: '', frequency: '', how_earned: '', ...b }],
-  }))
+  const addBonus = () => setForm(f => ({ ...f, bonuses: [...f.bonuses, { ...blankBonus(), included: true }] }))
 
   // Same checks the server makes, so problems show before Review.
   function validate() {
     for (const i of form.items) {
       if (!i.label.trim()) return 'Every pay line needs a name'
-      if (i.included && i.type !== 'text' && !formatAmount(i)) return `Enter an amount for "${i.label}" or omit it`
+      if (!i.included) continue
+      if (i.type === 'tiered') {
+        const tiers = i.tiers || []
+        if (!tiers.length) return `Add at least one tier to "${i.label}"`
+        for (const [n, t] of tiers.entries()) {
+          if (!(Number(t.from) >= 1)) return `Every tier in "${i.label}" needs a starting session count`
+          if (toNum(t.rate) == null) return `Enter a rate for every tier in "${i.label}"`
+          if (n > 0 && Number(t.from) <= Number(tiers[n - 1].from)) return `Tiers in "${i.label}" must go up: each starts above the one before`
+        }
+      } else if (i.type !== 'text' && !formatAmount(i)) {
+        return `Enter an amount for "${i.label}" or leave it off`
+      }
+    }
+    if (template.items.some(t => t.base) && !form.items.some(i => i.included && i.base)) {
+      return 'Switch on base pay (an hourly wage or a salary)'
     }
     if (!form.items.some(i => i.included)) return 'The package needs at least one pay item'
     for (const b of form.bonuses) {
-      if (!b.title.trim() && !b.how_earned.trim()) continue
+      if (!b.included) continue
       if (!b.title.trim()) return 'Every bonus needs a name'
       if (!b.how_earned.trim()) return `Describe how "${b.title}" is earned`
+      if (!b.frequency) return `Choose how often "${b.title}" is paid out`
     }
     return ''
+  }
+
+  function payload() {
+    return {
+      role_type: template.key,
+      employee_name: worker.displayName,
+      worker_id: worker.workerId,
+      location_slug: locationSlug || undefined,
+      ...form,
+      bonuses: form.bonuses.filter(b => b.included),
+      manager_signature: form.manager_signature || null,
+    }
   }
 
   async function toReview() {
@@ -373,18 +553,6 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
       setPreviewHtml(r.html)
     } catch (err) {
       setError(err.message || 'Could not build the preview')
-    }
-  }
-
-  function payload() {
-    return {
-      role_type: template.key,
-      employee_name: worker.displayName,
-      worker_id: worker.workerId,
-      location_slug: locationSlug || undefined,
-      ...form,
-      bonuses: form.bonuses.filter(b => b.title.trim() || b.how_earned.trim()),
-      manager_signature: form.manager_signature || null,
     }
   }
 
@@ -410,7 +578,7 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
       <div className="space-y-4">
         <div>
           <h3 className="text-base font-bold text-text-primary">Compensation package for {worker.displayName}</h3>
-          <p className="text-sm text-text-muted">Choose the position. Its standard pay terms load next, and you can adjust or omit any of them.</p>
+          <p className="text-sm text-text-muted">Choose the position. Its standard pay terms load next, and you can change, apply or leave off any of them.</p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
           {config.templates.map(t => (
@@ -422,7 +590,7 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
                 </svg>
               </span>
               <b className="block text-sm text-text-primary">{t.label}</b>
-              <span className="block text-xs text-text-muted mt-0.5">{t.items.filter(i => i.type !== 'text').map(i => i.label).join(' · ')}</span>
+              <span className="block text-xs text-text-muted mt-0.5">{t.items.map(i => i.label).join(' · ')}</span>
             </button>
           ))}
         </div>
@@ -446,8 +614,14 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
   }
 
   if (step === 'review') {
+    const under = form.items.filter(i => i.included && i.type === 'hourly' && minWage && toNum(i.amount) != null && toNum(i.amount) < minWage.rate)
     return (
       <div className="space-y-4">
+        {under.length > 0 && (
+          <p className="text-sm font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            Warning: {under.map(i => i.label).join(', ')} {under.length > 1 ? 'are' : 'is'} below the Oregon minimum wage of {usd(minWage.rate, 2)}/hour.
+          </p>
+        )}
         <p className="text-sm text-text-muted">This is exactly how the PDF will look.</p>
         <PackageDocument html={previewHtml} />
         {error && <p className="text-sm text-red-600">{error}</p>}
@@ -462,8 +636,6 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
   }
 
   // step === 'edit'
-  const unsuggested = (template.suggestedBonuses || []).filter(s => !form.bonuses.some(b => b.title === s.title))
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -487,7 +659,7 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
         </label>
         <label className="block">
           <span className={LABEL}>Effective date</span>
-          <input type="date" className={INPUT + ' mt-1'} value={form.effective_date} onChange={e => setField('effective_date', e.target.value)} />
+          <input type="date" className={INPUT + ' mt-1'} value={form.effective_date} onChange={e => setEffectiveDate(e.target.value)} />
         </label>
         <label className="block">
           <span className={LABEL}>Employee email</span>
@@ -498,13 +670,13 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className={LABEL}>Pay</p>
-            <p className="text-xs text-text-muted">Standard terms are locked. Unlock a line to change it for this person, or untick it to leave it off.</p>
+            <p className={LABEL}>Pay &amp; commission</p>
+            <p className="text-xs text-text-muted">Tick a line to apply it, untick to leave it off. Locked lines are the standard; unlock one to change it for this person.</p>
           </div>
           <button type="button" className={BTN} onClick={addItem}>+ Add line</button>
         </div>
         {form.items.map(item => (
-          <LineItem key={item._id} item={item} onChange={next => updateItem(item._id, next)} onRemove={() => removeItem(item._id)} />
+          <LineItem key={item._id} item={item} minWage={minWage} onChange={next => updateItem(item._id, next)} onRemove={() => removeItem(item._id)} />
         ))}
       </section>
 
@@ -512,23 +684,13 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className={LABEL}>Bonuses</p>
-            <p className="text-xs text-text-muted">Say how each bonus is earned; it prints on the package.</p>
+            <p className="text-xs text-text-muted">Off unless you turn one on. Say what it is, how it&rsquo;s earned and how often it pays out.</p>
           </div>
-          <button type="button" className={BTN} onClick={() => addBonus()}>+ Add bonus</button>
+          {form.bonuses.some(b => b.included) && <button type="button" className={BTN} onClick={addBonus}>+ Add another bonus</button>}
         </div>
-        {unsuggested.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {unsuggested.map(s => (
-              <button key={s.title} type="button" onClick={() => addBonus(s)}
-                className="text-xs font-semibold px-3 py-1.5 rounded-full border border-dashed border-border text-text-muted hover:border-wcs-red hover:text-wcs-red">
-                + {s.title}
-              </button>
-            ))}
-          </div>
-        )}
-        {form.bonuses.length === 0 && <p className="text-sm text-text-muted">No bonuses on this package.</p>}
-        {form.bonuses.map(b => (
-          <BonusRow key={b._id} bonus={b} onChange={next => updateBonus(b._id, next)} onRemove={() => removeBonus(b._id)} />
+        {form.bonuses.map((b, n) => (
+          <BonusRow key={b._id} bonus={b} frequencies={config.bonusFrequencies || []}
+            onChange={next => updateBonus(b._id, next)} onRemove={() => removeBonus(b._id)} removable={n > 0} />
         ))}
       </section>
 

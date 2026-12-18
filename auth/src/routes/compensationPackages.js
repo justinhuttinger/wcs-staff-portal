@@ -4,7 +4,9 @@ const { supabaseAdmin } = require('../services/supabase')
 const authenticate = require('../middleware/auth')
 const { requireRole, canSeeAllLocations } = require('../middleware/role')
 const { generatePDF, resolveLocationSlug, myLocationSlugs } = require('../services/hrShared')
-const { TEMPLATES, EMPLOYMENT_TYPES, DEFAULT_TERMS } = require('../config/compensationTemplates')
+const {
+  TEMPLATES, EMPLOYMENT_TYPES, BONUS_FREQUENCIES, DEFAULT_TERMS, MINIMUM_WAGE_SCHEDULE, CLUB_WAGE_REGIONS,
+} = require('../config/compensationTemplates')
 const {
   normalizePackage, buildPackageHTML, packageFileName, escapeHtml, isEmail,
 } = require('../services/compensationPackage')
@@ -71,7 +73,15 @@ function summary(row) {
 // GET /compensation-packages/templates  (manager+)
 // ---------------------------------------------------------------------------
 router.get('/templates', requireRole('manager'), (req, res) => {
-  res.json({ templates: TEMPLATES, employmentTypes: EMPLOYMENT_TYPES, defaultTerms: DEFAULT_TERMS })
+  res.json({
+    templates: TEMPLATES,
+    employmentTypes: EMPLOYMENT_TYPES,
+    bonusFrequencies: BONUS_FREQUENCIES,
+    defaultTerms: DEFAULT_TERMS,
+    // The form picks the rate for the club and effective date itself, so it
+    // can follow the date as the manager changes it.
+    minimumWage: { schedule: MINIMUM_WAGE_SCHEDULE, clubRegions: CLUB_WAGE_REGIONS },
+  })
 })
 
 // ---------------------------------------------------------------------------

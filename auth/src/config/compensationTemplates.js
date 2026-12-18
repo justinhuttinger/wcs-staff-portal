@@ -5,65 +5,98 @@
 // HR > (pick a person) > Compensation package starts from one of these. Each
 // line item is the company's standard term for that position:
 //
-//   locked   : true  -> shown as fixed; a manager has to click "Unlock" to
-//                       change the amount or wording for this one person.
-//   included : true  -> on the package by default; a manager can switch it off
-//                       to omit it from this person's package.
-//   required : true  -> cannot be omitted (base pay).
+//   locked   : true  -> shown as fixed; a manager clicks "Unlock" to change it
+//                       for this one person.
+//   included : true  -> on the package by default. false = "not applied": the
+//                       line is there, ready to switch on, but off to start.
+//   required : true  -> cannot be left off.
+//   base     : true  -> base pay (hourly or salary). A package needs at least
+//                       one base line switched on.
+//   minWage  : true  -> starts at the Oregon minimum wage for the club and the
+//                       effective date, and warns (but allows) going below it.
 //
-// type decides how the amount prints on the PDF:
-//   hourly  -> "$18.00 / hour"        salary  -> "$52,000 / year"
-//   flat    -> "$25.00 per <unit>"     percent -> "10%" (of <unit>)
-//   text    -> no amount, the details carry the whole term
+// type decides how the amount prints:
+//   hourly  -> "$16.80 / hour"         salary  -> "$52,000 / year"
+//   flat    -> "$10.00 per <unit>"      percent -> "20% of <unit>"
+//   tiered  -> sliding scale: `tiers` [{ from, rate }]. The rate of the highest
+//              tier reached in the `period` applies to EVERY <unit> in it.
+//   text    -> no amount; the details carry the term
 //
-// `suggestedBonuses` are one-click starters in the Bonuses section. Each has a
-// "how it's earned" blurb the manager can rewrite.
-//
-// THE DOLLAR AMOUNTS AND PERCENTAGES BELOW ARE PLACEHOLDERS. Replace them with
-// West Coast Strength's real standard rates before managers start sending
-// packages: this file is the only place they live.
+// Bonuses are not in the templates: every package starts with one bonus slot,
+// switched off, that the manager can turn on and fill in (what it is, how it's
+// earned, how often it pays), plus "Add another bonus".
 
-const TYPES = ['hourly', 'salary', 'flat', 'percent', 'text']
+const TYPES = ['hourly', 'salary', 'flat', 'percent', 'tiered', 'text']
 
 const EMPLOYMENT_TYPES = ['Part-time', 'Full-time', 'Seasonal', 'Contract']
 
-const MEMBERSHIP_PERK = {
-  key: 'employee_membership',
-  label: 'Employee membership',
-  type: 'text',
-  amount: null,
-  unit: '',
-  details: 'Complimentary membership at all West Coast Strength clubs while employed.',
-  locked: true,
-  included: true,
+const BONUS_FREQUENCIES = ['Weekly', 'Bi-weekly', 'Monthly', 'Quarterly', 'Yearly', 'One-time']
+
+// ---------------------------------------------------------------------------
+// Oregon minimum wage (BOLI). Three regions; a new rate takes effect each
+// July 1 and is announced by April 30. Add the next row when BOLI announces it.
+// ---------------------------------------------------------------------------
+const MINIMUM_WAGE_SCHEDULE = [
+  { effective: '2025-07-01', portland: 16.30, standard: 15.05, nonurban: 14.05 },
+  { effective: '2026-07-01', portland: 16.80, standard: 15.55, nonurban: 14.55 },
+]
+
+const REGION_LABELS = { portland: 'Portland metro', standard: 'standard', nonurban: 'nonurban' }
+
+// Clackamas (Sunnyside Rd) and Milwaukie are inside the Portland metro urban
+// growth boundary; the rest are in standard counties.
+const CLUB_WAGE_REGIONS = {
+  salem: 'standard',
+  keizer: 'standard',
+  eugene: 'standard',
+  springfield: 'standard',
+  medford: 'standard',
+  clackamas: 'portland',
+  milwaukie: 'portland',
 }
+
+/** { rate, region, regionLabel, effective } for a club on a date (YYYY-MM-DD). */
+function minimumWageFor(slug, date) {
+  const region = CLUB_WAGE_REGIONS[String(slug || '').toLowerCase()] || 'standard'
+  const on = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : new Date().toISOString().slice(0, 10)
+  const row = [...MINIMUM_WAGE_SCHEDULE].reverse().find(r => r.effective <= on) || MINIMUM_WAGE_SCHEDULE[0]
+  return { rate: row[region], region, regionLabel: REGION_LABELS[region], effective: row.effective }
+}
+
+// ---------------------------------------------------------------------------
+// Shared lines
+// ---------------------------------------------------------------------------
+const commission = {
+  dayOne: (included) => ({ key: 'day_one_commission', label: 'Day One commission', type: 'flat', amount: 10, unit: 'Day One booked', details: 'Paid for each Day One you book for a new member.', locked: true, included }),
+  vip: (included) => ({ key: 'vip_commission', label: 'VIP commission', type: 'flat', amount: 5, unit: 'VIP collected', details: 'Paid for each VIP referral you collect.', locked: true, included }),
+  membership: (included) => ({ key: 'membership_commission', label: 'Membership sales commission', type: 'percent', amount: 20, unit: "the first month's dues on each membership sold", details: 'Paid once, on the first month. Example: a $60/month membership pays $12.', locked: true, included }),
+  drinks: (included) => ({ key: 'pos_drinks_snacks', label: 'Drinks & snacks commission', type: 'percent', amount: 2, unit: 'drink and snack sales', details: 'On point of sale items you ring in.', locked: true, included }),
+  merch: (included) => ({ key: 'pos_merchandise', label: 'Merchandise commission', type: 'percent', amount: 3, unit: 'merchandise sales', details: 'Apparel and gear you ring in.', locked: true, included }),
+  supplements: (included) => ({ key: 'pos_supplements', label: 'Supplements commission', type: 'percent', amount: 4, unit: 'supplement sales', details: 'Supplements you ring in.', locked: true, included }),
+  ptSales: (included) => ({ key: 'pt_sales_commission', label: 'Personal training sales commission', type: 'percent', amount: 4, unit: 'package value', details: 'On each personal training package you sell.', locked: true, included }),
+}
+
+const hourlyWage = (overrides = {}) => ({
+  key: 'hourly_wage', label: 'Hourly wage', type: 'hourly', amount: null, unit: '',
+  details: 'Paid for all hours worked.', locked: false, included: true, required: true, base: true, minWage: true,
+  ...overrides,
+})
 
 const TEMPLATES = [
   {
     key: 'front_desk',
-    label: 'Front Desk',
+    label: 'Front Desk & Membership',
     defaultTitle: 'Front Desk Associate',
     defaultEmploymentType: 'Part-time',
     items: [
-      { key: 'base_hourly', label: 'Base pay', type: 'hourly', amount: 16.5, unit: '', details: 'Paid for all scheduled hours worked.', locked: true, included: true, required: true },
-      { key: 'membership_commission', label: 'Membership sales commission', type: 'flat', amount: 10, unit: 'new membership sold', details: 'Paid on memberships that clear their first payment.', locked: true, included: true },
-      { key: 'pos_commission', label: 'Retail / POS commission', type: 'percent', amount: 5, unit: 'retail sales rung in', details: 'Supplements, apparel and drinks.', locked: true, included: true },
-      MEMBERSHIP_PERK,
+      hourlyWage(),
+      commission.dayOne(true),
+      commission.vip(true),
+      commission.membership(true),
+      commission.drinks(true),
+      commission.merch(true),
+      commission.supplements(true),
     ],
-    suggestedBonuses: [
-      { title: 'Monthly sales goal bonus', amount: '$50', frequency: 'Monthly', how_earned: 'Earned when the front desk team hits the club\'s monthly new-membership goal.' },
-    ],
-  },
-  {
-    key: 'standard',
-    label: 'Standard Employee',
-    defaultTitle: 'Team Member',
-    defaultEmploymentType: 'Part-time',
-    items: [
-      { key: 'base_hourly', label: 'Base pay', type: 'hourly', amount: 16, unit: '', details: 'Paid for all scheduled hours worked.', locked: true, included: true, required: true },
-      MEMBERSHIP_PERK,
-    ],
-    suggestedBonuses: [],
   },
   {
     key: 'personal_trainer',
@@ -71,14 +104,23 @@ const TEMPLATES = [
     defaultTitle: 'Personal Trainer',
     defaultEmploymentType: 'Part-time',
     items: [
-      { key: 'base_hourly', label: 'Floor / non-session pay', type: 'hourly', amount: 16, unit: '', details: 'Paid for scheduled floor shifts, meetings and trainings.', locked: true, included: true, required: true },
-      { key: 'session_rate', label: 'Session rate', type: 'flat', amount: 25, unit: 'session delivered', details: 'Paid for each completed 1-on-1 session.', locked: true, included: true },
-      { key: 'day_one_rate', label: 'Day One session', type: 'flat', amount: 20, unit: 'Day One delivered', details: 'Paid for each complimentary Day One session delivered.', locked: true, included: true },
-      { key: 'pt_commission', label: 'PT sales commission', type: 'percent', amount: 10, unit: 'PT agreements sold', details: 'Paid on the first payment of each new PT agreement you close.', locked: true, included: true },
-      MEMBERSHIP_PERK,
-    ],
-    suggestedBonuses: [
-      { title: 'Client retention bonus', amount: '$100', frequency: 'Quarterly', how_earned: 'Earned when 80% or more of your active clients renew during the quarter.' },
+      hourlyWage({
+        key: 'consult_wage', label: 'Consult / non-session wage',
+        details: 'Paid for consults, floor shifts, meetings and trainings: any time not spent in a paid session.',
+        locked: true,
+      }),
+      { key: 'session_rate', label: '1-on-1 session (60 min)', type: 'flat', amount: null, unit: 'session delivered', details: 'Paid for each completed 60-minute session.', locked: false, included: false },
+      { key: 'session_30_rate', label: '1-on-1 session (30 min)', type: 'flat', amount: null, unit: '30-minute session delivered', details: 'Paid for each completed 30-minute session.', locked: false, included: false },
+      { key: 'partner_rate', label: 'Partner training', type: 'flat', amount: null, unit: 'partner session delivered', details: 'Paid per session with two clients, not per client.', locked: false, included: false },
+      { key: 'small_group_rate', label: 'Small group training', type: 'flat', amount: null, unit: 'small group session delivered', details: 'Paid per small group session, not per client.', locked: false, included: false },
+      {
+        key: 'session_scale', label: 'Session sliding scale', type: 'tiered', amount: null,
+        unit: 'session', period: 'month',
+        tiers: [{ from: 1, rate: null }, { from: 10, rate: null }, { from: 20, rate: null }],
+        details: 'The rate for the highest tier you reach in the month applies to every session you delivered that month.',
+        locked: false, included: false,
+      },
+      commission.ptSales(false),
     ],
   },
   {
@@ -87,16 +129,23 @@ const TEMPLATES = [
     defaultTitle: 'General Manager',
     defaultEmploymentType: 'Full-time',
     items: [
-      { key: 'base_salary', label: 'Base salary', type: 'salary', amount: 50000, unit: '', details: 'Paid bi-weekly. Salaried, exempt position.', locked: true, included: true, required: true },
-      { key: 'membership_commission', label: 'Membership sales commission', type: 'flat', amount: 10, unit: 'new membership you sell', details: 'Paid on memberships that clear their first payment.', locked: true, included: true },
-      { key: 'pt_override', label: 'Club PT revenue override', type: 'percent', amount: 2, unit: 'club PT revenue', details: 'Paid monthly on the club\'s collected PT revenue.', locked: true, included: true },
-      { key: 'pto', label: 'Paid time off', type: 'text', amount: null, unit: '', details: '80 hours of PTO per year, accrued each pay period.', locked: true, included: true },
-      MEMBERSHIP_PERK,
+      { key: 'base_salary', label: 'Base salary', type: 'salary', amount: null, unit: '', details: 'Paid bi-weekly. Salaried, exempt position.', locked: false, included: true, base: true },
+      hourlyWage({ details: 'Paid for all hours worked, if this role is hourly instead of salaried.', included: false, required: false }),
+      commission.ptSales(false),
+      commission.membership(false),
+      commission.dayOne(false),
+      commission.vip(false),
+      commission.drinks(false),
+      commission.merch(false),
+      commission.supplements(false),
     ],
-    suggestedBonuses: [
-      { title: 'Club net-gain bonus', amount: '$500', frequency: 'Monthly', how_earned: 'Earned when the club finishes the month with positive net membership gain (adds minus drops).' },
-      { title: 'Annual performance bonus', amount: 'Up to $2,000', frequency: 'Annually', how_earned: 'Based on the club hitting its annual revenue and retention targets.' },
-    ],
+  },
+  {
+    key: 'standard',
+    label: 'Standard Employee',
+    defaultTitle: 'Team Member',
+    defaultEmploymentType: 'Part-time',
+    items: [hourlyWage()],
   },
   {
     key: 'group_x',
@@ -104,13 +153,9 @@ const TEMPLATES = [
     defaultTitle: 'Group Fitness Instructor',
     defaultEmploymentType: 'Part-time',
     items: [
-      { key: 'class_rate', label: 'Class rate', type: 'flat', amount: 30, unit: 'class taught', details: 'Paid for each scheduled class you teach.', locked: true, included: true, required: true },
-      { key: 'sub_rate', label: 'Sub class rate', type: 'flat', amount: 30, unit: 'class subbed', details: 'Paid for each class you cover for another instructor.', locked: true, included: true },
-      { key: 'meeting_hourly', label: 'Meetings & training', type: 'hourly', amount: 16, unit: '', details: 'Paid for required meetings and certifications we schedule.', locked: true, included: true },
-      MEMBERSHIP_PERK,
-    ],
-    suggestedBonuses: [
-      { title: 'Attendance bonus', amount: '$5 per member over 20', frequency: 'Per class', how_earned: 'Earned for every member above 20 checked in to a class you teach.' },
+      { key: 'class_rate', label: 'Class rate', type: 'flat', amount: null, unit: 'class taught', details: 'Paid for each scheduled class you teach.', locked: false, included: true, base: true },
+      { key: 'sub_rate', label: 'Sub class rate', type: 'flat', amount: null, unit: 'class subbed', details: 'Paid for each class you cover for another instructor.', locked: false, included: false },
+      hourlyWage({ key: 'meeting_wage', label: 'Meetings & training wage', details: 'Paid for required meetings and certifications.', included: false, required: false, base: false, locked: true }),
     ],
   },
 ]
@@ -124,4 +169,7 @@ function getTemplate(key) {
   return TEMPLATES.find(t => t.key === key) || null
 }
 
-module.exports = { TEMPLATES, TYPES, EMPLOYMENT_TYPES, DEFAULT_TERMS, getTemplate }
+module.exports = {
+  TEMPLATES, TYPES, EMPLOYMENT_TYPES, BONUS_FREQUENCIES, DEFAULT_TERMS,
+  MINIMUM_WAGE_SCHEDULE, CLUB_WAGE_REGIONS, minimumWageFor, getTemplate,
+}
