@@ -4,13 +4,13 @@ const { supabaseAdmin } = require('../services/supabase')
 const authenticate = require('../middleware/auth')
 const { requireRole, canSeeAllLocations } = require('../middleware/role')
 const { generatePDF, resolveLocationSlug, myLocationSlugs } = require('../services/hrShared')
-const { uploadWorkerDocument, hiringDocumentCategory, isNotYetActiveError } = require('../services/paychex')
+const { uploadWorkerDocument, hiringDocumentCategory, isNotYetActiveError, getWorkerCommunications } = require('../services/paychex')
 const { getPaychexBySlug } = require('../config/paychexLocations')
 const {
   TEMPLATES, EMPLOYMENT_TYPES, BONUS_FREQUENCIES, DEFAULT_TERMS, MINIMUM_WAGE_SCHEDULE, CLUB_WAGE_REGIONS,
 } = require('../config/compensationTemplates')
 const {
-  normalizePackage, buildPackageHTML, packageFileName, escapeHtml, isEmail,
+  normalizePackage, buildPackageHTML, packageFileName, escapeHtml, isEmail, parseCcList, pickWorkerEmail,
 } = require('../services/compensationPackage')
 
 if (process.env.SENDGRID_API_KEY) sgMail.setApiKey(process.env.SENDGRID_API_KEY)
@@ -265,13 +265,44 @@ router.post('/:id/paychex', requireRole('manager'), async (req, res) => {
 })
 
 // ---------------------------------------------------------------------------
+// GET /compensation-packages/:id/recipient  (manager+)
+// What the Email step starts with: the person's email from Paychex (or the
+// one saved on the package), and the sender's own email for CC. Both editable.
+// ---------------------------------------------------------------------------
+router.get('/:id/recipient', requireRole('manager'), async (req, res) => {
+  try {
+    const pkg = await loadPackage(req, res)
+    if (!pkg) return
+    let email = null
+    let source = null
+    if (pkg.worker_id && process.env.PAYCHEX_API_KEY) {
+      try {
+        email = pickWorkerEmail(await getWorkerCommunications(pkg.worker_id))
+        if (email) source = 'paychex'
+      } catch (err) {
+        console.error('[CompPackages] Paychex email lookup failed:', err.message)
+      }
+    }
+    if (!email && pkg.employee_email) { email = pkg.employee_email; source = 'package' }
+    res.json({ to: email || '', source, cc: isEmail(req.staff.email) ? req.staff.email : '' })
+  } catch (err) {
+    console.error('[CompPackages] recipient failed:', err.message)
+    res.status(500).json({ error: 'Could not look up the email' })
+  }
+})
+
+// ---------------------------------------------------------------------------
 // POST /compensation-packages/:id/email  (manager+)
-// Body: { to, message? }. Sends the PDF as an attachment, cc'ing the sender.
+// Body: { to, cc?, message? }. Sends the PDF as an attachment. cc is the list
+// typed on the Email step; left out entirely (older clients), it's the sender.
 // ---------------------------------------------------------------------------
 router.post('/:id/email', requireRole('manager'), async (req, res) => {
   const to = String(req.body?.to || '').trim()
   const message = String(req.body?.message || '').trim().slice(0, 4000)
   if (!isEmail(to)) return res.status(400).json({ error: 'Enter a valid email address' })
+  const ccInput = req.body?.cc === undefined ? (isEmail(req.staff.email) ? req.staff.email : '') : req.body.cc
+  const { list: ccList, error: ccError } = parseCcList(Array.isArray(ccInput) ? ccInput.join(',') : ccInput, to)
+  if (ccError) return res.status(400).json({ error: ccError })
   if (!process.env.SENDGRID_API_KEY) return res.status(501).json({ error: 'Email is not configured (SENDGRID_API_KEY missing)' })
 
   try {
@@ -283,7 +314,7 @@ router.post('/:id/email', requireRole('manager'), async (req, res) => {
     const first = (pkg.employee_name || '').split(' ')[0] || 'there'
     const sender = managerName(req.staff) || 'West Coast Strength'
     const intro = message || `Attached is your compensation package with West Coast Strength. Please review it and let me know if you have any questions.`
-    const cc = isEmail(req.staff.email) && req.staff.email.toLowerCase() !== to.toLowerCase() ? req.staff.email : undefined
+    const cc = ccList.length ? ccList : undefined
 
     await sgMail.send({
       to,
@@ -308,7 +339,7 @@ router.post('/:id/email', requireRole('manager'), async (req, res) => {
       .eq('id', pkg.id)
     if (error) console.error('[CompPackages] Failed to record email:', error.message)
 
-    res.json({ ok: true, emailed_to: to, emailed_at })
+    res.json({ ok: true, emailed_to: to, emailed_at, cc: ccList })
   } catch (err) {
     console.error('[CompPackages] Email failed:', err.response?.body || err.message)
     res.status(502).json({ error: 'The email could not be sent' })

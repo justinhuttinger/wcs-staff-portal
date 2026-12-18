@@ -4,6 +4,7 @@ import {
   getCompensationPackages,
   createCompensationPackage,
   emailCompensationPackage,
+  getCompensationPackageRecipient,
   fetchCompensationPackagePdf, saveCompensationPackageToPaychex,
   previewCompensationPackage,
   getCompensationPackageHtml,
@@ -118,7 +119,11 @@ export function PackageActions({ pkg, defaultEmail, onEmailed }) {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [showEmail, setShowEmail] = useState(false)
-  const [to, setTo] = useState(pkg.employee_email || defaultEmail || '')
+  const [to, setTo] = useState('')
+  const [cc, setCc] = useState('')
+  const [toSource, setToSource] = useState(null)
+  const [loadingRecipient, setLoadingRecipient] = useState(false)
+  const [recipientLoaded, setRecipientLoaded] = useState(false)
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState(pkg.emailed_to ? { to: pkg.emailed_to, at: pkg.emailed_at } : null)
   const [inPaychex, setInPaychex] = useState(pkg.paychex_document_id ? { at: pkg.paychex_uploaded_at } : null)
@@ -134,8 +139,27 @@ export function PackageActions({ pkg, defaultEmail, onEmailed }) {
     const r = await saveCompensationPackageToPaychex(pkg.id)
     setInPaychex({ at: r.paychex_uploaded_at })
   })
+  // The first time Email opens, fill To from Paychex and CC with you.
+  async function openEmail() {
+    const opening = !showEmail
+    setShowEmail(opening)
+    if (!opening || recipientLoaded) return
+    setLoadingRecipient(true)
+    try {
+      const r = await getCompensationPackageRecipient(pkg.id)
+      setTo(t => t || r.to || defaultEmail || '')
+      setToSource(r.to ? r.source : null)
+      setCc(c => c || r.cc || '')
+    } catch {
+      setTo(t => t || defaultEmail || '')
+    } finally {
+      setLoadingRecipient(false)
+      setRecipientLoaded(true)
+    }
+  }
+
   const send = () => run('email', async () => {
-    const r = await emailCompensationPackage(pkg.id, { to: to.trim(), message: message.trim() })
+    const r = await emailCompensationPackage(pkg.id, { to: to.trim(), cc: cc.trim(), message: message.trim() })
     setSent({ to: r.emailed_to, at: r.emailed_at })
     setShowEmail(false)
     onEmailed?.(r)
@@ -150,7 +174,7 @@ export function PackageActions({ pkg, defaultEmail, onEmailed }) {
         <button type="button" className={BTN} onClick={print} disabled={!!busy}>
           {busy === 'print' ? 'Opening…' : 'Print'}
         </button>
-        <button type="button" className={BTN} onClick={() => setShowEmail(v => !v)} disabled={!!busy} aria-expanded={showEmail}>
+        <button type="button" className={BTN} onClick={openEmail} disabled={!!busy} aria-expanded={showEmail}>
           Email
         </button>
         {pkg.worker_id && !inPaychex && (
@@ -169,14 +193,22 @@ export function PackageActions({ pkg, defaultEmail, onEmailed }) {
         <div className="rounded-lg border border-border bg-bg/60 p-3 space-y-2">
           <label className="block">
             <span className={LABEL}>Send to</span>
-            <input type="email" className={INPUT + ' mt-1'} value={to} onChange={e => setTo(e.target.value)} placeholder="name@email.com" />
+            <input type="email" className={INPUT + ' mt-1'} value={to} onChange={e => { setTo(e.target.value); setToSource(null) }}
+              placeholder={loadingRecipient ? 'Looking up their email in Paychex…' : 'name@email.com'} />
+            {toSource === 'paychex' && <span className="block text-[11px] text-text-muted mt-1">From Paychex. Change it if you need to.</span>}
+            {recipientLoaded && !to && !loadingRecipient && <span className="block text-[11px] text-text-muted mt-1">No email on file in Paychex; type one in.</span>}
+          </label>
+          <label className="block">
+            <span className={LABEL}>CC (optional)</span>
+            <input className={INPUT + ' mt-1'} value={cc} onChange={e => setCc(e.target.value)} placeholder="manager@westcoaststrength.com, …" />
+            <span className="block text-[11px] text-text-muted mt-1">Separate more than one with commas. Leave empty to copy no one.</span>
           </label>
           <label className="block">
             <span className={LABEL}>Message (optional)</span>
             <textarea className={INPUT + ' mt-1 resize-y'} rows={3} value={message} onChange={e => setMessage(e.target.value)}
               placeholder="Attached is your compensation package with West Coast Strength…" />
           </label>
-          <p className="text-[11px] text-text-muted">The PDF is attached and you are copied on the email.</p>
+          <p className="text-[11px] text-text-muted">The PDF is attached. Replies come to you.</p>
           <div className="flex gap-2">
             <button type="button" className={BTN_RED} onClick={send} disabled={!!busy || !to.trim()}>
               {busy === 'email' ? 'Sending…' : 'Send email'}
@@ -477,7 +509,6 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
       position_title: t.defaultTitle,
       employment_type: t.defaultEmploymentType,
       effective_date: '',
-      employee_email: worker.email || '',
       items: t.items.map(i => ({
         ...i,
         _id: newId(),
@@ -682,11 +713,6 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
         <label className="block">
           <span className={LABEL}>Effective date</span>
           <input type="date" className={INPUT + ' mt-1'} value={form.effective_date} onChange={e => setEffectiveDate(e.target.value)} />
-        </label>
-        <label className="block">
-          <span className={LABEL}>Employee email</span>
-          <input type="email" className={INPUT + ' mt-1'} value={form.employee_email} onChange={e => setField('employee_email', e.target.value)} placeholder="name@email.com" />
-          <span className="block text-[11px] text-text-muted mt-1">Nothing is sent automatically. After you create the package you choose Download, Print or Email; Email starts with this address.</span>
         </label>
       </section>
 
