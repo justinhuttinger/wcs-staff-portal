@@ -56,4 +56,4 @@ async function filesForPaychex(fileName, buffer) {
   return { files, skipped }
 }
 
-module.exports = { filesForPaychex, isZip }
+module.exports = { filesForPaychex, isZip, isJunk, baseName }

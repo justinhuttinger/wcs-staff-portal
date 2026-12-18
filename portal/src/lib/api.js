@@ -2679,6 +2679,8 @@ export const ticketing = {
     return api('/ticketing/' + id + '/attachments', { method: 'POST', body: fd })
   },
   attachmentUrl: (attachmentId) => api('/ticketing/attachments/' + attachmentId + '/url'),
+  // Make one PDF from a zip attachment (zips uploaded now get one automatically).
+  combineZip: (attachmentId) => api('/ticketing/attachments/' + attachmentId + '/combine', { method: 'POST' }),
   // Public share link: no login, no expiry, revocable. Handlers/admins only.
   shareAttachment: (attachmentId) => api('/ticketing/attachments/' + attachmentId + '/share', { method: 'POST' }),
   unshareAttachment: (attachmentId) => api('/ticketing/attachments/' + attachmentId + '/share', { method: 'DELETE' }),

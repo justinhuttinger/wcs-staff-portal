@@ -6,6 +6,7 @@ import { STATUSES, STATUS_BY_KEY, fmtDate, fmtBytes } from './shared'
 import { MentionComposer, MentionText, parseMentions } from './mentions'
 import NewHirePacketCard from './NewHirePacketCard'
 import NewHirePaychexCard from './NewHirePaychexCard'
+import ZipCombine from './ZipCombine'
 import { isNewHireType } from '../../../lib/newHirePacket'
 
 function StatusBadge({ status }) {
@@ -184,7 +185,7 @@ export default function TicketDetail({ ticketId, onBack, onChanged }) {
         <div className="bg-surface border border-border rounded-xl p-5">
           <h3 className="text-sm font-bold text-text-primary mb-2">Attachments</h3>
           <ul className="space-y-1.5">
-            {submitAttachments.map(a => <AttachmentRow key={a.id} att={a} canShare={can_handle} />)}
+            {submitAttachments.map(a => <AttachmentRow key={a.id} att={a} canShare={can_handle} attachments={attachments} canCombine={can_handle || is_submitter} onChanged={load} />)}
           </ul>
         </div>
       )}
@@ -207,7 +208,7 @@ export default function TicketDetail({ ticketId, onBack, onChanged }) {
                       <span className="text-[11px] text-text-muted">{fmtDate(c.created_at)}</span>
                     </div>
                     <p className="text-sm text-text-primary"><MentionText body={c.body} currentUserId={current_user_id} /></p>
-                    {catt.length > 0 && <ul className="mt-2 space-y-1">{catt.map(a => <AttachmentRow key={a.id} att={a} canShare={can_handle} />)}</ul>}
+                    {catt.length > 0 && <ul className="mt-2 space-y-1">{catt.map(a => <AttachmentRow key={a.id} att={a} canShare={can_handle} attachments={attachments} canCombine={can_handle || is_submitter} onChanged={load} />)}</ul>}
                   </>
                 )}
               </div>
@@ -267,7 +268,7 @@ export default function TicketDetail({ ticketId, onBack, onChanged }) {
   )
 }
 
-function AttachmentRow({ att, canShare = false }) {
+function AttachmentRow({ att, canShare = false, attachments = [], canCombine = false, onChanged }) {
   // The public link, once minted, is the whole point: it survives logout and
   // never expires, so it is safe to paste into an email. Held in state so the
   // row reflects a share/revoke without refetching the ticket.
@@ -329,6 +330,8 @@ function AttachmentRow({ att, canShare = false }) {
           </button>
         )}
       </div>
+
+      <ZipCombine att={att} attachments={attachments} canCombine={canCombine} onDone={onChanged} />
 
       {shareUrl && (
         <div className="mt-1 ml-2.5 flex items-center gap-2">
