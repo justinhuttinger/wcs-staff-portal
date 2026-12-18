@@ -75,6 +75,23 @@ router.get('/templates', requireRole('manager'), (req, res) => {
 })
 
 // ---------------------------------------------------------------------------
+// POST /compensation-packages/preview  (manager+)
+// The package as it will print, from an unsaved form, for the review step.
+// ---------------------------------------------------------------------------
+router.post('/preview', requireRole('manager'), async (req, res) => {
+  const { value, error: invalid } = normalizePackage(req.body || {})
+  if (invalid) return res.status(400).json({ error: invalid })
+  res.json({
+    html: buildPackageHTML({
+      ...value,
+      location_slug: req.body.location_slug || null,
+      manager_name: managerName(req.staff),
+      created_at: new Date().toISOString(),
+    }),
+  })
+})
+
+// ---------------------------------------------------------------------------
 // GET /compensation-packages?worker_id=&employee_name=&location_slug=  (manager+)
 // ---------------------------------------------------------------------------
 router.get('/', requireRole('manager'), async (req, res) => {
@@ -160,6 +177,20 @@ router.post('/', requireRole('manager'), async (req, res) => {
   } catch (err) {
     console.error('[CompPackages] Create failed:', err.message)
     res.status(500).json({ error: 'Failed to save compensation package: ' + err.message })
+  }
+})
+
+// ---------------------------------------------------------------------------
+// GET /compensation-packages/:id/html  (manager+) — the saved package as it prints.
+// ---------------------------------------------------------------------------
+router.get('/:id/html', requireRole('manager'), async (req, res) => {
+  try {
+    const pkg = await loadPackage(req, res)
+    if (!pkg) return
+    res.json({ html: buildPackageHTML(pkg) })
+  } catch (err) {
+    console.error('[CompPackages] HTML failed:', err.message)
+    res.status(500).json({ error: 'Failed to load package' })
   }
 })
 

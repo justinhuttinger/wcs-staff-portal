@@ -2522,6 +2522,15 @@ export async function createCompensationPackage(data) {
   return api('/compensation-packages', { method: 'POST', body: JSON.stringify(data) })
 }
 
+// The package rendered as it prints: from the unsaved form, or a saved one.
+export async function previewCompensationPackage(data) {
+  return api('/compensation-packages/preview', { method: 'POST', body: JSON.stringify(data) })
+}
+
+export async function getCompensationPackageHtml(id) {
+  return api('/compensation-packages/' + encodeURIComponent(id) + '/html')
+}
+
 export async function emailCompensationPackage(id, { to, message }) {
   return api('/compensation-packages/' + encodeURIComponent(id) + '/email', {
     method: 'POST', body: JSON.stringify({ to, message }),

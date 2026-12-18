@@ -147,103 +147,130 @@ function clubName(slug) {
   return slug.charAt(0).toUpperCase() + slug.slice(1)
 }
 
+// For a CSS string literal (the page footer). < and > are hex-escaped so a
+// typed name can never close the <style> block it sits in.
+const cssStr = (v) => String(v ?? '')
+  .replace(/[\r\n]+/g, ' ')
+  .replace(/[\\"]/g, '\\$&')
+  .replace(/</g, '\\3C ').replace(/>/g, '\\3E ')
+
+// Same look as the New Hire Training Packet (portal/src/lib/newHirePacket.js):
+// Anton display type over Archivo, the badge header on a heavy black rule,
+// red micro-labels, black-ruled section heads and red-ruled callouts.
+const PACKAGE_CSS = `
+@page { size: letter; margin: 0.45in 0.5in 0.55in;
+  @bottom-left { content: "__FOOTER__"; font: 700 6.5pt Archivo, Arial, sans-serif; letter-spacing: .18em; text-transform: uppercase; color: #9A9AA1; }
+  @bottom-right { content: counter(page); font: 400 11pt Anton, sans-serif; color: #0D0D0D; }
+}
+:root { --red: #FF0000; --ink: #0D0D0D; --paper: #fff; --s800: #2A2A2E; --s600: #56565D;
+  --s400: #9A9AA1; --s300: #C2C2C7; --s200: #DEDEE2; --s50: #F8F8F9;
+  --disp: Anton, "Arial Narrow", sans-serif; --body: Archivo, "Helvetica Neue", Arial, sans-serif; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 500 9.4pt/1.42 var(--body); color: var(--ink); background: #fff; }
+b { font-weight: 700; }
+h1, h2, h3 { font-family: var(--disp); font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: .95; }
+header.top { display: flex; align-items: center; gap: 18pt; padding-bottom: 14pt; border-bottom: 4pt solid var(--ink); }
+header.top .badge { width: 1.05in; }
+header.top h1 { font-size: 40pt; line-height: .92; }
+.w1 { font: 400 30pt/.98 var(--disp); text-transform: uppercase; margin-top: 18pt; }
+.w1 em { font-style: normal; color: var(--red); }
+.tag { color: var(--s800); margin-top: 6pt; font-size: 10.5pt; }
+.cgrid { display: grid; grid-template-columns: 1.3fr .9fr 1.4fr 1.1fr; border-bottom: .75pt solid var(--s300); border-top: 4pt solid var(--ink); margin: 18pt 0 20pt; }
+.cell { padding: 9pt 8pt 10pt 0; }
+.cell + .cell { padding-left: 8pt; border-left: .75pt solid var(--s300); }
+.cell span { display: block; font: 700 6pt/1 var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--red); }
+.cell b { display: block; font: 400 14pt/1.05 var(--disp); text-transform: uppercase; margin-top: 4pt; min-height: 15pt; }
+.cell b.sm { font-size: 11pt; }
+.cell small { display: block; color: var(--s600); font-size: 7.5pt; margin-top: 2pt; }
+section.s { margin-bottom: 16pt; }
+.sh { border-top: 3pt solid var(--ink); padding-top: 5pt; break-after: avoid; }
+.sh h2 { font-size: 19pt; }
+.lede { color: var(--s600); margin-top: 3pt; break-after: avoid; }
+.grid { width: 100%; border-collapse: collapse; margin-top: 8pt; }
+.grid th { text-align: left; font: 700 6pt/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--s600); padding: 0 8pt 4pt 0; border-bottom: 1.5pt solid var(--ink); }
+.grid td { padding: 7pt 8pt 7pt 0; border-bottom: .75pt solid var(--s200); vertical-align: top; }
+.grid tr { break-inside: avoid; }
+.grid td.what { font: 400 12pt/1.05 var(--disp); text-transform: uppercase; width: 27%; }
+.grid td.rate { font-weight: 800; width: 30%; }
+.grid td.rate .fig { font: 400 15pt/1 var(--disp); display: block; }
+.grid td.rate .per { font-size: 7.8pt; color: var(--s600); font-weight: 600; }
+.grid td.det { color: var(--s800); }
+.terms { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12pt; margin-top: 4pt; }
+.term { border: 1.5pt solid var(--red); padding: 8pt 10pt; margin: 6pt 0; break-inside: avoid; }
+.term > b { font: 400 14pt/1 var(--disp); text-transform: uppercase; display: block; color: var(--red); }
+.term .meta { display: flex; gap: 8pt; align-items: baseline; margin-top: 3pt; }
+.term .amt { font: 400 13pt/1 var(--disp); text-transform: uppercase; }
+.term .freq { font: 700 6pt/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--s600); }
+.say { margin-top: 5pt; color: var(--s800); }
+.say span { display: inline; font: 700 6pt/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--red); margin-right: 4pt; }
+.note { margin-top: 7pt; padding: 6pt 10pt; background: var(--s50); border-left: 3pt solid var(--red); color: var(--s800); white-space: pre-wrap; break-inside: avoid; }
+.fine { margin-top: 10pt; font-size: 7.6pt; color: var(--s600); white-space: pre-wrap; }
+.sign { display: grid; grid-template-columns: 1fr 1fr; gap: 22pt; margin-top: 26pt; break-inside: avoid; }
+.sign .line { border-bottom: 1.25pt solid var(--ink); height: 46pt; display: flex; align-items: flex-end; }
+.sign .line img { max-height: 44pt; }
+.sign .lab { display: flex; justify-content: space-between; margin-top: 4pt; font: 700 6pt/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--s600); }
+@media screen { body { background: #DEDEE2; padding: 30px 0; } main { width: 8.5in; margin: 0 auto; background: #fff; padding: .45in .5in; } }
+`
+
+// The rate column: the big figure and what it is per, split so the figure
+// can sit in the display face.
+function rateParts(item) {
+  const full = formatAmount(item)
+  if (!full) return null
+  const m = /^(\S+)\s*(.*)$/.exec(full)
+  return { fig: m[1], per: m[2].replace(/^\/\s*/, 'per ') }
+}
+
 /** The printable package. Every user-entered value is escaped. */
 function buildPackageHTML(pkg, { logoUrl } = {}) {
+  const e = escapeHtml
   const roleLabel = getTemplate(pkg.role_type)?.label || pkg.role_type
   const included = (pkg.items || []).filter(i => i.included)
   const bonuses = pkg.bonuses || []
-  const e = escapeHtml
-  const logo = logoUrl || `${process.env.PORTAL_URL || 'https://portal.wcstrength.com'}/wcs-logo.png`
+  const badge = logoUrl || `${process.env.PORTAL_URL || 'https://portal.wcstrength.com'}/wcs-badge.png`
+  const first = String(pkg.employee_name || '').trim().split(/\s+/)[0] || ''
+  const footer = `WCS Compensation Package${pkg.employee_name ? `  |  ${pkg.employee_name}` : ''}`
 
-  const itemRows = included.map(i => `
-      <tr>
-        <td class="lbl">${e(i.label)}</td>
-        <td class="amt">${e(formatAmount(i))}</td>
-        <td class="det">${e(i.details)}</td>
-      </tr>`).join('')
+  const rows = included.map(i => {
+    const r = rateParts(i)
+    return `<tr><td class="what">${e(i.label)}</td><td class="rate">${
+      r ? `<span class="fig">${e(r.fig)}</span><span class="per">${e(r.per)}</span>` : '<span class="per">Included</span>'
+    }</td><td class="det">${e(i.details)}</td></tr>`
+  }).join('')
 
-  const bonusBlocks = bonuses.map(b => `
-      <div class="bonus">
-        <div class="bonus-h">
-          <b>${e(b.title)}</b>
-          ${b.amount ? `<span class="pill">${e(b.amount)}</span>` : ''}
-          ${b.frequency ? `<span class="freq">${e(b.frequency)}</span>` : ''}
-        </div>
-        <p>${e(b.how_earned)}</p>
-      </div>`).join('')
+  const bonusCards = bonuses.map(b => `<div class="term"><b>${e(b.title)}</b>${
+    b.amount || b.frequency
+      ? `<div class="meta">${b.amount ? `<span class="amt">${e(b.amount)}</span>` : ''}${b.frequency ? `<span class="freq">${e(b.frequency)}</span>` : ''}</div>`
+      : ''
+  }<p class="say"><span>How you earn it</span>${e(b.how_earned)}</p></div>`).join('')
 
   const sig = pkg.manager_signature && pkg.manager_signature.startsWith('data:image/')
-    ? `<img src="${e(pkg.manager_signature)}" class="sig-img" />`
-    : '<div class="sig-blank"></div>'
+    ? `<img src="${e(pkg.manager_signature)}" alt="">` : ''
 
-  return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
-  * { box-sizing: border-box; }
-  body { font-family: 'Helvetica Neue', Arial, sans-serif; margin: 0; color: #1f2937; font-size: 13px; }
-  .header { background: #C41E24; color: #fff; padding: 22px 40px; display: flex; align-items: center; gap: 16px; }
-  .header img { height: 48px; width: 48px; border-radius: 50%; }
-  .header h1 { margin: 0; font-size: 22px; letter-spacing: 1px; }
-  .header h2 { margin: 4px 0 0; font-size: 14px; font-weight: 400; opacity: .85; }
-  .content { padding: 28px 40px 36px; }
-  .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; margin-bottom: 22px; }
-  .meta div { font-size: 13px; }
-  .meta span { color: #6b7280; display: inline-block; min-width: 110px; }
-  h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: #6b7280; margin: 24px 0 8px; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; }
-  table { width: 100%; border-collapse: collapse; }
-  td { padding: 9px 8px 9px 0; vertical-align: top; border-bottom: 1px solid #f1f1f1; }
-  td.lbl { font-weight: 700; width: 28%; }
-  td.amt { width: 30%; font-weight: 600; color: #111; }
-  td.det { color: #4b5563; }
-  .bonus { border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; page-break-inside: avoid; }
-  .bonus-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .pill { background: #fdecec; color: #b91c1c; font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
-  .freq { color: #6b7280; font-size: 12px; }
-  .bonus p { margin: 6px 0 0; color: #4b5563; line-height: 1.5; white-space: pre-wrap; }
-  .notes { white-space: pre-wrap; line-height: 1.6; color: #374151; }
-  .terms { margin-top: 22px; font-size: 11px; color: #6b7280; line-height: 1.5; white-space: pre-wrap; }
-  .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 36px; page-break-inside: avoid; }
-  .sig-img { height: 54px; display: block; }
-  .sig-blank { height: 54px; }
-  .sig-line { border-top: 1px solid #111; padding-top: 4px; font-size: 11px; color: #6b7280; display: flex; justify-content: space-between; }
-</style>
-</head>
-<body>
-  <div class="header">
-    <img src="${e(logo)}" alt="WCS" />
-    <div>
-      <h1>West Coast Strength</h1>
-      <h2>Compensation Package${pkg.location_slug ? ' &middot; ' + e(clubName(pkg.location_slug)) : ''}</h2>
-    </div>
-  </div>
-  <div class="content">
-    <div class="meta">
-      <div><span>Employee</span><b>${e(pkg.employee_name)}</b></div>
-      <div><span>Position</span>${e(pkg.position_title || roleLabel)}</div>
-      <div><span>Position type</span>${e(roleLabel)}</div>
-      <div><span>Employment</span>${e(pkg.employment_type || '')}</div>
-      <div><span>Effective date</span>${e(longDate(pkg.effective_date) || 'Upon hire')}</div>
-      <div><span>Prepared by</span>${e(pkg.manager_name || '')}</div>
-    </div>
-
-    <h3>Pay</h3>
-    <table>${itemRows}</table>
-
-    ${bonuses.length ? `<h3>Bonuses</h3>${bonusBlocks}` : ''}
-
-    ${pkg.notes ? `<h3>Additional notes</h3><div class="notes">${e(pkg.notes)}</div>` : ''}
-
-    ${pkg.terms ? `<div class="terms">${e(pkg.terms)}</div>` : ''}
-
-    <div class="sigs">
-      <div>${sig}<div class="sig-line"><span>Manager &mdash; ${e(pkg.manager_name || '')}</span><span>Date ${e(longDate(pkg.created_at))}</span></div></div>
-      <div><div class="sig-blank"></div><div class="sig-line"><span>Employee &mdash; ${e(pkg.employee_name)}</span><span>Date</span></div></div>
-    </div>
-  </div>
-</body>
-</html>`
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Compensation Package${pkg.employee_name ? ' - ' + e(pkg.employee_name) : ''}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;600;700;800&display=block" rel="stylesheet">
+<style>${PACKAGE_CSS.replace('__FOOTER__', cssStr(footer))}</style></head><body><main>
+<header class="top"><img class="badge" src="${e(badge)}" alt="West Coast Strength"><h1>Compensation<br>Package</h1></header>
+<div class="w1">${first ? `Here's your pay, <em>${e(first)}.</em>` : 'Here\'s your <em>pay.</em>'}</div>
+<p class="tag">Everything you earn with West Coast Strength, in one place. Keep this for your records.</p>
+<div class="cgrid">
+<div class="cell"><span>Name</span><b>${e(pkg.employee_name)}</b></div>
+<div class="cell"><span>Club</span><b>${e(clubName(pkg.location_slug))}</b></div>
+<div class="cell"><span>Position</span><b class="sm">${e(pkg.position_title || roleLabel)}</b><small>${e([roleLabel, pkg.employment_type].filter(Boolean).join(' · '))}</small></div>
+<div class="cell"><span>Effective</span><b class="sm">${e(longDate(pkg.effective_date) || 'Upon hire')}</b></div>
+</div>
+<section class="s"><header class="sh"><h2>Your pay</h2></header><p class="lede">How you're paid, and what each part covers.</p>
+<table class="grid"><thead><tr><th>What</th><th>Rate</th><th>Details</th></tr></thead><tbody>${rows}</tbody></table></section>
+${bonuses.length ? `<section class="s"><header class="sh"><h2>Bonuses</h2></header><p class="lede">Extra you can earn on top of your pay.</p><div class="terms">${bonusCards}</div></section>` : ''}
+${pkg.notes ? `<section class="s"><header class="sh"><h2>Notes</h2></header><p class="note">${e(pkg.notes)}</p></section>` : ''}
+${pkg.terms ? `<p class="fine">${e(pkg.terms)}</p>` : ''}
+<div class="sign">
+<div><div class="line">${sig}</div><div class="lab"><span>Manager${pkg.manager_name ? ' · ' + e(pkg.manager_name) : ''}</span><span>${e(longDate(pkg.created_at))}</span></div></div>
+<div><div class="line"></div><div class="lab"><span>Employee · ${e(pkg.employee_name)}</span><span>Date</span></div></div>
+</div>
+</main></body></html>`
 }
 
 function packageFileName(pkg) {

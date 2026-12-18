@@ -1,10 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   getCompensationTemplates,
   getCompensationPackages,
   createCompensationPackage,
   emailCompensationPackage,
   fetchCompensationPackagePdf,
+  previewCompensationPackage,
+  getCompensationPackageHtml,
   saveBlobAs,
 } from '../lib/api'
 import SignaturePad from './SignaturePad'
@@ -150,74 +152,47 @@ export function PackageActions({ pkg, defaultEmail, onEmailed }) {
 }
 
 // ---------------------------------------------------------------------------
-// Read-only package view (review step + the person's file)
+// The package exactly as it prints: the server's PDF HTML in an iframe,
+// scaled down to fit the column.
 // ---------------------------------------------------------------------------
-export function PackageSummary({ pkg, roleLabel }) {
-  const items = (pkg.items || []).filter(i => i.included)
-  const omitted = (pkg.items || []).filter(i => !i.included)
+const PAGE_PX = 816 + 60 // 8.5in page plus the screen padding around it
+
+export function PackageDocument({ html }) {
+  const wrap = useRef(null)
+  const frame = useRef(null)
+  const [scale, setScale] = useState(1)
+  const [height, setHeight] = useState(1100)
+
+  useEffect(() => {
+    const el = wrap.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setScale(Math.min(1, el.clientWidth / PAGE_PX)))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  function measure() {
+    const doc = frame.current?.contentDocument
+    if (!doc) return
+    const fit = () => setHeight(doc.documentElement.scrollHeight)
+    fit()
+    doc.fonts?.ready.then(fit)
+  }
+
   return (
-    <div className="bg-white rounded-xl border border-border overflow-hidden shadow-sm text-[#1f2937]">
-      <div className="bg-[#C41E24] px-6 py-4">
-        <h3 className="text-white text-lg font-bold tracking-wide">West Coast Strength</h3>
-        <p className="text-white/85 text-sm">Compensation Package</p>
-      </div>
-      <div className="p-6 space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1 text-sm">
-          <div><span className="text-gray-500 inline-block w-28">Employee</span><b>{pkg.employee_name}</b></div>
-          <div><span className="text-gray-500 inline-block w-28">Position</span>{pkg.position_title}</div>
-          <div><span className="text-gray-500 inline-block w-28">Position type</span>{roleLabel}</div>
-          <div><span className="text-gray-500 inline-block w-28">Employment</span>{pkg.employment_type}</div>
-          <div><span className="text-gray-500 inline-block w-28">Effective</span>{formatDate(pkg.effective_date) || 'Upon hire'}</div>
-          {pkg.manager_name && <div><span className="text-gray-500 inline-block w-28">Prepared by</span>{pkg.manager_name}</div>}
-        </div>
-
-        <div>
-          <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-200 pb-1 mb-2">Pay</p>
-          <table className="w-full text-sm">
-            <tbody>
-              {items.map((i, n) => (
-                <tr key={i._id || i.key || n} className="border-b border-gray-100 align-top">
-                  <td className="py-2 pr-3 font-bold w-[30%]">
-                    {i.label}
-                    {i.edited && <span className="ml-1.5 text-[10px] font-semibold text-amber-700 bg-amber-100 rounded px-1 py-0.5 align-middle">edited</span>}
-                  </td>
-                  <td className="py-2 pr-3 font-semibold w-[30%]">{formatAmount(i)}</td>
-                  <td className="py-2 text-gray-600">{i.details}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {omitted.length > 0 && (
-            <p className="text-xs text-gray-400 mt-2">Not included: {omitted.map(i => i.label).join(', ')}</p>
-          )}
-        </div>
-
-        {(pkg.bonuses || []).length > 0 && (
-          <div>
-            <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-200 pb-1 mb-2">Bonuses</p>
-            <div className="space-y-2">
-              {pkg.bonuses.map((b, n) => (
-                <div key={b._id || n} className="border border-gray-200 rounded-lg px-3 py-2">
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <b>{b.title}</b>
-                    {b.amount && <span className="text-xs font-bold text-red-700 bg-red-50 rounded-full px-2 py-0.5">{b.amount}</span>}
-                    {b.frequency && <span className="text-xs text-gray-500">{b.frequency}</span>}
-                  </div>
-                  <p className="text-sm text-gray-600 mt-1 whitespace-pre-wrap">{b.how_earned}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {pkg.notes && (
-          <div>
-            <p className="text-[11px] font-semibold text-gray-500 uppercase tracking-wider border-b border-gray-200 pb-1 mb-2">Additional notes</p>
-            <p className="text-sm whitespace-pre-wrap">{pkg.notes}</p>
-          </div>
-        )}
-        {pkg.terms && <p className="text-xs text-gray-500 whitespace-pre-wrap">{pkg.terms}</p>}
-      </div>
+    <div ref={wrap} className="rounded-xl overflow-hidden border border-border bg-[#DEDEE2]" style={{ height: height * scale }}>
+      {html ? (
+        <iframe
+          ref={frame}
+          title="Compensation package"
+          srcDoc={html}
+          onLoad={measure}
+          sandbox="allow-same-origin"
+          style={{ width: PAGE_PX, height, border: 0, transform: `scale(${scale})`, transformOrigin: '0 0', display: 'block' }}
+        />
+      ) : (
+        <p className="text-sm text-text-muted p-6">Loading…</p>
+      )}
     </div>
   )
 }
@@ -335,8 +310,7 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(null)
-
-  const managerName = user?.staff?.display_name || [user?.staff?.first_name, user?.staff?.last_name].filter(Boolean).join(' ')
+  const [previewHtml, setPreviewHtml] = useState('')
 
   useEffect(() => {
     getCompensationTemplates().then(setConfig).catch(err => setLoadError(err.message || 'Could not load position templates'))
@@ -388,10 +362,18 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
     return ''
   }
 
-  function toReview() {
+  async function toReview() {
     const msg = validate()
     setError(msg)
-    if (!msg) setStep('review')
+    if (msg) return
+    setPreviewHtml('')
+    setStep('review')
+    try {
+      const r = await previewCompensationPackage(payload())
+      setPreviewHtml(r.html)
+    } catch (err) {
+      setError(err.message || 'Could not build the preview')
+    }
   }
 
   function payload() {
@@ -457,7 +439,7 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
           {saved.pdf_error && <span className="block text-amber-700 mt-1">{saved.pdf_error}</span>}
         </div>
         <PackageActions pkg={saved} defaultEmail={worker.email} />
-        <PackageSummary pkg={saved} roleLabel={template.label} />
+        <PackageDocument html={previewHtml} />
         {onBack && <button type="button" className={BTN} onClick={onBack}>Back to {worker.displayName.split(' ')[0]}&rsquo;s file</button>}
       </div>
     )
@@ -466,7 +448,8 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
   if (step === 'review') {
     return (
       <div className="space-y-4">
-        <PackageSummary pkg={{ ...payload(), manager_name: managerName }} roleLabel={template.label} />
+        <p className="text-sm text-text-muted">This is exactly how the PDF will look.</p>
+        <PackageDocument html={previewHtml} />
         {error && <p className="text-sm text-red-600">{error}</p>}
         <div className="flex flex-wrap gap-3">
           <button type="button" className={BTN} onClick={() => setStep('edit')}>Edit</button>
@@ -579,6 +562,17 @@ export function CompensationPackageList({ worker, locationSlug, reloadKey }) {
   const [error, setError] = useState('')
   const [openId, setOpenId] = useState(null)
   const [labels, setLabels] = useState({})
+  const [htmlById, setHtmlById] = useState({})
+
+  function toggle(id) {
+    const next = openId === id ? null : id
+    setOpenId(next)
+    if (next && !htmlById[next]) {
+      getCompensationPackageHtml(next)
+        .then(r => setHtmlById(m => ({ ...m, [next]: r.html })))
+        .catch(() => setHtmlById(m => ({ ...m, [next]: '<p style="font-family:sans-serif;padding:24px">Could not load this package.</p>' })))
+    }
+  }
 
   useEffect(() => {
     let alive = true
@@ -607,7 +601,7 @@ export function CompensationPackageList({ worker, locationSlug, reloadKey }) {
               const open = openId === p.id
               return (
                 <li key={p.id} className="rounded-lg border border-border">
-                  <button type="button" onClick={() => setOpenId(open ? null : p.id)} aria-expanded={open}
+                  <button type="button" onClick={() => toggle(p.id)} aria-expanded={open}
                     className="w-full flex flex-wrap items-center gap-2 px-3 py-2 text-left">
                     <span className="tp-chip tp-chip--green">{labels[p.role_type] || p.role_type}</span>
                     <b className="text-sm text-text-primary">{p.position_title}</b>
@@ -618,7 +612,7 @@ export function CompensationPackageList({ worker, locationSlug, reloadKey }) {
                   {open && (
                     <div className="px-3 pb-3 space-y-3">
                       <PackageActions pkg={p} defaultEmail={worker.email} />
-                      <PackageSummary pkg={p} roleLabel={labels[p.role_type] || p.role_type} />
+                      <PackageDocument html={htmlById[p.id]} />
                     </div>
                   )}
                 </li>
