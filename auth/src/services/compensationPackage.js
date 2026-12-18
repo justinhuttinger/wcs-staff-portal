@@ -93,7 +93,7 @@ function normalizePackage(input = {}) {
       const { tiers, error } = cleanTiers(raw.tiers, label, item.included)
       if (error) return { error }
       item.tiers = tiers
-      item.period = str(raw.period, 40) || 'month'
+      item.period = str(raw.period, 40) || 'pay period'
     } else if (item.included && type !== 'text' && item.amount == null) {
       return { error: `Enter an amount for "${label}" or leave it off` }
     }
@@ -219,11 +219,8 @@ b { font-weight: 700; }
 h1, h2, h3 { font-family: var(--disp); font-weight: 400; text-transform: uppercase; letter-spacing: .01em; line-height: .95; }
 header.top { display: flex; align-items: center; gap: 18pt; padding-bottom: 14pt; border-bottom: 4pt solid var(--ink); }
 header.top .badge { width: 1.05in; }
-header.top h1 { font-size: 40pt; line-height: .92; }
-.w1 { font: 400 30pt/.98 var(--disp); text-transform: uppercase; margin-top: 18pt; }
-.w1 em { font-style: normal; color: var(--red); }
-.tag { color: var(--s800); margin-top: 6pt; font-size: 10.5pt; }
-.cgrid { display: grid; grid-template-columns: 1.3fr .9fr 1.4fr 1.1fr; border-bottom: .75pt solid var(--s300); border-top: 4pt solid var(--ink); margin: 18pt 0 20pt; }
+header.top h1 { font-size: 34pt; line-height: .92; }
+.cgrid { display: grid; grid-template-columns: 1.3fr .9fr 1.4fr 1.1fr; border-bottom: .75pt solid var(--s300); margin: 0 0 20pt; }
 .cell { padding: 9pt 8pt 10pt 0; }
 .cell + .cell { padding-left: 8pt; border-left: .75pt solid var(--s300); }
 .cell span { display: block; font: 700 6pt/1 var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--red); }
@@ -256,10 +253,11 @@ section.s { margin-bottom: 16pt; }
 .say span { display: inline; font: 700 6pt/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--red); margin-right: 4pt; }
 .note { margin-top: 7pt; padding: 6pt 10pt; background: var(--s50); border-left: 3pt solid var(--red); color: var(--s800); white-space: pre-wrap; break-inside: avoid; }
 .fine { margin-top: 10pt; font-size: 7.6pt; color: var(--s600); white-space: pre-wrap; }
-.sign { display: grid; grid-template-columns: 1fr 1fr; gap: 22pt; margin-top: 26pt; break-inside: avoid; }
+.sign { display: grid; grid-template-columns: 2fr 1fr; gap: 28pt; margin-top: 30pt; break-inside: avoid; }
 .sign .line { border-bottom: 1.25pt solid var(--ink); height: 46pt; display: flex; align-items: flex-end; }
 .sign .line img { max-height: 44pt; }
-.sign .lab { display: flex; justify-content: space-between; margin-top: 4pt; font: 700 6pt/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--s600); }
+.sign .line.date { font: 400 13pt/1 var(--disp); text-transform: uppercase; padding-bottom: 4pt; }
+.sign .lab { margin-top: 4pt; font: 700 6.5pt/1 var(--body); letter-spacing: .18em; text-transform: uppercase; color: var(--s600); }
 @media screen { body { background: #DEDEE2; padding: 30px 0; } main { width: 8.5in; margin: 0 auto; background: #fff; padding: .45in .5in; } }
 `
 
@@ -279,13 +277,12 @@ function buildPackageHTML(pkg, { logoUrl } = {}) {
   const included = (pkg.items || []).filter(i => i.included)
   const bonuses = pkg.bonuses || []
   const badge = logoUrl || `${process.env.PORTAL_URL || 'https://portal.wcstrength.com'}/wcs-badge.png`
-  const first = String(pkg.employee_name || '').trim().split(/\s+/)[0] || ''
   const footer = `WCS Compensation Package${pkg.employee_name ? `  |  ${pkg.employee_name}` : ''}`
 
   const rows = included.map(i => {
     if (i.type === 'tiered') {
       const scale = tierRows(i).map(t => `<tr><td>${e(t.range)}</td><td>${e(t.rate)}</td></tr>`).join('')
-      return `<tr><td class="what">${e(i.label)}</td><td class="rate"><span class="fig">Scale</span><span class="per">per ${e(i.unit || 'session')}, by ${e(i.period || 'month')}</span></td><td class="det"><table class="tiers"><tbody>${scale}</tbody></table>${i.details ? `<p>${e(i.details)}</p>` : ''}</td></tr>`
+      return `<tr><td class="what">${e(i.label)}</td><td class="rate"><span class="fig">Scale</span><span class="per">per ${e(i.unit || 'session')}, by ${e(i.period || 'pay period')}</span></td><td class="det"><table class="tiers"><tbody>${scale}</tbody></table>${i.details ? `<p>${e(i.details)}</p>` : ''}</td></tr>`
     }
     const r = rateParts(i)
     return `<tr><td class="what">${e(i.label)}</td><td class="rate">${
@@ -297,7 +294,7 @@ function buildPackageHTML(pkg, { logoUrl } = {}) {
     b.amount || b.frequency
       ? `<div class="meta">${b.amount ? `<span class="amt">${e(b.amount)}</span>` : ''}${b.frequency ? `<span class="freq">${e(b.frequency)}</span>` : ''}</div>`
       : ''
-  }<p class="say"><span>How you earn it</span>${e(b.how_earned)}</p></div>`).join('')
+  }<p class="say"><span>How it's earned</span>${e(b.how_earned)}</p></div>`).join('')
 
   const sig = pkg.manager_signature && pkg.manager_signature.startsWith('data:image/')
     ? `<img src="${e(pkg.manager_signature)}" alt="">` : ''
@@ -307,22 +304,20 @@ function buildPackageHTML(pkg, { logoUrl } = {}) {
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;600;700;800&display=block" rel="stylesheet">
 <style>${PACKAGE_CSS.replace('__FOOTER__', cssStr(footer))}</style></head><body><main>
 <header class="top"><img class="badge" src="${e(badge)}" alt="West Coast Strength"><h1>Compensation<br>Package</h1></header>
-<div class="w1">${first ? `Here's your pay, <em>${e(first)}.</em>` : 'Here\'s your <em>pay.</em>'}</div>
-<p class="tag">Everything you earn with West Coast Strength, in one place. Keep this for your records.</p>
 <div class="cgrid">
 <div class="cell"><span>Name</span><b>${e(pkg.employee_name)}</b></div>
 <div class="cell"><span>Club</span><b>${e(clubName(pkg.location_slug))}</b></div>
 <div class="cell"><span>Position</span><b class="sm">${e(pkg.position_title || roleLabel)}</b><small>${e([roleLabel, pkg.employment_type].filter(Boolean).join(' · '))}</small></div>
 <div class="cell"><span>Effective</span><b class="sm">${e(longDate(pkg.effective_date) || 'Upon hire')}</b></div>
 </div>
-<section class="s"><header class="sh"><h2>Your pay</h2></header><p class="lede">How you're paid, and what each part covers.</p>
+<section class="s"><header class="sh"><h2>Pay &amp; commission</h2></header>
 <table class="grid"><thead><tr><th>What</th><th>Rate</th><th>Details</th></tr></thead><tbody>${rows}</tbody></table></section>
-${bonuses.length ? `<section class="s"><header class="sh"><h2>Bonuses</h2></header><p class="lede">Extra you can earn on top of your pay.</p><div class="terms">${bonusCards}</div></section>` : ''}
+${bonuses.length ? `<section class="s"><header class="sh"><h2>Bonuses</h2></header><div class="terms">${bonusCards}</div></section>` : ''}
 ${pkg.notes ? `<section class="s"><header class="sh"><h2>Notes</h2></header><p class="note">${e(pkg.notes)}</p></section>` : ''}
 ${pkg.terms ? `<p class="fine">${e(pkg.terms)}</p>` : ''}
 <div class="sign">
-<div><div class="line">${sig}</div><div class="lab"><span>Manager${pkg.manager_name ? ' · ' + e(pkg.manager_name) : ''}</span><span>${e(longDate(pkg.created_at))}</span></div></div>
-<div><div class="line"></div><div class="lab"><span>Employee · ${e(pkg.employee_name)}</span><span>Date</span></div></div>
+<div><div class="line">${sig}</div><div class="lab">${e(pkg.manager_name || '')}</div></div>
+<div><div class="line date">${e(longDate(pkg.created_at))}</div><div class="lab">Date</div></div>
 </div>
 </main></body></html>`
 }

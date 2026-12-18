@@ -241,13 +241,13 @@ function TierEditor({ item, onChange }) {
         <label className="block"><span className="text-[11px] font-semibold text-text-muted">Counted per</span>
           <input className={INPUT + ' mt-1'} value={item.unit || ''} onChange={e => onChange({ unit: e.target.value })} placeholder="session" /></label>
         <label className="block"><span className="text-[11px] font-semibold text-text-muted">Over each</span>
-          <select className={INPUT + ' mt-1'} value={item.period || 'month'} onChange={e => onChange({ period: e.target.value })}>
-            {['week', 'pay period', 'month', 'quarter'].map(p => <option key={p} value={p}>{p}</option>)}
+          <select className={INPUT + ' mt-1'} value={item.period || 'pay period'} onChange={e => onChange({ period: e.target.value })}>
+            {['pay period', 'week', 'month', 'quarter'].map(p => <option key={p} value={p}>{p}</option>)}
           </select></label>
       </div>
       <div className="rounded-lg border border-border overflow-hidden">
         <div className="grid grid-cols-[1fr_1fr_2.25rem] gap-2 px-3 py-1.5 bg-bg text-[11px] font-semibold text-text-muted uppercase tracking-wider">
-          <span>From ({unit}s in the {item.period || 'month'})</span><span>Pays (each)</span><span />
+          <span>From ({unit}s in the {item.period || 'pay period'})</span><span>Pays (each)</span><span />
         </div>
         {tiers.map((t, i) => {
           const next = tiers[i + 1]
@@ -282,7 +282,7 @@ function TierSummary({ item }) {
         const range = next ? `${t.from}–${Number(next.from) - 1}` : `${t.from}+`
         return <span key={i} className="inline-block mr-3"><b>{range}</b>: {usd(toNum(t.rate), 2)} each</span>
       })}
-      <span className="text-text-muted">per {item.unit || 'session'}, by {item.period || 'month'}</span>
+      <span className="text-text-muted">per {item.unit || 'session'}, by {item.period || 'pay period'}</span>
     </p>
   )
 }
@@ -432,7 +432,7 @@ const blankBonus = () => ({ _id: newId(), included: false, title: '', amount: ''
 // ---------------------------------------------------------------------------
 // The builder
 // ---------------------------------------------------------------------------
-export default function CompensationPackageBuilder({ worker, user, locationSlug, onBack, onCreated }) {
+export default function CompensationPackageBuilder({ worker, user, locationSlug, onBack, onCreated, backLabel }) {
   const [config, setConfig] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [step, setStep] = useState('role') // role | edit | review | done
@@ -603,12 +603,13 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
     return (
       <div className="space-y-4">
         <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-700">
-          Compensation package created for {worker.displayName}. It is saved to their file.
+          Compensation package created for {worker.displayName} and saved to their file. Nothing has been sent:
+          download, print or email it below.
           {saved.pdf_error && <span className="block text-amber-700 mt-1">{saved.pdf_error}</span>}
         </div>
         <PackageActions pkg={saved} defaultEmail={worker.email} />
         <PackageDocument html={previewHtml} />
-        {onBack && <button type="button" className={BTN} onClick={onBack}>Back to {worker.displayName.split(' ')[0]}&rsquo;s file</button>}
+        {onBack && <button type="button" className={BTN} onClick={onBack}>{backLabel || `Back to ${worker.displayName.split(' ')[0]}’s file`}</button>}
       </div>
     )
   }
@@ -663,7 +664,8 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
         </label>
         <label className="block">
           <span className={LABEL}>Employee email</span>
-          <input type="email" className={INPUT + ' mt-1'} value={form.employee_email} onChange={e => setField('employee_email', e.target.value)} placeholder="Used when you email the PDF" />
+          <input type="email" className={INPUT + ' mt-1'} value={form.employee_email} onChange={e => setField('employee_email', e.target.value)} placeholder="name@email.com" />
+          <span className="block text-[11px] text-text-muted mt-1">Nothing is sent automatically. After you create the package you choose Download, Print or Email; Email starts with this address.</span>
         </label>
       </section>
 
@@ -719,7 +721,7 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
 // ---------------------------------------------------------------------------
 // The person's packages, for their HR file
 // ---------------------------------------------------------------------------
-export function CompensationPackageList({ worker, locationSlug, reloadKey }) {
+export function CompensationPackageList({ worker, locationSlug, reloadKey, onNew, onLoaded }) {
   const [rows, setRows] = useState(null)
   const [error, setError] = useState('')
   const [openId, setOpenId] = useState(null)
@@ -740,7 +742,12 @@ export function CompensationPackageList({ worker, locationSlug, reloadKey }) {
     let alive = true
     setRows(null); setError('')
     getCompensationPackages({ workerId: worker.workerId, employeeName: worker.displayName, locationSlug })
-      .then(r => { if (alive) setRows(Array.isArray(r) ? r : []) })
+      .then(r => {
+        if (!alive) return
+        const list = Array.isArray(r) ? r : []
+        setRows(list)
+        onLoaded?.(list)
+      })
       .catch(err => { if (alive) setError(err.message || 'Could not load compensation packages') })
     getCompensationTemplates()
       .then(c => { if (alive) setLabels(Object.fromEntries(c.templates.map(t => [t.key, t.label]))) })
@@ -749,10 +756,13 @@ export function CompensationPackageList({ worker, locationSlug, reloadKey }) {
   }, [worker.workerId, worker.displayName, locationSlug, reloadKey])
 
   return (
-    <section className="tp-card hr-sec">
-      <div className="hr-sec__h">
+    <section className="tp-card hr-sec p-4">
+      <div className="hr-sec__h flex flex-wrap items-center gap-2 mb-3">
         <span className="tp-lab">Compensation packages</span>
         {rows?.length > 0 && <span className="tp-chip tp-chip--grey">{rows.length}</span>}
+        {onNew && (
+          <button type="button" className="tp-btn tp-btn--red ml-auto" onClick={onNew}>+ New compensation package</button>
+        )}
       </div>
       {error ? <p className="hr-error">{error}</p>
         : !rows ? <p className="hr-none">Loading…</p>
@@ -783,5 +793,53 @@ export function CompensationPackageList({ worker, locationSlug, reloadKey }) {
           </ul>
         )}
     </section>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// What "Compensation package" opens: the person's packages with a New button,
+// or straight into the builder when they have none yet.
+// ---------------------------------------------------------------------------
+export function CompensationPackagesView({ worker, user, locationSlug, onBack }) {
+  // null while we find out whether they have any packages
+  const [mode, setMode] = useState(null)
+  const [hasAny, setHasAny] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
+
+  function backFromBuilder() {
+    if (hasAny) {
+      setMode('list')
+      setReloadKey(k => k + 1)
+    } else {
+      onBack?.()
+    }
+  }
+
+  if (mode === 'new') {
+    return (
+      <CompensationPackageBuilder
+        worker={worker}
+        user={user}
+        locationSlug={locationSlug}
+        onBack={backFromBuilder}
+        onCreated={() => setHasAny(true)}
+        backLabel="Back to compensation packages"
+      />
+    )
+  }
+
+  return (
+    <div className={mode === null ? 'opacity-60' : ''}>
+      <CompensationPackageList
+        worker={worker}
+        locationSlug={locationSlug}
+        reloadKey={reloadKey}
+        onNew={() => setMode('new')}
+        onLoaded={rows => {
+          setHasAny(rows.length > 0)
+          setMode(m => m ?? (rows.length > 0 ? 'list' : 'new'))
+        }}
+      />
+    </div>
   )
 }

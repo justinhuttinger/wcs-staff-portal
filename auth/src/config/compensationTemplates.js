@@ -19,7 +19,8 @@
 //   hourly  -> "$16.80 / hour"         salary  -> "$52,000 / year"
 //   flat    -> "$10.00 per <unit>"      percent -> "20% of <unit>"
 //   tiered  -> sliding scale: `tiers` [{ from, rate }]. The rate of the highest
-//              tier reached in the `period` applies to EVERY <unit> in it.
+//              tier reached in the `period` (a pay period by default) applies
+//              to EVERY <unit> in it.
 //   text    -> no amount; the details carry the term
 //
 // Bonuses are not in the templates: every package starts with one bonus slot,
@@ -30,7 +31,7 @@ const TYPES = ['hourly', 'salary', 'flat', 'percent', 'tiered', 'text']
 
 const EMPLOYMENT_TYPES = ['Part-time', 'Full-time', 'Seasonal', 'Contract']
 
-const BONUS_FREQUENCIES = ['Weekly', 'Bi-weekly', 'Monthly', 'Quarterly', 'Yearly', 'One-time']
+const BONUS_FREQUENCIES = ['Each pay period', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'One-time']
 
 // ---------------------------------------------------------------------------
 // Oregon minimum wage (BOLI). Three regions; a new rate takes effect each
@@ -67,13 +68,13 @@ function minimumWageFor(slug, date) {
 // Shared lines
 // ---------------------------------------------------------------------------
 const commission = {
-  dayOne: (included) => ({ key: 'day_one_commission', label: 'Day One commission', type: 'flat', amount: 10, unit: 'Day One booked', details: 'Paid for each Day One you book for a new member.', locked: true, included }),
-  vip: (included) => ({ key: 'vip_commission', label: 'VIP commission', type: 'flat', amount: 5, unit: 'VIP collected', details: 'Paid for each VIP referral you collect.', locked: true, included }),
-  membership: (included) => ({ key: 'membership_commission', label: 'Membership sales commission', type: 'percent', amount: 20, unit: "the first month's dues on each membership sold", details: 'Paid once, on the first month. Example: a $60/month membership pays $12.', locked: true, included }),
-  drinks: (included) => ({ key: 'pos_drinks_snacks', label: 'Drinks & snacks commission', type: 'percent', amount: 2, unit: 'drink and snack sales', details: 'On point of sale items you ring in.', locked: true, included }),
-  merch: (included) => ({ key: 'pos_merchandise', label: 'Merchandise commission', type: 'percent', amount: 3, unit: 'merchandise sales', details: 'Apparel and gear you ring in.', locked: true, included }),
-  supplements: (included) => ({ key: 'pos_supplements', label: 'Supplements commission', type: 'percent', amount: 4, unit: 'supplement sales', details: 'Supplements you ring in.', locked: true, included }),
-  ptSales: (included) => ({ key: 'pt_sales_commission', label: 'Personal training sales commission', type: 'percent', amount: 4, unit: 'package value', details: 'On each personal training package you sell.', locked: true, included }),
+  dayOne: (included) => ({ key: 'day_one_commission', label: 'Day One commission', type: 'flat', amount: 10, unit: 'Day One booked', details: 'Paid each pay period for every Day One you booked in that pay period.', locked: true, included }),
+  vip: (included) => ({ key: 'vip_commission', label: 'VIP commission', type: 'flat', amount: 5, unit: 'VIP collected', details: 'Paid each pay period for every VIP referral you collected in that pay period.', locked: true, included }),
+  membership: (included) => ({ key: 'membership_commission', label: 'Membership sales commission', type: 'percent', amount: 20, unit: "the first month's dues on each membership sold", details: 'Paid in the pay period the membership is sold, on the first month only. Example: a $60/month membership pays $12.', locked: true, included }),
+  drinks: (included) => ({ key: 'pos_drinks_snacks', label: 'Drinks & snacks commission', type: 'percent', amount: 2, unit: 'drink and snack sales', details: 'Paid each pay period on the drinks and snacks you rang in that pay period.', locked: true, included }),
+  merch: (included) => ({ key: 'pos_merchandise', label: 'Merchandise commission', type: 'percent', amount: 3, unit: 'merchandise sales', details: 'Paid each pay period on the apparel and gear you rang in that pay period.', locked: true, included }),
+  supplements: (included) => ({ key: 'pos_supplements', label: 'Supplements commission', type: 'percent', amount: 4, unit: 'supplement sales', details: 'Paid each pay period on the supplements you rang in that pay period.', locked: true, included }),
+  ptSales: (included) => ({ key: 'pt_sales_commission', label: 'Personal training sales commission', type: 'percent', amount: 4, unit: 'package value', details: 'Paid in the pay period each personal training package is sold.', locked: true, included }),
 }
 
 const hourlyWage = (overrides = {}) => ({
@@ -109,15 +110,15 @@ const TEMPLATES = [
         details: 'Paid for consults, floor shifts, meetings and trainings: any time not spent in a paid session.',
         locked: true,
       }),
-      { key: 'session_rate', label: '1-on-1 session (60 min)', type: 'flat', amount: null, unit: 'session delivered', details: 'Paid for each completed 60-minute session.', locked: false, included: false },
-      { key: 'session_30_rate', label: '1-on-1 session (30 min)', type: 'flat', amount: null, unit: '30-minute session delivered', details: 'Paid for each completed 30-minute session.', locked: false, included: false },
-      { key: 'partner_rate', label: 'Partner training', type: 'flat', amount: null, unit: 'partner session delivered', details: 'Paid per session with two clients, not per client.', locked: false, included: false },
-      { key: 'small_group_rate', label: 'Small group training', type: 'flat', amount: null, unit: 'small group session delivered', details: 'Paid per small group session, not per client.', locked: false, included: false },
+      { key: 'session_rate', label: '1-on-1 session (60 min)', type: 'flat', amount: null, unit: 'session delivered', details: 'Paid each pay period for every 60-minute session completed in that pay period.', locked: false, included: false },
+      { key: 'session_30_rate', label: '1-on-1 session (30 min)', type: 'flat', amount: null, unit: '30-minute session delivered', details: 'Paid each pay period for every 30-minute session completed in that pay period.', locked: false, included: false },
+      { key: 'partner_rate', label: 'Partner training', type: 'flat', amount: null, unit: 'partner session delivered', details: 'Paid each pay period for every partner session (two clients) completed in that pay period. Per session, not per client.', locked: false, included: false },
+      { key: 'small_group_rate', label: 'Small group training', type: 'flat', amount: null, unit: 'small group session delivered', details: 'Paid each pay period for every small group session completed in that pay period. Per session, not per client.', locked: false, included: false },
       {
         key: 'session_scale', label: 'Session sliding scale', type: 'tiered', amount: null,
-        unit: 'session', period: 'month',
+        unit: 'session', period: 'pay period',
         tiers: [{ from: 1, rate: null }, { from: 10, rate: null }, { from: 20, rate: null }],
-        details: 'The rate for the highest tier you reach in the month applies to every session you delivered that month.',
+        details: 'The rate for the highest tier you reach in a pay period applies to every session you completed in that pay period.',
         locked: false, included: false,
       },
       commission.ptSales(false),
@@ -153,8 +154,8 @@ const TEMPLATES = [
     defaultTitle: 'Group Fitness Instructor',
     defaultEmploymentType: 'Part-time',
     items: [
-      { key: 'class_rate', label: 'Class rate', type: 'flat', amount: null, unit: 'class taught', details: 'Paid for each scheduled class you teach.', locked: false, included: true, base: true },
-      { key: 'sub_rate', label: 'Sub class rate', type: 'flat', amount: null, unit: 'class subbed', details: 'Paid for each class you cover for another instructor.', locked: false, included: false },
+      { key: 'class_rate', label: 'Class rate', type: 'flat', amount: null, unit: 'class taught', details: 'Paid each pay period for every scheduled class you taught in that pay period.', locked: false, included: true, base: true },
+      { key: 'sub_rate', label: 'Sub class rate', type: 'flat', amount: null, unit: 'class subbed', details: 'Paid each pay period for every class you covered in that pay period.', locked: false, included: false },
       hourlyWage({ key: 'meeting_wage', label: 'Meetings & training wage', details: 'Paid for required meetings and certifications.', included: false, required: false, base: false, locked: true }),
     ],
   },
