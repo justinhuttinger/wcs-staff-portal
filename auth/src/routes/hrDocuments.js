@@ -4,7 +4,7 @@ const multer = require('multer')
 const { supabaseAdmin } = require('../services/supabase')
 const authenticate = require('../middleware/auth')
 const { requireRole, canSeeAllLocations } = require('../middleware/role')
-const { getCompanies, getWorkers, getWorkerDocuments, getWorkerDocument, uploadWorkerDocument } = require('../services/paychex')
+const { getCompanies, getWorkers, getWorker, getWorkerDocuments, getWorkerDocument, uploadWorkerDocument } = require('../services/paychex')
 const { getPaychexBySlug, PAYCHEX_LOCATIONS } = require('../config/paychexLocations')
 const memoryCache = require('../services/memoryCache')
 const { generatePDF, resolveLocationSlug, myLocationSlugs } = require('../services/hrShared')
@@ -302,6 +302,31 @@ router.get('/', requireRole('manager'), async (req, res) => {
 })
 
 // ---------------------------------------------------------------------------
+// Paychex's company worker list doesn't reliably include IN_PROGRESS workers
+// (new hires who haven't finished Paychex onboarding). Every hire the portal
+// sent from a New Hire ticket is known by id, so look those up one by one and
+// add any the list left out. A lookup that fails just leaves that hire out.
+async function withSentHires(companyId, workers) {
+  const { data: sent, error } = await supabaseAdmin
+    .from('tickets')
+    .select('paychex_worker_id')
+    .eq('paychex_company_id', companyId)
+    .not('paychex_worker_id', 'is', null)
+    .order('paychex_pushed_at', { ascending: false })
+    .limit(50)
+  if (error) {
+    console.error('[HRDocuments] sent-hire lookup failed:', error.message)
+    return workers
+  }
+  const have = new Set(workers.map(w => w.workerId))
+  const missing = [...new Set((sent || []).map(t => t.paychex_worker_id))].filter(id => !have.has(id))
+  const found = await Promise.all(missing.map(id => getWorker(id).catch(err => {
+    console.error('[HRDocuments] Paychex worker', id, 'lookup failed:', err.message)
+    return null
+  })))
+  return workers.concat(found.filter(Boolean))
+}
+
 // GET /hr-documents/paychex-workers  (manager+)
 // Returns Paychex employees for the staff member's location. ?slug= picks a
 // different club: any club for corporate+, any club they are assigned to for
@@ -347,7 +372,7 @@ router.get('/paychex-workers', requireRole('manager'), async (req, res) => {
     const allWorkers = await memoryCache.wrap(
       cacheKey,
       PAYCHEX_WORKERS_TTL_MS,
-      () => getWorkers(paychexLoc.companyId, null),
+      async () => withSentHires(paychexLoc.companyId, await getWorkers(paychexLoc.companyId, null)),
     )
     // New hires sent from a ticket sit IN_PROGRESS until they finish Paychex
     // onboarding. They belong with Active (a manager builds their
