@@ -14,8 +14,8 @@ const code = [
   grab(/function planChoices\([\s\S]*?\r?\n}\r?\n/),
   grab(/function pickerDay\([\s\S]*?(?=function eaeDoc\()/),
 ].join('\n')
-const launcher = new Function(code + 'return { parsePlanName, planChoices, termSortKey, pickerDay, pickerRuleLive, pickerTab, pickerTypes, pickerTabLabel, pickerFilter }')()
-const { parsePlanName, planChoices, pickerTypes, pickerTabLabel, pickerFilter, pickerDay } = launcher
+const launcher = new Function(code + 'return { parsePlanName, planChoices, termSortKey, pickerDay, pickerRuleLive, pickerTab, pickerTypes, pickerTabLabel, pickerFilter, pickerHasCategories, pickerCategoryLive, pickerPlanKey, pickerCategorize, pickerOrder, pickerPlans }')()
+const { parsePlanName, planChoices, pickerTypes, pickerTabLabel, pickerFilter, pickerDay, pickerPlans, pickerOrder } = launcher
 
 // Salem's live plan list, 2026-11-17.
 const SALEM = [
@@ -168,9 +168,50 @@ test("the portal's copy of the rules matches the launcher's", async () => {
   }
   const main = eval(/const PLAN_MAIN_TYPES = (\[[^\n]*\])/.exec(src)[1])
   assert.deepEqual(portal.PLAN_MAIN_TYPES, main)
+  const seeded = { categories: portal.seedCategories(SALEM) }
+  assert.deepEqual(seeded.categories.map(c => c.name),
+    ['Single', 'Family', 'Youth', 'Active and Fit', 'Insurance', 'PIF Single', 'PIF Youth', 'Donation'])
+  assert.ok(seeded.categories[0].plans.includes('0. SAMEDAYSALE - Single - 1 Year - CC'))
+  // Seeded categories give the same tabs as the automatic ones.
+  assert.deepEqual(portal.previewTabs(SALEM, seeded, '2026-12-18').regular.map(t => t.group).sort(),
+    portal.previewTabs(SALEM, null, '2026-12-18').regular.map(t => t.group).sort())
   const cfg = { tabs: [{ name: '27c to Join', label: '27¢', end: '2027-01-01' }], plans: [{ match: 'staff', hidden: true }] }
   const prev = portal.previewTabs(withPromo, cfg, '2026-12-18')
   assert.equal(prev.regular[0].label, '27¢')
   assert.deepEqual(prev.hidden.map(p => p.name), ['Z - STAFF'])
   assert.deepEqual(portal.previewTabs(withPromo, cfg, '2027-01-01').regular.map(t => t.group).includes('27c to Join'), false)
+})
+
+// --- Per-club categories ------------------------------------------------------
+
+const CATS = {
+  categories: [
+    { name: 'Promo', active: 'dates', start: '2026-12-20', end: '2027-01-01', plans: ['6. 27c to Join - Single - 1 Year - CC', '6. 27c to Join - Family - 1 Year - CC'] },
+    { name: 'Memberships', active: 'on', plans: ['1. Single - 1 Year - CC', '1.  single - 1 year - ach', '2. Family - 1 Year - CC'] },
+    { name: 'Retired', active: 'off', start: '2020-01-01', plans: ['Z - STAFF'] },
+  ],
+}
+const catTabs = (cfg, day) => {
+  const shown = pickerPlans(withPromo.map((n, i) => Object.assign(parsePlanName(n, pickerTypes(cfg)), { id: 'p' + i })), cfg, day)
+  return { shown, tabs: planChoices(shown.filter(p => !p.sameDay), 'group', pickerOrder(cfg)) }
+}
+
+test('categories replace the name tabs; the rest goes to Other', () => {
+  const { shown, tabs } = catTabs(CATS, '2026-12-21')
+  assert.deepEqual(tabs, ['Promo', 'Memberships', 'Other'])
+  const mem = shown.filter(p => p.group === 'Memberships').map(p => p.name)
+  // Matching ignores case and spacing.
+  assert.deepEqual(mem.sort(), ['1. Single - 1 Year - ACH', '1. Single - 1 Year - CC', '2. Family - 1 Year - CC'])
+  assert.equal(shown.find(p => p.name === '9. Gympass - Wellhub').group, 'Other')
+  // Term and payment still come from the name inside a category.
+  assert.deepEqual(planChoices(shown.filter(p => p.group === 'Memberships'), 'pay'), ['CC', 'ACH'])
+})
+
+test('On ignores dates, Off hides, Scheduled follows the dates', () => {
+  assert.ok(!catTabs(CATS, '2026-12-19').tabs.includes('Promo'))
+  assert.ok(!catTabs(CATS, '2027-01-01').tabs.includes('Promo'))
+  const on = { categories: CATS.categories.map(c => c.name === 'Promo' ? { ...c, active: 'on' } : c) }
+  assert.ok(catTabs(on, '2027-06-01').tabs.includes('Promo'))
+  // Retired is off: its plan is gone, not moved to Other.
+  assert.ok(!catTabs(CATS, '2026-12-21').shown.some(p => p.name === 'Z - STAFF'))
 })

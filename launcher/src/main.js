@@ -443,7 +443,9 @@ app.on('ready', async () => {
     versionCheck.start({
       path: '/launcher/abc-version',
       intervalMs: 5 * 60 * 1000,
-      onBelow: () => silentUpdater.forceUpdate(),
+      // Capped so a PC whose install keeps failing doesn't close and reopen
+      // every few minutes (force-update-guard.js).
+      onBelow: (minVersion) => { if (require('./force-update-guard').allow(minVersion, log)) silentUpdater.forceUpdate() },
     })
   } else {
     versionCheck.start()

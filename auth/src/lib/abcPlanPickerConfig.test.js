@@ -48,3 +48,21 @@ test('clubs with their own settings; everyone else uses all-clubs', () => {
   const bad = normalizePickerConfig({ clubs: { 30935: { tabs: [{ name: 'Other' }] } } }, () => 'Salem')
   assert.match(bad.errors[0], /^Salem: tab "Other"/)
 })
+
+test('categories: switch, dates, one category per plan, no "Other"', () => {
+  const { config, errors } = normalizePickerConfig({
+    clubs: { 30935: { categories: [
+      { name: 'Promo', active: 'dates', start: '2026-12-20', end: '2027-01-01', plans: ['6. 27c - Single - CC', ' '] },
+      { name: 'Singles', active: 'bogus', plans: ['1. Single - 1 Year - CC', '1. single - 1 year - cc'] },
+      { name: 'Again', plans: ['6. 27C - SINGLE - CC'] },
+      { name: 'other' },
+    ] } },
+  }, () => 'Salem')
+  const cats = config.clubs['30935'].categories
+  assert.deepEqual(cats.map(c => [c.name, c.active, c.plans.length]), [['Promo', 'dates', 1], ['Singles', 'on', 1], ['Again', 'on', 0]])
+  assert.equal(errors.length, 2)
+  assert.match(errors[0], /is in both "Promo" and "Again"/)
+  assert.match(errors[1], /kept for unsorted/)
+  assert.equal(resolveForClub(config, '30935').categories.length, 3)
+  assert.deepEqual(resolveForClub(config, '7655').categories, [])
+})

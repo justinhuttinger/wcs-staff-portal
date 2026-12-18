@@ -1,4 +1,4 @@
-// The WCS ABC plan picker's rules, for Admin > WCS ABC Plan Picker's preview.
+// The WCS ABC plan picker's rules, for Admin > WCS ABC Plans.
 //
 // A copy of the pure helpers in launcher/src/abc-scraper.js (a sandboxed
 // preload, which can't import modules). launcher/src/plan-picker.test.js
@@ -91,6 +91,49 @@ export function pickerTabLabel(cfg, group) {
   return (tab && String(tab.label || '').trim()) || group
 }
 
+// Categories (Admin > WCS ABC Plans, per club): when a club has them, they
+// replace the tabs guessed from plan names. cfg.categories = [{ name, active:
+// 'on' | 'off' | 'dates', start, end, plans: [plan name, ...] }], in tab order.
+// A plan in no category goes to Other; a category that is off (or outside its
+// dates) takes its plans away. Term and payment still come from the name.
+export function pickerHasCategories(cfg) {
+  return !!(cfg && Array.isArray(cfg.categories) && cfg.categories.length)
+}
+
+export function pickerCategoryLive(cat, day) {
+  if (!cat || cat.active === 'off') return false
+  if (cat.active === 'on') return true
+  return pickerRuleLive({ start: cat.start, end: cat.end }, day)
+}
+
+export function pickerPlanKey(name) {
+  return String(name || '').replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+export function pickerCategorize(plans, cfg, day) {
+  const byPlan = new Map()
+  for (const cat of cfg.categories) {
+    for (const n of cat.plans || []) if (!byPlan.has(pickerPlanKey(n))) byPlan.set(pickerPlanKey(n), cat)
+  }
+  const out = []
+  for (const p of plans) {
+    const cat = byPlan.get(pickerPlanKey(p.name))
+    if (!cat) out.push(Object.assign({}, p, { group: 'Other' }))
+    else if (pickerCategoryLive(cat, day)) out.push(Object.assign({}, p, { group: cat.name }))
+  }
+  return out
+}
+
+// Tab names in order: the club's categories, else the admin's tab list.
+export function pickerOrder(cfg) {
+  return pickerHasCategories(cfg) ? cfg.categories.map(c => c.name) : pickerTypes(cfg)
+}
+
+// Plans staff can pick today, each in its tab.
+export function pickerPlans(plans, cfg, day) {
+  return pickerHasCategories(cfg) ? pickerCategorize(plans, cfg, day) : pickerFilter(plans, cfg, day)
+}
+
 // Plans staff can pick today: a plan goes when its tab, or any plan rule whose
 // text is in its name, is hidden or outside its dates.
 export function pickerFilter(plans, cfg, day) {
@@ -111,13 +154,13 @@ export const ACCESS_LEVEL_GROUPS = ['Active and Fit', 'Insurance']
 // --- Portal only (not in the launcher) ---------------------------------------
 
 // What staff see on `day`: the tabs in picker order, each with its plans, for
-// normal sales and for Same Day Sale. Hidden plans are listed apart.
+// normal sales and for Same Day Sale. Plans not shown are listed apart.
 export function previewTabs(names, cfg, day) {
-  const types = pickerTypes(cfg)
-  const all = names.map((n, i) => Object.assign(parsePlanName(n, types), { id: 'p' + i }))
-  const shown = pickerFilter(all, cfg, day)
+  const all = names.map((n, i) => Object.assign(parsePlanName(n, pickerTypes(cfg)), { id: 'p' + i }))
+  const shown = pickerPlans(all, cfg, day)
   const shownIds = new Set(shown.map(p => p.id))
-  const tabsFor = (pool) => planChoices(pool, 'group', types).map(group => ({
+  const order = pickerOrder(cfg)
+  const tabsFor = (pool) => planChoices(pool, 'group', order).map(group => ({
     group,
     label: pickerTabLabel(cfg, group),
     plans: pool.filter(p => p.group === group),
@@ -129,8 +172,18 @@ export function previewTabs(names, cfg, day) {
   }
 }
 
-// Every tab the club's plans make (whatever the dates), in picker order.
-export function allTabs(names, cfg) {
-  const types = pickerTypes(cfg)
-  return planChoices(names.map(n => parsePlanName(n, types)), 'group', types)
+// Starting categories for a club: today's automatic tabs (from plan names),
+// each with its plans. Plans that would land in Other stay unsorted.
+export function seedCategories(names) {
+  const parsed = names.map(n => parsePlanName(n))
+  // Regular plans set the order; Same Day Sale plans join their type.
+  const groups = planChoices(parsed.filter(p => !p.sameDay), 'group')
+  for (const g of planChoices(parsed, 'group')) if (!groups.includes(g)) groups.splice(groups.indexOf('Other') < 0 ? groups.length : groups.indexOf('Other'), 0, g)
+  return groups.filter(g => g !== 'Other').map(group => ({
+    name: group,
+    active: 'on',
+    start: null,
+    end: null,
+    plans: parsed.filter(p => p.group === group).map(p => p.name),
+  }))
 }
