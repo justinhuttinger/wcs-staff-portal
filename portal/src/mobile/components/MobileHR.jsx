@@ -554,7 +554,7 @@ function StaffList({ staff, docs, onSelectWorker, onAdd }) {
                   <button key={w.workerId} type="button" onClick={() => onSelectWorker(w)} className="hr-m-card">
                     <span className="hr-m-av">{initials(w)}</span>
                     <span className="hr-m-card__t">
-                      <b>{w.displayName}</b>
+                      <b>{w.displayName}{w.status === 'IN_PROGRESS' && <span className="ml-1.5 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Onboarding</span>}</b>
                       {line && <small>{line}</small>}
                     </span>
                     {s && (
@@ -649,7 +649,7 @@ function WorkerDetail({ worker, user, locationSlug, onBack, onSubmitted }) {
       <div className="hr-m-who">
         <span className="hr-m-av hr-m-av--lg">{initials(worker)}</span>
         <div className="flex-1 min-w-0">
-          <p className="text-base font-bold text-text-primary truncate">{worker.displayName}</p>
+          <p className="text-base font-bold text-text-primary truncate">{worker.displayName}{worker.status === 'IN_PROGRESS' && <span className="ml-1.5 align-middle text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">Onboarding</span>}</p>
           {meta && <p className="text-xs text-text-muted mt-0.5">{meta}</p>}
           {worker.email && <p className="text-xs text-text-muted truncate">{worker.email}</p>}
         </div>

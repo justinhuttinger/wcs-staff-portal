@@ -559,7 +559,7 @@ function StaffList({
               >
                 <span className="tp-av">{initials(w)}</span>
                 <span className="hr-row__t">
-                  <b>{w.displayName}</b>
+                  <b>{w.displayName}{w.status === 'IN_PROGRESS' && <OnboardingChip />}</b>
                   <small>
                     {[w.employeeId && `ID ${w.employeeId}`, w.hireDate && `Hired ${formatDate(w.hireDate)}`].filter(Boolean).join(' · ') || w.email || '\u00a0'}
                   </small>
@@ -592,7 +592,7 @@ function WorkerHeader({ worker, action }) {
     <div className="tp-card hr-who">
       <span className="tp-av hr-who__av">{initials(worker)}</span>
       <div className="hr-who__t">
-        <b>{worker.displayName}</b>
+        <b>{worker.displayName}{worker.status === 'IN_PROGRESS' && <OnboardingChip />}</b>
         {meta.length > 0 && <div>{meta.join(' · ')}</div>}
       </div>
       {action}
@@ -768,6 +768,16 @@ function WorkerFile({ worker, locationSlug, onNew, onComp }) {
 // ---------------------------------------------------------------------------
 // The shell's own crumb/close leaves the tool, as with the other tool pages,
 // so the caller's onBack isn't drawn here.
+// A new hire sent to Paychex who hasn't finished Paychex onboarding yet.
+function OnboardingChip() {
+  return (
+    <span className="tp-chip tp-chip--amber ml-1.5 align-middle"
+      title="New hire still finishing Paychex onboarding. Documents save to their Paychex file once they finish.">
+      Onboarding
+    </span>
+  )
+}
+
 export default function HRView({ user }) {
   const [workers, setWorkers] = useState([])
   const [loading, setLoading] = useState(true)

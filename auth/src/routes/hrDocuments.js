@@ -335,8 +335,8 @@ router.get('/paychex-workers', requireRole('manager'), async (req, res) => {
     // Paychex's /companies/{id}/workers endpoint doesn't document a
     // statusType query param, so pass null to skip it and pull the full
     // worker list, then filter here on `currentStatus.statusType`.
-    // ACTIVE = exactly 'ACTIVE'; INACTIVE = anything else (TERMINATED,
-    // LEAVE_OF_ABSENCE, etc.).
+    // ACTIVE = 'ACTIVE' or 'IN_PROGRESS' (new hire still onboarding);
+    // INACTIVE = anything else (TERMINATED, LEAVE_OF_ABSENCE, etc.).
     //
     // The full roster is cached per company for PAYCHEX_WORKERS_TTL_MS;
     // pass ?refresh=1 to force a fresh fetch (Refresh button in the UI).
@@ -349,9 +349,13 @@ router.get('/paychex-workers', requireRole('manager'), async (req, res) => {
       PAYCHEX_WORKERS_TTL_MS,
       () => getWorkers(paychexLoc.companyId, null),
     )
+    // New hires sent from a ticket sit IN_PROGRESS until they finish Paychex
+    // onboarding. They belong with Active (a manager builds their
+    // compensation package then), flagged as onboarding in the UI.
+    const CURRENT = ['ACTIVE', 'IN_PROGRESS']
     const workers = allWorkers.filter(w => {
       const s = (w.currentStatus?.statusType || '').toUpperCase()
-      return statusType === 'ACTIVE' ? s === 'ACTIVE' : s !== 'ACTIVE'
+      return statusType === 'ACTIVE' ? CURRENT.includes(s) : !CURRENT.includes(s)
     })
 
     // Return a simplified worker list for the frontend
