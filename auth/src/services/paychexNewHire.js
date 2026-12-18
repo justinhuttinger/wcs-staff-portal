@@ -38,17 +38,23 @@ function validateNewHire(input = {}) {
  * creates the worker IN_PROGRESS. workerCorrelationId is ours (the ticket id)
  * so a worker can be traced back to the ticket that created it.
  */
-function buildWorkerPayload({ firstName, lastName, hireDate }, correlationId) {
+// The email goes IN the create request: Paychex only sends the hire their
+// "finish your onboarding in Flex" invite when the in-progress worker is
+// created with an EMAIL (or MOBILE_PHONE) communication. Adding it with a
+// second call afterwards stores the email but sends no invite.
+// (developer.paychex.com/resources/worker)
+function buildWorkerPayload({ firstName, lastName, hireDate, email }, correlationId) {
   const worker = {
     workerCorrelationId: String(correlationId),
     workerType: 'EMPLOYEE',
     name: { givenName: firstName, familyName: lastName },
   }
+  if (email) worker.communications = [buildEmailPayload(email)]
   if (hireDate) worker.hireDate = `${hireDate}T00:00:00Z`
   return [worker]
 }
 
-/** Body for POST /workers/{workerId}/communications. */
+/** An email communication: PERSONAL, since it's the hire's own address. */
 function buildEmailPayload(email) {
   return { type: 'EMAIL', usageType: 'PERSONAL', uri: email }
 }

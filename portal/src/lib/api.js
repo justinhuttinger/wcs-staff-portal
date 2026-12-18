@@ -2664,6 +2664,8 @@ export const ticketing = {
   canHandle: () => api('/ticketing/can-handle'),
   // New Hire Form tickets: create the hire in their club's Paychex company.
   sendToPaychex: (id, data) => api('/ticketing/' + id + '/paychex-worker', { method: 'POST', body: JSON.stringify(data) }),
+  paychexWorker: (id) => api('/ticketing/' + id + '/paychex-worker'),
+  removeFromPaychex: (id) => api('/ticketing/' + id + '/paychex-worker', { method: 'DELETE' }),
   sendFilesToPaychex: (id, attachmentIds) => api('/ticketing/' + id + '/paychex-files', { method: 'POST', body: JSON.stringify({ attachment_ids: attachmentIds }) }),
   get: (id) => api('/ticketing/' + id),
   create: (data) => api('/ticketing', { method: 'POST', body: JSON.stringify(data) }),

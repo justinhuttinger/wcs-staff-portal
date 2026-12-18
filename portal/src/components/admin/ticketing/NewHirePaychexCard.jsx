@@ -17,11 +17,14 @@ function FilePicker({ files, picked, onToggle, results }) {
       {files.map(a => {
         const r = results[a.id]
         const sent = a.paychex_document_id || r?.ok
+        const waiting = !sent && (r?.queued || (!r && a.paychex_queued_at))
         const ok = paychexCanTake(a)
         return (
           <li key={a.id} className="flex items-start gap-2 text-xs">
             {sent ? (
               <span className="mt-0.5 w-4 text-green-700" aria-hidden="true">✓</span>
+            ) : waiting ? (
+              <span className="mt-0.5 w-4 text-amber-600" aria-hidden="true">⏳</span>
             ) : (
               <input type="checkbox" className="mt-0.5 accent-wcs-red" checked={!!picked[a.id]} disabled={!ok}
                 onChange={() => onToggle(a.id)} aria-label={`Save ${a.file_name} to Paychex`} />
@@ -31,7 +34,8 @@ function FilePicker({ files, picked, onToggle, results }) {
               {sent && <span className="text-green-700"> · in Paychex{r?.count > 1 ? ` (${r.count} files from the zip)` : ''}</span>}
               {r?.ok && r.skipped?.length > 0 && <span className="block text-text-muted">Left out of the zip: {r.skipped.join(', ')}</span>}
               {!sent && !ok && <span className="text-text-muted"> · Paychex can't take this file type</span>}
-              {r && !r.ok && <span className="block text-wcs-red">Not saved: {r.error}</span>}
+              {waiting && <span className="block text-amber-700">Waiting: Paychex only takes files once they finish onboarding. It saves on its own after that.</span>}
+              {r && !r.ok && !r.queued && <span className="block text-wcs-red">Not saved: {r.error}</span>}
             </span>
           </li>
         )
@@ -71,11 +75,32 @@ export default function NewHirePaychexCard({ ticket, type, attachments = [], onS
   const [results, setResults] = useState({})
   const toggle = id => setPicked(p => ({ ...p, [id]: !p[id] }))
   const pickedIds = attachments
-    .filter(a => picked[a.id] && !a.paychex_document_id && !results[a.id]?.ok && paychexCanTake(a))
+    .filter(a => picked[a.id] && !a.paychex_document_id && !a.paychex_queued_at && !results[a.id]?.ok && !results[a.id]?.queued && paychexCanTake(a))
     .map(a => a.id)
   const recordResults = files => setResults(r => ({ ...r, ...Object.fromEntries((files || []).filter(f => f.id).map(f => [f.id, f])) }))
 
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setMatches(null) }
+
+  const [check, setCheck] = useState(null)
+  async function removeFromPaychex() {
+    if (!window.confirm('Remove this person from Paychex? Only works while they are still in progress. You can send them again after.')) return
+    setBusy(true); setError('')
+    try {
+      await ticketing.removeFromPaychex(ticket.id)
+      setDone(null); setCheck(null); setResults({})
+      onSent?.()
+    } catch (err) {
+      setError(err.message || 'Could not remove them from Paychex')
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function checkPaychex() {
+    setBusy(true); setError('')
+    try { setCheck(await ticketing.paychexWorker(ticket.id)) }
+    catch (err) { setError(err.message || 'Could not read the worker from Paychex') }
+    finally { setBusy(false) }
+  }
 
   async function sendFiles() {
     setBusy(true); setError('')
@@ -113,12 +138,39 @@ export default function NewHirePaychexCard({ ticket, type, attachments = [], onS
         <p className="text-xs text-green-700 mt-1">
           Added to Paychex{done.club ? ` at ${done.club}` : ''}
           {done.paychex_pushed_at ? ` on ${new Date(done.paychex_pushed_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}.
-          They finish the rest (address, tax, direct deposit) in Paychex onboarding.
+          Paychex emails them an invite to finish the rest (address, tax, direct deposit) in Flex. Until then they show under People in Flex as in progress.
         </p>
         {done.email_error && <p className="text-xs text-amber-700 mt-1">{done.email_error}</p>}
         {done.files?.some(f => !f.id && !f.ok) && (
           <p className="text-xs text-amber-700 mt-1">The files were not saved to Paychex: {done.files.find(f => !f.id).error}. Try again below.</p>
         )}
+        <div className="mt-2">
+          <button onClick={checkPaychex} disabled={busy}
+            className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-border hover:bg-bg disabled:opacity-40">
+            {busy && !check ? 'Checking…' : 'Check in Paychex'}
+          </button>
+          {(!check || check.status === 'IN_PROGRESS') && (
+            <button onClick={removeFromPaychex} disabled={busy}
+              title="Delete this in-progress worker from Paychex, e.g. to fix a typo, then send again"
+              className="ml-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border text-text-muted hover:border-wcs-red hover:text-wcs-red disabled:opacity-40">
+              Remove from Paychex
+            </button>
+          )}
+          {check && (
+            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+              <dt className="text-text-muted">Name</dt><dd className="text-text-primary">{check.name || '—'}</dd>
+              <dt className="text-text-muted">Status</dt><dd className="text-text-primary">{check.status || '—'}{check.status_reason ? ` (${check.status_reason})` : ''}</dd>
+              <dt className="text-text-muted">Hire date</dt><dd className="text-text-primary">{check.hire_date ? String(check.hire_date).slice(0, 10) : '—'}</dd>
+              <dt className="text-text-muted">Contact</dt>
+              <dd className="text-text-primary">
+                {check.communications.length
+                  ? check.communications.map((c, i) => <span key={i} className="block">{c.value} · {String(c.usage || '').toLowerCase()} {String(c.type || '').toLowerCase()}</span>)
+                  : (check.communications_error ? `Could not read: ${check.communications_error}` : 'None on file')}
+              </dd>
+              <dt className="text-text-muted">Paychex ID</dt><dd className="text-text-primary break-all">{check.worker_id}</dd>
+            </dl>
+          )}
+        </div>
         {attachments.length > 0 && (
           <div className="mt-3">
             <p className="text-[11px] font-semibold text-text-muted">Files on their Paychex file</p>
@@ -144,7 +196,7 @@ export default function NewHirePaychexCard({ ticket, type, attachments = [], onS
     <div className="bg-surface border border-border rounded-xl p-5">
       <h3 className="text-sm font-bold text-text-primary">Send to Paychex</h3>
       <p className="text-xs text-text-muted mt-0.5">
-        Creates their Paychex account at the club below, then saves the ticked files to it. Paychex has them finish onboarding themselves.
+        Creates them in Paychex at the club below and Paychex emails them an invite to finish onboarding in Flex. The ticked files save to their Paychex file once they finish.
       </p>
       <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className="flex flex-col gap-1"><span className={label}>First name</span>

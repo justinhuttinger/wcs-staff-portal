@@ -209,6 +209,33 @@ async function uploadWorkerDocument(workerId, buffer, fileName, contentType = 'a
   return { docId: data?.content?.[0]?.docId || null }
 }
 
+/** Delete a worker. Paychex only allows this for IN_PROGRESS workers. */
+async function deleteWorker(workerId) {
+  const token = await getAccessToken()
+  const resp = await fetch(`${API_BASE}/workers/${workerId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+  })
+  if (!resp.ok) throw new Error(`Paychex API error ${resp.status}: ${await resp.text()}`)
+}
+
+/** One worker, or null if Paychex doesn't return it. */
+async function getWorker(workerId) {
+  const data = await paychexGet(`/workers/${workerId}`)
+  return data?.content?.[0] || null
+}
+
+/** The emails and phones Paychex has on file for a worker. */
+async function getWorkerCommunications(workerId) {
+  const data = await paychexGet(`/workers/${workerId}/communications`)
+  return data?.content || []
+}
+
+/** Paychex refuses documents for a worker who hasn't finished onboarding. */
+function isNotYetActiveError(err) {
+  return /API-19|IN_PROGRESS/.test(String(err?.message || err || ''))
+}
+
 /**
  * The document category to file hiring paperwork under: the company's
  * onboarding / new hire category if it has one, else a general personnel one,
@@ -255,6 +282,10 @@ async function addWorkerCommunication(workerId, communication) {
 
 module.exports = {
   hiringDocumentCategory,
+  getWorker,
+  deleteWorker,
+  getWorkerCommunications,
+  isNotYetActiveError,
   getAccessToken,
   getCompanies,
   getWorkers,

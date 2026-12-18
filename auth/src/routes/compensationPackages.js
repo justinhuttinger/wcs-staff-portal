@@ -4,7 +4,7 @@ const { supabaseAdmin } = require('../services/supabase')
 const authenticate = require('../middleware/auth')
 const { requireRole, canSeeAllLocations } = require('../middleware/role')
 const { generatePDF, resolveLocationSlug, myLocationSlugs } = require('../services/hrShared')
-const { uploadWorkerDocument, hiringDocumentCategory } = require('../services/paychex')
+const { uploadWorkerDocument, hiringDocumentCategory, isNotYetActiveError } = require('../services/paychex')
 const { getPaychexBySlug } = require('../config/paychexLocations')
 const {
   TEMPLATES, EMPLOYMENT_TYPES, BONUS_FREQUENCIES, DEFAULT_TERMS, MINIMUM_WAGE_SCHEDULE, CLUB_WAGE_REGIONS,
@@ -257,6 +257,9 @@ router.post('/:id/paychex', requireRole('manager'), async (req, res) => {
     res.json(sent)
   } catch (err) {
     console.error('[CompPackages] Paychex upload failed:', err.message)
+    if (isNotYetActiveError(err)) {
+      return res.status(409).json({ error: 'Paychex only takes files once they finish Paychex onboarding. Try Save to Paychex again after that.' })
+    }
     res.status(502).json({ error: 'Paychex did not take the file: ' + err.message })
   }
 })

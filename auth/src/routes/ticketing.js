@@ -16,13 +16,14 @@ const { notifiableMentionIds } = require('../services/ticketMentions')
 const { SHARE_TOKEN_BYTES, apiOrigin, buildShareUrl } = require('../lib/ticketShareLink')
 const ticketNotify = require('../services/ticketNotify')
 const { resolveRequestForTicket } = require('../services/saveTicketSync')
-const { getWorkers, createWorker, addWorkerCommunication, uploadWorkerDocument, hiringDocumentCategory } = require('../services/paychex')
-const { filesForPaychex, isZip } = require('../services/paychexFiles')
+const { getWorkers, createWorker, getWorker, getWorkerCommunications, deleteWorker } = require('../services/paychex')
+const { isZip } = require('../services/paychexFiles')
+const { sendAttachmentsToPaychex, filesComment } = require('../services/ticketPaychexFiles')
 const { combineZipToPdf, combinedName, combineNote } = require('../services/zipToPdf')
 const { getPaychexBySlug } = require('../config/paychexLocations')
 const memoryCache = require('../services/memoryCache')
 const {
-  validateNewHire, buildWorkerPayload, buildEmailPayload, findNameMatches, workerIdFrom,
+  validateNewHire, buildWorkerPayload, findNameMatches, workerIdFrom,
 } = require('../services/paychexNewHire')
 
 const router = Router()
@@ -576,56 +577,6 @@ async function requireHandler(req, res, next) {
 // caller re-sends with force: true to create them anyway.
 const NEW_HIRE_RE = /new[-\s]?hire/i
 
-// Save a ticket's attachments to the hire's Paychex file, under the hiring
-// paperwork category and visible to the employee (it's paperwork they filled
-// out). A zip is unpacked and each document inside is sent on its own.
-// Files already sent are skipped, so a retry never makes a duplicate. One
-// failure does not stop the rest; each attachment reports back.
-async function sendAttachmentsToPaychex(ticket, workerId, companyId, attachmentIds) {
-  const ids = [...new Set((attachmentIds || []).map(String))].slice(0, 25)
-  if (!ids.length) return []
-  const { data: rows, error } = await supabaseAdmin
-    .from('ticket_attachments')
-    .select('id, storage_path, file_name, content_type, size_bytes, paychex_document_id')
-    .eq('ticket_id', ticket.id)
-    .in('id', ids)
-  if (error) throw error
-
-  const category = await hiringDocumentCategory(companyId)
-  const results = []
-  for (const a of rows || []) {
-    const out = { id: a.id, file_name: a.file_name }
-    if (a.paychex_document_id) { results.push({ ...out, ok: true, already: true }); continue }
-    try {
-      const { data: blob, error: dlErr } = await supabaseAdmin.storage.from(BUCKET).download(a.storage_path)
-      if (dlErr) throw dlErr
-      const { files, skipped } = await filesForPaychex(a.file_name, Buffer.from(await blob.arrayBuffer()))
-      const docIds = []
-      for (const f of files) {
-        const { docId } = await uploadWorkerDocument(workerId, f.buffer, f.name, f.contentType, { category, workerVisible: true })
-        docIds.push(docId || 'uploaded')
-      }
-      const sent = { paychex_document_id: docIds.join(','), paychex_uploaded_at: new Date().toISOString() }
-      const { error: upErr } = await supabaseAdmin.from('ticket_attachments').update(sent).eq('id', a.id)
-      if (upErr) console.error('[Ticketing] Failed to record Paychex upload:', upErr.message)
-      results.push({ ...out, ok: true, ...sent, count: files.length, skipped })
-    } catch (err) {
-      console.error('[Ticketing] Paychex file upload failed:', err.message)
-      results.push({ ...out, ok: false, error: err.message })
-    }
-  }
-  return results
-}
-
-function filesComment(results) {
-  const sent = results.filter(r => r.ok && !r.already)
-    .map(r => (r.count > 1 ? `${r.file_name} (${r.count} files)` : r.file_name))
-  const failed = results.filter(r => !r.ok).map(r => r.file_name)
-  const parts = []
-  if (sent.length) parts.push(`Saved to their Paychex file: ${sent.join(', ')}.`)
-  if (failed.length) parts.push(`Not saved to Paychex: ${failed.join(', ')}.`)
-  return parts.join(' ')
-}
 router.post('/:id/paychex-worker', requireHandler, async (req, res) => {
   const ticket = req._ticket
   const type = req._type
@@ -657,14 +608,9 @@ router.post('/:id/paychex-worker', requireHandler, async (req, res) => {
     const workerId = workerIdFrom(created)
     if (!workerId) throw new Error('Paychex did not return a worker id')
 
-    // The worker exists now; a failed email is reported, not fatal.
-    let emailError = null
-    try {
-      await addWorkerCommunication(workerId, buildEmailPayload(value.email))
-    } catch (err) {
-      console.error('[Ticketing] Paychex email add failed:', err.message)
-      emailError = 'The worker was created, but Paychex did not take the email. Add it in Paychex.'
-    }
+    // The email went in with the worker, which is what makes Paychex send
+    // the onboarding invite; there is no separate email step any more.
+    const emailError = null
 
     const pushed = {
       paychex_worker_id: workerId,
@@ -703,6 +649,68 @@ router.post('/:id/paychex-worker', requireHandler, async (req, res) => {
   } catch (err) {
     console.error('[Ticketing] Paychex worker create failed:', err.message)
     res.status(502).json({ error: 'Paychex did not accept the new hire: ' + err.message })
+  }
+})
+
+// GET /ticketing/:id/paychex-worker — what Paychex has on file for the hire
+// this ticket created: status, name, hire date, emails. Read-only.
+router.get('/:id/paychex-worker', requireHandler, async (req, res) => {
+  const ticket = req._ticket
+  if (!ticket.paychex_worker_id) return res.status(404).json({ error: 'This hire has not been sent to Paychex' })
+  try {
+    const [worker, comms] = await Promise.all([
+      getWorker(ticket.paychex_worker_id),
+      getWorkerCommunications(ticket.paychex_worker_id).catch(err => ({ error: err.message })),
+    ])
+    if (!worker) return res.status(404).json({ error: 'Paychex has no worker with this id' })
+    res.json({
+      worker_id: ticket.paychex_worker_id,
+      status: worker.currentStatus?.statusType || null,
+      status_reason: worker.currentStatus?.statusReason || null,
+      name: [worker.name?.givenName, worker.name?.familyName].filter(Boolean).join(' '),
+      hire_date: worker.hireDate || null,
+      employee_id: worker.employeeId || null,
+      communications: Array.isArray(comms)
+        ? comms.map(c => ({ type: c.type, usage: c.usageType, value: c.uri || c.dialNumber || null }))
+        : [],
+      communications_error: Array.isArray(comms) ? null : comms.error,
+    })
+  } catch (err) {
+    console.error('[Ticketing] Paychex worker lookup failed:', err.message)
+    res.status(502).json({ error: 'Could not read the worker from Paychex: ' + err.message })
+  }
+})
+
+// DELETE /ticketing/:id/paychex-worker — remove the hire this ticket created
+// from Paychex, to fix a typo or resend. Paychex only allows this while the
+// worker is still IN_PROGRESS. The ticket can then be sent again.
+router.delete('/:id/paychex-worker', requireHandler, async (req, res) => {
+  const ticket = req._ticket
+  if (!ticket.paychex_worker_id) return res.status(404).json({ error: 'This hire has not been sent to Paychex' })
+  try {
+    const worker = await getWorker(ticket.paychex_worker_id).catch(() => null)
+    const status = worker?.currentStatus?.statusType || null
+    if (worker && status !== 'IN_PROGRESS') {
+      return res.status(409).json({ error: `They are ${String(status || 'not in progress').toLowerCase()} in Paychex now, so they can only be changed in Paychex Flex.` })
+    }
+    if (worker) await deleteWorker(ticket.paychex_worker_id)
+
+    const cleared = { paychex_worker_id: null, paychex_company_id: null, paychex_pushed_at: null, paychex_pushed_by: null }
+    const { error } = await supabaseAdmin.from('tickets').update(cleared).eq('id', ticket.id)
+    if (error) throw error
+    // Files waiting on that worker go back to unsent.
+    await supabaseAdmin.from('ticket_attachments')
+      .update({ paychex_queued_at: null, paychex_last_error: null })
+      .eq('ticket_id', ticket.id).is('paychex_document_id', null)
+    if (ticket.paychex_company_id) memoryCache.del(`paychex:workers:${ticket.paychex_company_id}`)
+    await supabaseAdmin.from('ticket_comments').insert({
+      ticket_id: ticket.id, author_id: req.staff.id, system: true,
+      body: worker ? 'Removed from Paychex (was still in progress).' : 'Paychex no longer had this worker; cleared the link so the hire can be sent again.',
+    })
+    res.json({ removed: true })
+  } catch (err) {
+    console.error('[Ticketing] Paychex worker delete failed:', err.message)
+    res.status(502).json({ error: 'Could not remove them from Paychex: ' + err.message })
   }
 })
 
