@@ -16,6 +16,12 @@ const { notifiableMentionIds } = require('../services/ticketMentions')
 const { SHARE_TOKEN_BYTES, apiOrigin, buildShareUrl } = require('../lib/ticketShareLink')
 const ticketNotify = require('../services/ticketNotify')
 const { resolveRequestForTicket } = require('../services/saveTicketSync')
+const { getWorkers, createWorker, addWorkerCommunication } = require('../services/paychex')
+const { getPaychexBySlug } = require('../config/paychexLocations')
+const memoryCache = require('../services/memoryCache')
+const {
+  validateNewHire, buildWorkerPayload, buildEmailPayload, findNameMatches, workerIdFrom,
+} = require('../services/paychexNewHire')
 
 const router = Router()
 router.use(authenticate)
@@ -557,6 +563,81 @@ async function requireHandler(req, res, next) {
     res.status(500).json({ error: 'Server error' })
   }
 }
+
+// POST /ticketing/:id/paychex-worker — New Hire Form tickets (handlers only).
+// Creates the hire in their club's Paychex company with just enough to open
+// the account: name, email and, if known, hire date. Paychex leaves the
+// worker in progress for the hire to finish in onboarding.
+//
+// Refuses a second push for the same ticket, and stops with 409 + the
+// matches if someone with the same name is already in that company; the
+// caller re-sends with force: true to create them anyway.
+const NEW_HIRE_RE = /new[-\s]?hire/i
+router.post('/:id/paychex-worker', requireHandler, async (req, res) => {
+  const ticket = req._ticket
+  const type = req._type
+  if (!NEW_HIRE_RE.test(`${type?.slug || ''} ${type?.name || ''}`)) {
+    return res.status(400).json({ error: 'Only New Hire tickets can be sent to Paychex' })
+  }
+  if (ticket.paychex_worker_id) {
+    return res.status(409).json({ error: 'This new hire is already in Paychex', paychex_worker_id: ticket.paychex_worker_id })
+  }
+
+  const { value, error: invalid } = validateNewHire(req.body || {})
+  if (invalid) return res.status(400).json({ error: invalid })
+
+  const company = getPaychexBySlug(value.club)
+  if (!company) return res.status(400).json({ error: `No Paychex company is set up for ${value.club}` })
+
+  try {
+    if (!req.body.force) {
+      const matches = findNameMatches(await getWorkers(company.companyId), value.firstName, value.lastName)
+      if (matches.length) {
+        return res.status(409).json({
+          error: `${value.firstName} ${value.lastName} may already be in Paychex at ${company.name}`,
+          matches,
+        })
+      }
+    }
+
+    const created = await createWorker(company.companyId, buildWorkerPayload(value, ticket.id))
+    const workerId = workerIdFrom(created)
+    if (!workerId) throw new Error('Paychex did not return a worker id')
+
+    // The worker exists now; a failed email is reported, not fatal.
+    let emailError = null
+    try {
+      await addWorkerCommunication(workerId, buildEmailPayload(value.email))
+    } catch (err) {
+      console.error('[Ticketing] Paychex email add failed:', err.message)
+      emailError = 'The worker was created, but Paychex did not take the email. Add it in Paychex.'
+    }
+
+    const pushed = {
+      paychex_worker_id: workerId,
+      paychex_company_id: company.companyId,
+      paychex_pushed_at: new Date().toISOString(),
+      paychex_pushed_by: req.staff.id,
+    }
+    const { error } = await supabaseAdmin.from('tickets').update(pushed).eq('id', ticket.id)
+    if (error) console.error('[Ticketing] Failed to record Paychex push:', error.message)
+
+    // So the hire shows up in HR documents without waiting out the cache.
+    memoryCache.del(`paychex:workers:${company.companyId}`)
+
+    await supabaseAdmin.from('ticket_comments').insert({
+      ticket_id: ticket.id,
+      author_id: req.staff.id,
+      system: true,
+      body: `Added to Paychex at ${company.name} as ${value.firstName} ${value.lastName} (${value.email}).${emailError ? ' ' + emailError : ''}`,
+    }).then(({ error: e }) => { if (e) console.error('[Ticketing] Paychex comment failed:', e.message) })
+
+    res.status(201).json({ ...pushed, club: company.name, email_error: emailError })
+  } catch (err) {
+    console.error('[Ticketing] Paychex worker create failed:', err.message)
+    res.status(502).json({ error: 'Paychex did not accept the new hire: ' + err.message })
+  }
+})
 
 // PATCH /ticketing/:id — status / priority / assignment (handlers only)
 router.patch('/:id', requireHandler, async (req, res) => {

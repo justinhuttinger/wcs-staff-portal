@@ -2658,6 +2658,8 @@ export const ticketing = {
   summary: (handling) => api('/ticketing/summary' + (handling ? '?handling=1' : '')),
   board: (days) => api('/ticketing/board' + (days ? '?days=' + days : '')),
   canHandle: () => api('/ticketing/can-handle'),
+  // New Hire Form tickets: create the hire in their club's Paychex company.
+  sendToPaychex: (id, data) => api('/ticketing/' + id + '/paychex-worker', { method: 'POST', body: JSON.stringify(data) }),
   get: (id) => api('/ticketing/' + id),
   create: (data) => api('/ticketing', { method: 'POST', body: JSON.stringify(data) }),
   update: (id, patch) => api('/ticketing/' + id, { method: 'PATCH', body: JSON.stringify(patch) }),

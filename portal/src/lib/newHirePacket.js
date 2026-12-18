@@ -45,6 +45,7 @@ export function packetFieldsFromTicket(schema, data) {
     club: byLabel(/^location|^club/i),
     position: byLabel(/position|department/i),
     startDate: byLabel(/start\s*date/i),
+    email: byLabel(/e-?mail/i),
   }
 }
 
