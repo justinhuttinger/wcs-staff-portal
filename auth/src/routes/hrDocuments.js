@@ -4,7 +4,7 @@ const multer = require('multer')
 const { supabaseAdmin } = require('../services/supabase')
 const authenticate = require('../middleware/auth')
 const { requireRole, canSeeAllLocations } = require('../middleware/role')
-const { getCompanies, getWorkers, getWorker, getWorkerDocuments, getWorkerDocument, uploadWorkerDocument } = require('../services/paychex')
+const { getCompanies, getWorkers, getWorker, getInProgressWorkers, getWorkerDocuments, getWorkerDocument, uploadWorkerDocument } = require('../services/paychex')
 const { getPaychexBySlug, PAYCHEX_LOCATIONS } = require('../config/paychexLocations')
 const memoryCache = require('../services/memoryCache')
 const { generatePDF, resolveLocationSlug, myLocationSlugs } = require('../services/hrShared')
@@ -302,11 +302,16 @@ router.get('/', requireRole('manager'), async (req, res) => {
 })
 
 // ---------------------------------------------------------------------------
-// Paychex's company worker list doesn't reliably include IN_PROGRESS workers
-// (new hires who haven't finished Paychex onboarding). Every hire the portal
-// sent from a New Hire ticket is known by id, so look those up one by one and
-// add any the list left out. A lookup that fails just leaves that hire out.
-async function withSentHires(companyId, workers) {
+// Paychex's company worker list leaves out IN_PROGRESS workers (new hires
+// who haven't finished Paychex onboarding). Two ways to add them back, both
+// best effort: ask Paychex for the company's in-progress workers (covers
+// hires added straight in Flex), and look up by id every hire the portal sent
+// from a New Hire ticket. Anything that fails just leaves that hire out.
+async function withSentHires(companyId, listed) {
+  const inProgress = await getInProgressWorkers(companyId)
+  const seen = new Set(listed.map(w => w.workerId))
+  const workers = listed.concat(inProgress.filter(w => !seen.has(w.workerId)))
+
   const { data: sent, error } = await supabaseAdmin
     .from('tickets')
     .select('paychex_worker_id')
