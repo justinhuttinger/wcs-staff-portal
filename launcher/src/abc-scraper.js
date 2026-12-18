@@ -868,6 +868,10 @@ function parsePlanName(name) {
   const main = PLAN_MAIN_TYPES.find(t => t.toLowerCase() === plan.type.toLowerCase())
   if (main) {
     plan.group = main
+  } else if (plan.pay && plan.term) {
+    // A type we don't know that still bills by card or bank is a promo
+    // ("6. 27c to Join - Single - 1 Year - CC"): its own tab, no code change.
+    plan.group = plan.type
   } else {
     // One-off plans (Gympass, Staff, Corp paid, PT non-member): list by name.
     plan.term = raw.replace(/^[.\dZ]+\.?\s*-?\s*/i, '').trim() || raw

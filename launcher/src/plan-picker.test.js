@@ -66,6 +66,17 @@ test('one-off plans fall under Other, listed by name', () => {
   }), ['Other: Gympass - Wellhub', 'Other: STAFF', 'Other: CORP. PAID - NO ABC BILLING', 'Other: PT - NON-MEMBER PARTICIPANT'])
 })
 
+test('a promo type that bills by card or bank gets its own tab', () => {
+  const p = parsePlanName('6. 27c to Join - Single - 1 Year - CC')
+  assert.deepEqual([p.group, p.term, p.pay, p.sameDay], ['27c to Join', 'Single - 1 Year', 'CC', false])
+  const q = parsePlanName('6. 27c to Join - Family - Month to Month - ACH')
+  assert.deepEqual([q.group, q.term, q.pay], ['27c to Join', 'Family - Month to Month', 'ACH'])
+  const withPromo = SALEM.slice(0, 30).concat(['6. 27c to Join - Single - 1 Year - ACH', '6. 27c to Join - Single - 1 Year - CC'], SALEM.slice(30))
+    .map(n => parsePlanName(n)).filter(p => !p.sameDay)
+  assert.deepEqual(planChoices(withPromo, 'group'),
+    ['Single', 'Family', 'Youth', 'Active and Fit', 'Insurance', '27c to Join', 'PIF Single', 'PIF Youth', 'Donation', 'Other'])
+})
+
 test('type step keeps ABC order with Other last', () => {
   const regular = plans.filter(p => !p.sameDay)
   assert.deepEqual(planChoices(regular, 'group'),
