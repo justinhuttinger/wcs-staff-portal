@@ -10,8 +10,11 @@ import { pickerCategoryLive, pickerDay, pickerPlanKey, previewTabs, seedCategori
 // an On / Scheduled / Off switch (Scheduled follows its start and remove-on
 // dates). A club without categories yet starts from the automatic tabs (from
 // plan names). Saved settings reach WCS ABC 0.0.32+ within 5 minutes.
-// The club's plan list is what WCS ABC last saw on its plan screen. Until a PC
-// has reported one, the page starts from ABC's plan list API for the club.
+// The club's plans come from ABC's plan API (the list Online Join uses); the
+// portal decides the categories and WCS ABC shows exactly those. WCS ABC can
+// only pick a plan ABC's dropdown offers at that desk, so when a front desk
+// has reported its dropdown, plans it lacks are flagged, and any desk-only
+// plans the API missed are listed too so they can be sorted.
 
 const inputCls = 'px-2 py-1.5 rounded-md border border-border bg-bg text-sm text-text-primary focus:outline-none focus:border-wcs-red'
 const label = 'text-[10px] uppercase tracking-wide text-text-muted font-semibold'
@@ -84,12 +87,19 @@ export default function WcsAbcPlanPickerAdmin() {
   const pcNames = useMemo(() => (lists.find(l => l.club_number === club) || {}).names || [], [lists, club])
   const listSeen = (lists.find(l => l.club_number === club) || {}).seen_at
   const apiList = apiLists[club]
-  const fromApi = !pcNames.length && !!apiList?.names?.length
-  const names = useMemo(() => pcNames.length ? pcNames : (apiList?.names || []), [pcNames, apiList])
+  const apiNames = useMemo(() => apiList?.names || [], [apiList])
+  // ABC's list first, then any plan only a front desk has reported.
+  const names = useMemo(() => {
+    const seen = new Set(apiNames.map(pickerPlanKey))
+    return [...apiNames, ...pcNames.filter(n => !seen.has(pickerPlanKey(n)))]
+  }, [apiNames, pcNames])
+  const apiKeys = useMemo(() => new Set(apiNames.map(pickerPlanKey)), [apiNames])
+  const deskKeys = useMemo(() => new Set(pcNames.map(pickerPlanKey)), [pcNames])
+  const listReady = !!apiList && !apiList.loading
 
-  // No list from a PC yet: ask ABC's plan API for the club's plans instead.
+  // The club's plans from ABC's plan API.
   useEffect(() => {
-    if (!loaded || !club || pcNames.length || apiLists[club]) return
+    if (!loaded || !club || apiLists[club]) return
     setApiLists(m => ({ ...m, [club]: { loading: true } }))
     loadAbcPlanList(club)
       .then(rows => {
@@ -99,17 +109,17 @@ export default function WcsAbcPlanPickerAdmin() {
         setApiLists(m => ({ ...m, [club]: { names: list } }))
       })
       .catch(e => setApiLists(m => ({ ...m, [club]: { error: e.message || 'Could not load plans from ABC' } })))
-  }, [loaded, club, pcNames.length, apiLists])
+  }, [loaded, club, apiLists])
 
   // Load the club: its saved categories, else start from the automatic tabs.
   useEffect(() => {
-    if (!loaded || !club) return
+    if (!loaded || !club || !listReady) return
     const own = cfg.clubs[club]?.categories || []
     if (own.length) { setCats(own.map(c => ({ ...c, plans: [...c.plans] }))); setSeeded(false) }
     else if (names.length) { setCats(seedCategories(names)); setSeeded(true) }
     else { setCats([]); setSeeded(false) }
     setSel(null); setDirty(false); setQuery('')
-  }, [loaded, club, cfg, names])
+  }, [loaded, club, cfg, names, listReady])
 
   const owner = useMemo(() => {
     const m = new Map()
@@ -118,7 +128,13 @@ export default function WcsAbcPlanPickerAdmin() {
     return m
   }, [cats])
   const unsorted = names.filter(n => !owner.has(pickerPlanKey(n)))
-  const missing = (c) => c.plans.filter(n => !names.some(x => pickerPlanKey(x) === pickerPlanKey(n)))
+  // Plans in a category that ABC doesn't offer at this club: not in ABC's
+  // list, or (once a front desk has reported) not in the desk's dropdown.
+  const missing = (c) => c.plans.filter(n => {
+    const k = pickerPlanKey(n)
+    if (pcNames.length) return !deskKeys.has(k)
+    return apiNames.length > 0 && !apiKeys.has(k)
+  })
 
   function edit(fn) { setCats(cs => fn(cs.map(c => ({ ...c, plans: [...c.plans] })))); setDirty(true); setMessage('') }
   const setCat = (i, patch) => edit(cs => { cs[i] = { ...cs[i], ...patch }; return cs })
@@ -224,21 +240,16 @@ export default function WcsAbcPlanPickerAdmin() {
 
       {names.length === 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
-          {apiList?.loading ? `Loading ${clubName}'s plans from ABC…`
-            : apiList?.error ? `Couldn't load ${clubName}'s plans from ABC (${apiList.error}). They also arrive the first time someone at ${clubName} opens WCS ABC's "Select an Agreement Plan" screen; reload this page after that.`
-            : `No plans found for ${clubName}. They arrive the first time someone at ${clubName} opens WCS ABC's "Select an Agreement Plan" screen; reload this page after that.`}
-        </div>
-      )}
-
-      {fromApi && (
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800">
-          Plans loaded from ABC's plan list. WCS ABC replaces this with exactly what {clubName}'s front desk sees the first time someone there opens the plan screen. Any plan ABC's list missed will show under Other until you sort it.
+          {!listReady ? `Loading ${clubName}'s plans from ABC…`
+            : apiList?.error ? `Couldn't load ${clubName}'s plans from ABC (${apiList.error}). Reload to try again.`
+            : `ABC returned no plans for ${clubName}.`}
         </div>
       )}
 
       {seeded && names.length > 0 && (
         <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800">
-          {clubName} has no categories yet, so these start from the automatic tabs WCS ABC shows today. Adjust them and <b>Save</b> to lock them in. Until then WCS ABC keeps guessing from plan names.
+          {clubName} has no categories yet. This is a rough draft from {clubName}'s ABC plan names; adjust it and <b>Save</b> to lock it in (until then WCS ABC keeps guessing from plan names).{' '}
+          <button type="button" className="underline font-semibold" onClick={() => { setCats([]); setSeeded(false); setSel(null); setDirty(true) }}>Start from scratch</button> instead.
         </div>
       )}
 
@@ -342,14 +353,16 @@ export default function WcsAbcPlanPickerAdmin() {
                       <span className="flex-1 text-text-primary">{n}</span>
                       {o !== undefined && !mine && <span className="text-[11px] text-text-muted">in {cats[o].name || 'Unnamed'}</span>}
                       {o === undefined && <span className="text-[11px] text-amber-700">unsorted</span>}
+                      {apiNames.length > 0 && !apiKeys.has(pickerPlanKey(n)) && <span className="text-[11px] text-text-muted" title="Seen in the front desk's ABC dropdown but not in ABC's plan list">front desk only</span>}
+                      {pcNames.length > 0 && !deskKeys.has(pickerPlanKey(n)) && <span className="text-[11px] text-amber-700" title="ABC's plan list has it, but the front desk's dropdown doesn't, so staff can't pick it">not at front desk</span>}
                     </label>
                   )
                 })}
               </div>
               {missing(open).length > 0 && (
                 <p className="text-xs text-amber-700">
-                  Not in {clubName}'s current ABC list (renamed or removed?): {missing(open).join(', ')}.{' '}
-                  <button type="button" className="underline" onClick={() => edit(cs => { cs[sel].plans = cs[sel].plans.filter(n => names.some(x => pickerPlanKey(x) === pickerPlanKey(n))); return cs })}>Remove them</button>
+                  {pcNames.length ? `Not in ${clubName}'s front desk plan dropdown, so staff can't pick it` : `Not in ABC's plan list for ${clubName}`} (renamed or removed?): {missing(open).join(', ')}.{' '}
+                  <button type="button" className="underline" onClick={() => { const gone = new Set(missing(open).map(pickerPlanKey)); edit(cs => { cs[sel].plans = cs[sel].plans.filter(n => !gone.has(pickerPlanKey(n))); return cs }) }}>Remove them</button>
                 </p>
               )}
             </div>
