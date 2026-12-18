@@ -10,6 +10,7 @@ import {
 import SignaturePad from './SignaturePad'
 import HRUploadedFiles, { HRFileUploader, HRFileList } from './HRUploadedFiles'
 import ToolPage from './shell/ToolPage'
+import CompensationPackageBuilder, { CompensationPackageList } from './CompensationPackage'
 import './hr.css'
 
 const REASONS = [
@@ -603,7 +604,7 @@ function WorkerHeader({ worker, action }) {
 // Worker file — timeline of portal docs, Paychex docs, uploaded files.
 // Documents are view only; files can be uploaded.
 // ---------------------------------------------------------------------------
-function WorkerFile({ worker, locationSlug, onNew }) {
+function WorkerFile({ worker, locationSlug, onNew, onComp }) {
   const [paychexDocs, setPaychexDocs] = useState([])
   const [localDocs, setLocalDocs] = useState([])
   const [uploadedFiles, setUploadedFiles] = useState([])
@@ -635,9 +636,14 @@ function WorkerFile({ worker, locationSlug, onNew }) {
       <WorkerHeader
         worker={worker}
         action={
-          <button type="button" className="tp-btn tp-btn--red" onClick={onNew}>
-            + New for {firstName(worker)}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="tp-btn" onClick={onComp}>
+              Compensation package
+            </button>
+            <button type="button" className="tp-btn tp-btn--red" onClick={onNew}>
+              + New document
+            </button>
+          </div>
         }
       />
 
@@ -718,6 +724,8 @@ function WorkerFile({ worker, locationSlug, onNew }) {
               )}
             </section>
 
+            <CompensationPackageList worker={worker} locationSlug={locationSlug} />
+
             <HRUploadedFiles
               worker={worker}
               locationSlug={locationSlug}
@@ -768,7 +776,8 @@ export default function HRView({ user }) {
   const [locations, setLocations] = useState([])
   const [statusFilter, setStatusFilter] = useState('ACTIVE')
   const [selectedWorker, setSelectedWorker] = useState(null)
-  // 'file' shows the person's documents, 'new' the submit form for them.
+  // 'file' shows the person's documents, 'new' the submit form for them,
+  // 'comp' the compensation package builder.
   const [mode, setMode] = useState('file')
   const [fileKey, setFileKey] = useState(0)
   const rightRef = useRef(null)
@@ -882,7 +891,7 @@ export default function HRView({ user }) {
                 </svg>
               </span>
               <b>Pick someone to see their file</b>
-              <p>Choose a team member on the left to see their coaching, warnings and Paychex documents, or to start a new one.</p>
+              <p>Choose a team member on the left to see their file, write a new document, or build a compensation package.</p>
             </div>
           ) : mode === 'new' ? (
             <div className="hr-new">
@@ -898,12 +907,26 @@ export default function HRView({ user }) {
                 onSuccess={() => { setSelectedWorker(null); setMode('file'); setFileKey(k => k + 1) }}
               />
             </div>
+          ) : mode === 'comp' ? (
+            <div className="hr-new">
+              <button type="button" className="tp-back" onClick={backToFile}>
+                &larr; Back to {firstName(selectedWorker)}&rsquo;s file
+              </button>
+              <CompensationPackageBuilder
+                key={selectedWorker.workerId}
+                worker={selectedWorker}
+                user={user}
+                locationSlug={locationSlug}
+                onBack={backToFile}
+              />
+            </div>
           ) : (
             <WorkerFile
               key={`${selectedWorker.workerId}-${fileKey}`}
               worker={selectedWorker}
               locationSlug={locationSlug}
               onNew={() => setMode('new')}
+              onComp={() => setMode('comp')}
             />
           )}
         </div>

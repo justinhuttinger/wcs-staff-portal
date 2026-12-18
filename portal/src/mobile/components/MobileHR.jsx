@@ -12,6 +12,7 @@ import HRUploadedFiles, { HRFileUploader, HRFileList } from '../../components/HR
 import MobileLoading from './MobileLoading'
 import MobileEmptyState from './MobileEmptyState'
 import MobileHeader from './MobileHeader'
+import CompensationPackageBuilder, { CompensationPackageList } from '../../components/CompensationPackage'
 import './mobileHR.css'
 
 const ROLES = ['team_member', 'lead', 'manager', 'corporate', 'admin']
@@ -578,6 +579,7 @@ function WorkerDetail({ worker, user, locationSlug, onBack, onSubmitted }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [showSubmit, setShowSubmit] = useState(false)
+  const [showComp, setShowComp] = useState(false)
   const [toast, setToast] = useState(null)
   const [expandedId, setExpandedId] = useState(null)
 
@@ -615,6 +617,22 @@ function WorkerDetail({ worker, user, locationSlug, onBack, onSubmitted }) {
     )
   }
 
+  if (showComp) {
+    return (
+      <div className="pt-4 px-4 pb-24">
+        <MobileHeader title="Compensation package" subtitle={worker.displayName} onBack={() => setShowComp(false)} />
+        <div className="mt-3">
+          <CompensationPackageBuilder
+            worker={worker}
+            user={user}
+            locationSlug={locationSlug}
+            onBack={() => setShowComp(false)}
+          />
+        </div>
+      </div>
+    )
+  }
+
   const timeline = [...localDocs].sort(byNewest)
   const meta = [
     worker.employeeId && `ID ${worker.employeeId}`,
@@ -642,7 +660,13 @@ function WorkerDetail({ worker, user, locationSlug, onBack, onSubmitted }) {
         onClick={() => setShowSubmit(true)}
         className="w-full py-3 rounded-xl bg-wcs-red text-white font-semibold text-sm mb-4 active:scale-[0.98] transition-transform"
       >
-        + New for {firstName(worker)}
+        + New document for {firstName(worker)}
+      </button>
+      <button
+        onClick={() => setShowComp(true)}
+        className="w-full py-3 rounded-xl border border-border bg-surface text-text-primary font-semibold text-sm mb-4 -mt-2 active:scale-[0.98] transition-transform"
+      >
+        Compensation package
       </button>
 
       {/* Documents */}
@@ -746,6 +770,10 @@ function WorkerDetail({ worker, user, locationSlug, onBack, onSubmitted }) {
               </ul>
             </section>
           )}
+
+          <div className="mt-4">
+            <CompensationPackageList worker={worker} locationSlug={locationSlug} />
+          </div>
 
           <div className="mt-4">
             <HRUploadedFiles

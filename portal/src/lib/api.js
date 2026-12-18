@@ -2504,6 +2504,43 @@ export function saveBlobAs(blob, filename) {
   URL.revokeObjectURL(url)
 }
 
+// ---- Compensation packages (HR) ------------------------------------------
+export async function getCompensationTemplates() {
+  return api('/compensation-packages/templates')
+}
+
+export async function getCompensationPackages({ workerId, employeeName, locationSlug } = {}) {
+  const qs = new URLSearchParams()
+  if (workerId) qs.set('worker_id', workerId)
+  if (employeeName) qs.set('employee_name', employeeName)
+  if (locationSlug) qs.set('location_slug', locationSlug)
+  const q = qs.toString()
+  return api('/compensation-packages' + (q ? '?' + q : ''))
+}
+
+export async function createCompensationPackage(data) {
+  return api('/compensation-packages', { method: 'POST', body: JSON.stringify(data) })
+}
+
+export async function emailCompensationPackage(id, { to, message }) {
+  return api('/compensation-packages/' + encodeURIComponent(id) + '/email', {
+    method: 'POST', body: JSON.stringify({ to, message }),
+  })
+}
+
+// The rendered package PDF as a Blob, for saving, printing or viewing.
+export async function fetchCompensationPackagePdf(id) {
+  const res = await fetch(API_URL + '/compensation-packages/' + encodeURIComponent(id) + '/pdf', {
+    headers: authToken ? { Authorization: 'Bearer ' + authToken } : {},
+  })
+  if (!res.ok) {
+    let msg = `Failed to load PDF (HTTP ${res.status})`
+    try { const j = await res.json(); msg = j.error || msg } catch {}
+    throw new Error(msg)
+  }
+  return res.blob()
+}
+
 export async function downloadHRFile(fileId, filename) {
   saveBlobAs(await fetchHRFileBlob(fileId), filename)
 }
