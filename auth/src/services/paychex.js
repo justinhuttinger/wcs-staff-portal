@@ -225,6 +225,22 @@ async function getWorker(workerId) {
   return data?.content?.[0] || null
 }
 
+/**
+ * A company's IN_PROGRESS workers (new hires still onboarding), which the
+ * plain worker list leaves out. Paychex documents a `status` filter but not
+ * its values, so this is best effort: [] if Paychex rejects it. Paging and
+ * filters can't be combined, so this is a single page.
+ */
+async function getInProgressWorkers(companyId) {
+  try {
+    const data = await paychexGet(`/companies/${companyId}/workers`, { status: 'IN_PROGRESS' })
+    return (data?.content || []).filter(w => (w.currentStatus?.statusType || '').toUpperCase() === 'IN_PROGRESS')
+  } catch (err) {
+    console.error('[Paychex] in-progress worker list failed:', err.message)
+    return []
+  }
+}
+
 /** The emails and phones Paychex has on file for a worker. */
 async function getWorkerCommunications(workerId) {
   const data = await paychexGet(`/workers/${workerId}/communications`)
@@ -283,6 +299,7 @@ async function addWorkerCommunication(workerId, communication) {
 module.exports = {
   hiringDocumentCategory,
   getWorker,
+  getInProgressWorkers,
   deleteWorker,
   getWorkerCommunications,
   isNotYetActiveError,
