@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../lib/api'
-import { CLUB_NAME_BY_NUMBER } from '../../config/locations'
-import { allTabs, pickerDay, previewTabs } from '../../lib/abcPlanPicker'
+import { CLUBS, CLUB_NAME_BY_NUMBER } from '../../config/locations'
+import { PLAN_MAIN_TYPES, allTabs, pickerDay, previewTabs } from '../../lib/abcPlanPicker'
 
 // Admin > WCS ABC Plans: the tabs of WCS ABC's plan picker (order, names,
-// start and remove dates, hidden) and rules for single plans. Saved settings
-// reach every WCS ABC within 5 minutes; no WCS ABC release needed.
+// start and remove dates, hidden) and rules for single plans, for all clubs or
+// one club (a club with its own settings ignores the all-clubs ones). Saved
+// settings reach every WCS ABC within 5 minutes; no WCS ABC release needed.
 // The preview runs the picker's own rules (lib/abcPlanPicker.js) on the plan
 // list WCS ABC last saw at the chosen club.
 
@@ -16,7 +17,7 @@ function statusOf(rule, day) {
   if (rule.hidden) return ['Hidden', 'bg-gray-100 text-gray-600 border-gray-300']
   if (rule.start && day < rule.start) return ['Starts ' + rule.start, 'bg-amber-50 text-amber-700 border-amber-300']
   if (rule.end && day >= rule.end) return ['Ended', 'bg-gray-100 text-gray-600 border-gray-300']
-  if (rule.end) return ['Live until ' + rule.end, 'bg-green-50 text-green-700 border-green-300']
+  if (rule.end) return ['Live · gone ' + rule.end, 'bg-green-50 text-green-700 border-green-300']
   return ['Live', 'bg-green-50 text-green-700 border-green-300']
 }
 
@@ -38,13 +39,17 @@ function DateField({ label, value, onChange }) {
 }
 
 const blankTab = (name) => ({ name, label: null, start: null, end: null, hidden: false })
+const EMPTY = { tabs: [], plans: [], clubs: {} }
 
 export default function WcsAbcPlanPickerAdmin() {
   const [loaded, setLoaded] = useState(false)
   const [lists, setLists] = useState([])
-  const [tabs, setTabs] = useState([])
-  const [plans, setPlans] = useState([])
-  const [club, setClub] = useState('')
+  // The whole saved shape: all-clubs tabs + plans, and clubs[number] for clubs
+  // with their own settings.
+  const [cfg, setCfg] = useState(EMPTY)
+  // Which settings are being edited: '' = all clubs, else a club number.
+  const [scope, setScope] = useState('')
+  const [previewClub, setPreviewClub] = useState('')
   const [day, setDay] = useState(pickerDay())
   const [newTab, setNewTab] = useState('')
   const [dirty, setDirty] = useState(false)
@@ -55,38 +60,70 @@ export default function WcsAbcPlanPickerAdmin() {
   useEffect(() => {
     api('/launcher/abc-plan-picker/settings')
       .then(res => {
-        const cfg = res.config || { tabs: [], plans: [] }
+        const c = res.config || EMPTY
+        setCfg({ tabs: c.tabs || [], plans: c.plans || [], clubs: c.clubs || {} })
         const pl = res.plan_lists || []
         setLists(pl)
-        setPlans(cfg.plans || [])
-        // Saved tabs first (their order), then any tab a club's plans make.
-        const names = new Set((cfg.tabs || []).map(t => t.name.toLowerCase()))
-        const extra = []
-        for (const l of pl) {
-          for (const g of allTabs(l.names || [], cfg)) {
-            if (g !== 'Other' && !names.has(g.toLowerCase())) { names.add(g.toLowerCase()); extra.push(blankTab(g)) }
-          }
-        }
-        setTabs([...(cfg.tabs || []), ...extra])
-        setClub(pl[0]?.club_number || '')
+        setPreviewClub(pl[0]?.club_number || CLUBS[0]?.clubNumber || '')
         setLoaded(true)
       })
       .catch(e => setError(e.message || 'Failed to load'))
   }, [])
 
-  const config = useMemo(() => ({ tabs, plans }), [tabs, plans])
-  const names = useMemo(() => (lists.find(l => l.club_number === club) || {}).names || [], [lists, club])
-  const preview = useMemo(() => previewTabs(names, config, day), [names, config, day])
+  const scopeName = scope ? (CLUB_NAME_BY_NUMBER[scope] || scope) : 'All clubs'
+  const hasOwn = !!(scope && cfg.clubs[scope])
+  // The settings shown: the club's own, else all clubs' (read-only for a club
+  // that doesn't have its own).
+  const set = hasOwn ? cfg.clubs[scope] : cfg
+  const editable = !scope || hasOwn
+  const listFor = (club) => (lists.find(l => l.club_number === club) || {}).names || []
 
-  function change(fn) { fn(); setDirty(true); setMessage('') }
-  const setTab = (i, patch) => change(() => setTabs(ts => ts.map((t, j) => j === i ? { ...t, ...patch } : t)))
-  const moveTab = (i, d) => change(() => setTabs(ts => {
+  // Tab rows: saved tabs first (their order), then the standard types and any
+  // tab the club's plans make (all clubs: every club's plans).
+  const tabs = useMemo(() => {
+    const rows = [...set.tabs]
+    const have = new Set(rows.map(t => t.name.toLowerCase()))
+    const add = (g) => { if (g !== 'Other' && !have.has(g.toLowerCase())) { have.add(g.toLowerCase()); rows.push(blankTab(g)) } }
+    PLAN_MAIN_TYPES.forEach(add)
+    for (const l of lists) if (!scope || l.club_number === scope) allTabs(l.names || [], set).forEach(add)
+    return rows
+  }, [set, lists, scope])
+  const plans = set.plans
+
+  const pClub = scope || previewClub
+  const names = useMemo(() => listFor(pClub), [lists, pClub])
+  const preview = useMemo(() => previewTabs(names, cfg.clubs[pClub] || cfg, day), [names, cfg, pClub, day])
+
+  // Every edit replaces the shown set (all clubs, or the club's own).
+  function updateSet(fn) {
+    setCfg(c => {
+      if (!scope) { const next = fn({ tabs, plans: c.plans }); return { ...c, tabs: next.tabs, plans: next.plans } }
+      return { ...c, clubs: { ...c.clubs, [scope]: fn({ tabs, plans: c.clubs[scope].plans }) } }
+    })
+    setDirty(true); setMessage('')
+  }
+  const setTabs = (fn) => updateSet(s => ({ ...s, tabs: fn(s.tabs) }))
+  const setPlans = (fn) => updateSet(s => ({ ...s, plans: fn(s.plans) }))
+  const change = (fn) => fn()
+  const setTab = (i, patch) => setTabs(ts => ts.map((t, j) => j === i ? { ...t, ...patch } : t))
+  const moveTab = (i, d) => setTabs(ts => {
     const next = ts.slice()
     const [t] = next.splice(i, 1)
     next.splice(i + d, 0, t)
     return next
-  }))
-  const setPlan = (i, patch) => change(() => setPlans(ps => ps.map((p, j) => j === i ? { ...p, ...patch } : p)))
+  })
+  const setPlan = (i, patch) => setPlans(ps => ps.map((p, j) => j === i ? { ...p, ...patch } : p))
+
+  function giveOwn() {
+    // Start from the all-clubs settings, tab rows included.
+    setCfg(c => ({ ...c, clubs: { ...c.clubs, [scope]: { tabs: tabs.map(t => ({ ...t })), plans: c.plans.map(p => ({ ...p })) } } }))
+    setDirty(true); setMessage('')
+  }
+  function dropOwn() {
+    if (!confirm(`${scopeName} will go back to the All clubs settings. Its own settings are deleted when you save.`)) return
+    setCfg(c => { const clubs = { ...c.clubs }; delete clubs[scope]; return { ...c, clubs } })
+    setDirty(true); setMessage('')
+  }
 
   function addTab(e) {
     e.preventDefault()
@@ -94,16 +131,15 @@ export default function WcsAbcPlanPickerAdmin() {
     if (!name) return
     if (tabs.some(t => t.name.toLowerCase() === name.toLowerCase())) { setError(`"${name}" is already a tab`); return }
     setError('')
-    change(() => setTabs(ts => [blankTab(name), ...ts]))
+    setTabs(ts => [blankTab(name), ...ts])
     setNewTab('')
   }
 
   async function save() {
     setSaving(true); setError(''); setMessage('')
     try {
-      const res = await api('/launcher/abc-plan-picker/settings', { method: 'PUT', body: JSON.stringify({ config }) })
-      setTabs(res.config.tabs)
-      setPlans(res.config.plans)
+      const res = await api('/launcher/abc-plan-picker/settings', { method: 'PUT', body: JSON.stringify({ config: cfg }) })
+      setCfg({ tabs: res.config.tabs || [], plans: res.config.plans || [], clubs: res.config.clubs || {} })
       setDirty(false)
       setMessage('Saved. Every WCS ABC picks this up within 5 minutes.')
     } catch (e) {
@@ -118,6 +154,7 @@ export default function WcsAbcPlanPickerAdmin() {
   }
 
   const matchCount = (m) => names.filter(n => n.toLowerCase().includes(String(m || '').trim().toLowerCase())).length
+  const ownClubs = Object.keys(cfg.clubs)
 
   return (
     <div className="space-y-5 max-w-5xl mx-auto">
@@ -132,11 +169,40 @@ export default function WcsAbcPlanPickerAdmin() {
         </p>
       </div>
 
+      {/* Which settings */}
+      <div className="bg-surface border border-border rounded-xl p-5 space-y-3">
+        <div className="flex items-end gap-4 flex-wrap">
+          <label className="flex flex-col gap-0.5">
+            <span className="text-[10px] uppercase tracking-wide text-text-muted font-semibold">Settings for</span>
+            <select value={scope} onChange={e => { setScope(e.target.value); setError('') }} className={inputCls + ' min-w-[200px] font-semibold'}>
+              <option value="">All clubs</option>
+              {CLUBS.map(c => (
+                <option key={c.clubNumber} value={c.clubNumber}>{c.name}{cfg.clubs[c.clubNumber] ? ' (own settings)' : ''}</option>
+              ))}
+            </select>
+          </label>
+          <p className="text-xs text-text-muted pb-2 flex-1 min-w-[260px]">
+            {!scope && (ownClubs.length
+              ? <>Every club uses these, except {ownClubs.map(n => CLUB_NAME_BY_NUMBER[n] || n).join(', ')}, which {ownClubs.length === 1 ? 'has its' : 'have their'} own.</>
+              : <>Every club uses these. Pick a club to give it its own settings.</>)}
+            {scope && !hasOwn && <>{scopeName} uses the All clubs settings (shown below, read-only).</>}
+            {scope && hasOwn && <>{scopeName} has its own settings. Changes to All clubs don't reach it.</>}
+          </p>
+          {scope && !hasOwn && (
+            <button type="button" onClick={giveOwn} className="px-3 py-2 rounded-md bg-text-primary text-white text-xs font-semibold">Give {scopeName} its own settings</button>
+          )}
+          {scope && hasOwn && (
+            <button type="button" onClick={dropOwn} className="px-3 py-2 rounded-md border border-border text-xs font-semibold text-text-muted hover:text-wcs-red">Use All clubs settings instead</button>
+          )}
+        </div>
+      </div>
+
+      <fieldset disabled={!editable} className={`space-y-5 ${editable ? '' : 'opacity-60'}`}>
       {/* Tabs */}
       <div className="bg-surface border border-border rounded-xl p-5 space-y-3">
         <div className="flex items-end justify-between gap-3 flex-wrap">
           <div>
-            <p className="text-sm text-text-primary font-semibold">Tabs</p>
+            <p className="text-sm text-text-primary font-semibold">Tabs · {scopeName}</p>
             <p className="text-xs text-text-muted">Top to bottom is the order staff see. "Other" is always last.</p>
           </div>
           <form onSubmit={addTab} className="flex gap-2">
@@ -146,7 +212,6 @@ export default function WcsAbcPlanPickerAdmin() {
         </div>
         <p className="text-xs text-text-muted">The tab name must match the type part of the plan names in ABC. Adding one (e.g. "Gympass") moves those plans out of "Other" into their own tab.</p>
         <div className="divide-y divide-border border border-border rounded-lg">
-          {tabs.length === 0 && <p className="text-sm text-text-muted p-4">No tabs yet. They appear once WCS ABC 0.0.30 has opened a club's plan screen, or add one above.</p>}
           {tabs.map((t, i) => (
             <div key={t.name} className="flex items-end gap-3 p-3 flex-wrap">
               <div className="flex flex-col gap-1">
@@ -179,7 +244,7 @@ export default function WcsAbcPlanPickerAdmin() {
       <div className="bg-surface border border-border rounded-xl p-5 space-y-3">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-sm text-text-primary font-semibold">Single plans</p>
+            <p className="text-sm text-text-primary font-semibold">Single plans · {scopeName}</p>
             <p className="text-xs text-text-muted">For one or a few plans: any plan whose name contains the text follows the dates.</p>
           </div>
           <button type="button" onClick={() => change(() => setPlans(ps => [...ps, { match: '', start: null, end: null, hidden: false }]))} className="px-3 py-1.5 rounded-md bg-text-primary text-white text-xs font-semibold">Add plan rule</button>
@@ -198,7 +263,7 @@ export default function WcsAbcPlanPickerAdmin() {
                   <input type="checkbox" checked={!!p.hidden} onChange={e => setPlan(i, { hidden: e.target.checked })} /> Hide
                 </label>
                 <div className="pb-2 ml-auto flex items-center gap-3">
-                  {club && p.match.trim() && <span className="text-xs text-text-muted">{matchCount(p.match)} plan{matchCount(p.match) === 1 ? '' : 's'} at {CLUB_NAME_BY_NUMBER[club] || club}</span>}
+                  {names.length > 0 && p.match.trim() && <span className="text-xs text-text-muted">{matchCount(p.match)} plan{matchCount(p.match) === 1 ? '' : 's'} at {CLUB_NAME_BY_NUMBER[pClub] || pClub}</span>}
                   <Status rule={p} day={day} />
                   <button type="button" onClick={() => change(() => setPlans(ps => ps.filter((_, j) => j !== i)))} className="text-xs text-text-muted hover:text-wcs-red">Delete</button>
                 </div>
@@ -208,6 +273,8 @@ export default function WcsAbcPlanPickerAdmin() {
         )}
         <datalist id="wcs-abc-plan-names">{names.map(n => <option key={n} value={n} />)}</datalist>
       </div>
+
+      </fieldset>
 
       {/* Save */}
       <div className="flex items-center gap-3">
@@ -229,16 +296,15 @@ export default function WcsAbcPlanPickerAdmin() {
           <div className="flex gap-3 items-end">
             <label className="flex flex-col gap-0.5">
               <span className="text-[10px] uppercase tracking-wide text-text-muted font-semibold">Club</span>
-              <select value={club} onChange={e => setClub(e.target.value)} className={inputCls}>
-                {lists.length === 0 && <option value="">No plan lists yet</option>}
-                {lists.map(l => <option key={l.club_number} value={l.club_number}>{CLUB_NAME_BY_NUMBER[l.club_number] || l.club_number}</option>)}
+              <select value={pClub} onChange={e => setPreviewClub(e.target.value)} disabled={!!scope} className={inputCls}>
+                {CLUBS.map(c => <option key={c.clubNumber} value={c.clubNumber}>{c.name}{listFor(c.clubNumber).length ? '' : ' (no plan list yet)'}</option>)}
               </select>
             </label>
             <DateField label="Date" value={day} onChange={v => setDay(v || pickerDay())} />
           </div>
         </div>
-        {lists.length === 0 ? (
-          <p className="text-sm text-text-muted">Each club's plan list arrives the first time WCS ABC 0.0.30 or later opens its "Select an Agreement Plan" screen.</p>
+        {names.length === 0 ? (
+          <p className="text-sm text-text-muted">No plan list from {CLUB_NAME_BY_NUMBER[pClub] || pClub} yet. It arrives the first time WCS ABC 0.0.30 or later opens that club's "Select an Agreement Plan" screen. The settings above still work without it.</p>
         ) : (
           <>
             {[['Regular', preview.regular], ['Same Day Sale', preview.sameDay]].filter(([, ts]) => ts.length).map(([title, ts]) => (
@@ -265,7 +331,7 @@ export default function WcsAbcPlanPickerAdmin() {
               </div>
             )}
             <p className="text-[11px] text-text-muted">
-              Plan list from {CLUB_NAME_BY_NUMBER[club] || club}, last seen {new Date((lists.find(l => l.club_number === club) || {}).seen_at).toLocaleString()}.
+              Plan list from {CLUB_NAME_BY_NUMBER[pClub] || pClub}, last seen {new Date((lists.find(l => l.club_number === pClub) || {}).seen_at).toLocaleString()}{cfg.clubs[pClub] ? ', with its own settings' : ', with the All clubs settings'}.
             </p>
           </>
         )}

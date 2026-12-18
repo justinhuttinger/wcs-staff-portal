@@ -19,7 +19,7 @@ const { supabaseAdmin } = require('../services/supabase')
 const authenticate = require('../middleware/auth')
 const { requireRole } = require('../middleware/role')
 const { clubByNumber } = require('../config/clubs')
-const { CONFIG_KEY: PICKER_KEY, normalizePickerConfig, parseStored } = require('../lib/abcPlanPickerConfig')
+const { CONFIG_KEY: PICKER_KEY, normalizePickerConfig, parseStored, resolveForClub } = require('../lib/abcPlanPickerConfig')
 
 const router = Router()
 
@@ -166,11 +166,13 @@ router.post('/abc-heartbeat', async (req, res) => {
   }
 })
 
-// GET /abc-plan-picker — the plan picker settings (null = built-in rules).
+// GET /abc-plan-picker?club=30935 — the plan picker settings for that club:
+// its own if it has them, else the all-clubs ones (null = built-in rules).
+// 0.0.30 sends no club and gets the all-clubs settings.
 router.get('/abc-plan-picker', async (req, res) => {
   try {
     if (!launcherKeyOk(req, res)) return
-    res.json({ config: await loadPickerConfig() })
+    res.json({ config: resolveForClub(await loadPickerConfig(), String(req.query.club || '')) })
   } catch (err) {
     res.status(500).json({ error: err.message })
   }
@@ -269,11 +271,12 @@ router.get('/abc-plan-picker/settings', async (req, res) => {
   }
 })
 
-// PUT /abc-plan-picker/settings — body { config }. Every WCS ABC picks it up
+// PUT /abc-plan-picker/settings — body { config } (all clubs + config.clubs for
+// clubs with their own). Every WCS ABC picks it up
 // within 5 minutes (sooner on its next restart).
 router.put('/abc-plan-picker/settings', async (req, res) => {
   try {
-    const { config, errors } = normalizePickerConfig(req.body && req.body.config)
+    const { config, errors } = normalizePickerConfig(req.body && req.body.config, n => clubByNumber(n)?.name || n)
     if (errors.length) return res.status(400).json({ error: errors.join('\n'), errors })
     const { error } = await supabaseAdmin.from('app_config').upsert(
       { key: PICKER_KEY, value: JSON.stringify(config), updated_at: new Date().toISOString() },

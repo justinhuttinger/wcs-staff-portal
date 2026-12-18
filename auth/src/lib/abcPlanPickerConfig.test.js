@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { normalizePickerConfig, parseStored } = require('./abcPlanPickerConfig')
+const { normalizePickerConfig, parseStored, resolveForClub } = require('./abcPlanPickerConfig')
 
 test('keeps tabs in order, trims, drops blanks', () => {
   const { config, errors } = normalizePickerConfig({
@@ -32,4 +32,19 @@ test('stored value: bad JSON or nothing means built-in rules', () => {
   assert.equal(parseStored(null), null)
   assert.equal(parseStored('{oops'), null)
   assert.deepEqual(parseStored('{"tabs":[{"name":"Single"}]}').tabs[0].name, 'Single')
+})
+
+test('clubs with their own settings; everyone else uses all-clubs', () => {
+  const { config, errors } = normalizePickerConfig({
+    tabs: [{ name: 'Single' }],
+    clubs: { 30935: { tabs: [{ name: '27c to Join', end: '2027-01-01' }], plans: [] }, bad: { tabs: [] }, 7655: null },
+  }, n => (n === '30935' ? 'Salem' : n))
+  assert.deepEqual(errors, [])
+  assert.deepEqual(Object.keys(config.clubs), ['30935'])
+  assert.equal(resolveForClub(config, '30935').tabs[0].name, '27c to Join')
+  assert.equal(resolveForClub(config, '7655').tabs[0].name, 'Single')
+  assert.equal(resolveForClub(config, '').tabs[0].name, 'Single')
+  assert.equal(resolveForClub(null, '30935'), null)
+  const bad = normalizePickerConfig({ clubs: { 30935: { tabs: [{ name: 'Other' }] } } }, () => 'Salem')
+  assert.match(bad.errors[0], /^Salem: tab "Other"/)
 })
