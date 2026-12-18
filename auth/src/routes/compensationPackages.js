@@ -4,6 +4,8 @@ const { supabaseAdmin } = require('../services/supabase')
 const authenticate = require('../middleware/auth')
 const { requireRole, canSeeAllLocations } = require('../middleware/role')
 const { generatePDF, resolveLocationSlug, myLocationSlugs } = require('../services/hrShared')
+const { uploadWorkerDocument, hiringDocumentCategory } = require('../services/paychex')
+const { getPaychexBySlug } = require('../config/paychexLocations')
 const {
   TEMPLATES, EMPLOYMENT_TYPES, BONUS_FREQUENCIES, DEFAULT_TERMS, MINIMUM_WAGE_SCHEDULE, CLUB_WAGE_REGIONS,
 } = require('../config/compensationTemplates')
@@ -109,7 +111,7 @@ router.get('/', requireRole('manager'), async (req, res) => {
   try {
     let query = supabaseAdmin
       .from('compensation_packages')
-      .select('id, worker_id, employee_name, employee_email, location_slug, role_type, position_title, employment_type, effective_date, items, bonuses, notes, terms, manager_name, emailed_to, emailed_at, created_at')
+      .select('id, worker_id, employee_name, employee_email, location_slug, role_type, position_title, employment_type, effective_date, items, bonuses, notes, terms, manager_name, emailed_to, emailed_at, paychex_document_id, paychex_uploaded_at, created_at')
       .order('created_at', { ascending: false })
       .limit(500)
 
@@ -222,6 +224,40 @@ router.get('/:id/pdf', requireRole('manager'), async (req, res) => {
   } catch (err) {
     console.error('[CompPackages] PDF failed:', err.message)
     res.status(500).json({ error: 'Failed to build PDF: ' + err.message })
+  }
+})
+
+// ---------------------------------------------------------------------------
+// POST /compensation-packages/:id/paychex  (manager+)
+// Saves the package PDF to the person's Paychex file, where they can see it. Needs a
+// package made for someone already in Paychex. Never uploads twice.
+// ---------------------------------------------------------------------------
+router.post('/:id/paychex', requireRole('manager'), async (req, res) => {
+  if (!process.env.PAYCHEX_API_KEY || !process.env.PAYCHEX_API_SECRET) {
+    return res.status(501).json({ error: 'Paychex is not configured' })
+  }
+  try {
+    const pkg = await loadPackage(req, res)
+    if (!pkg) return
+    if (pkg.paychex_document_id) {
+      return res.json({ paychex_document_id: pkg.paychex_document_id, paychex_uploaded_at: pkg.paychex_uploaded_at, already: true })
+    }
+    if (!pkg.worker_id) {
+      return res.status(400).json({ error: 'This package is not linked to anyone in Paychex. Make it from their name in HR once they are in Paychex.' })
+    }
+    const buf = await pdfFor(pkg)
+    if (!buf) return res.status(501).json({ error: 'PDF generation is not configured (PDFSHIFT_API_KEY missing)' })
+
+    const company = getPaychexBySlug(pkg.location_slug)
+    const category = company ? await hiringDocumentCategory(company.companyId) : undefined
+    const { docId } = await uploadWorkerDocument(pkg.worker_id, buf, packageFileName(pkg), 'application/pdf', { category, workerVisible: true })
+    const sent = { paychex_document_id: docId || 'uploaded', paychex_uploaded_at: new Date().toISOString() }
+    const { error } = await supabaseAdmin.from('compensation_packages').update(sent).eq('id', pkg.id)
+    if (error) console.error('[CompPackages] Failed to record Paychex upload:', error.message)
+    res.json(sent)
+  } catch (err) {
+    console.error('[CompPackages] Paychex upload failed:', err.message)
+    res.status(502).json({ error: 'Paychex did not take the file: ' + err.message })
   }
 })
 

@@ -12,7 +12,7 @@ import HRUploadedFiles, { HRFileUploader, HRFileList } from '../../components/HR
 import MobileLoading from './MobileLoading'
 import MobileEmptyState from './MobileEmptyState'
 import MobileHeader from './MobileHeader'
-import CompensationPackageBuilder, { CompensationPackageList } from '../../components/CompensationPackage'
+import { CompensationPackagesView, CompensationPackageList } from '../../components/CompensationPackage'
 import './mobileHR.css'
 
 const ROLES = ['team_member', 'lead', 'manager', 'corporate', 'admin']
@@ -622,7 +622,7 @@ function WorkerDetail({ worker, user, locationSlug, onBack, onSubmitted }) {
       <div className="pt-4 px-4 pb-24">
         <MobileHeader title="Compensation package" subtitle={worker.displayName} onBack={() => setShowComp(false)} />
         <div className="mt-3">
-          <CompensationPackageBuilder
+          <CompensationPackagesView
             worker={worker}
             user={user}
             locationSlug={locationSlug}

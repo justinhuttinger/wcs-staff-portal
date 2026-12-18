@@ -10,7 +10,7 @@ import {
 import SignaturePad from './SignaturePad'
 import HRUploadedFiles, { HRFileUploader, HRFileList } from './HRUploadedFiles'
 import ToolPage from './shell/ToolPage'
-import CompensationPackageBuilder, { CompensationPackageList } from './CompensationPackage'
+import { CompensationPackagesView, CompensationPackageList } from './CompensationPackage'
 import './hr.css'
 
 const REASONS = [
@@ -912,7 +912,7 @@ export default function HRView({ user }) {
               <button type="button" className="tp-back" onClick={backToFile}>
                 &larr; Back to {firstName(selectedWorker)}&rsquo;s file
               </button>
-              <CompensationPackageBuilder
+              <CompensationPackagesView
                 key={selectedWorker.workerId}
                 worker={selectedWorker}
                 user={user}

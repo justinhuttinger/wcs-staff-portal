@@ -2538,6 +2538,10 @@ export async function emailCompensationPackage(id, { to, message }) {
 }
 
 // The rendered package PDF as a Blob, for saving, printing or viewing.
+export async function saveCompensationPackageToPaychex(id) {
+  return api('/compensation-packages/' + id + '/paychex', { method: 'POST' })
+}
+
 export async function fetchCompensationPackagePdf(id) {
   const res = await fetch(API_URL + '/compensation-packages/' + encodeURIComponent(id) + '/pdf', {
     headers: authToken ? { Authorization: 'Bearer ' + authToken } : {},
@@ -2660,6 +2664,7 @@ export const ticketing = {
   canHandle: () => api('/ticketing/can-handle'),
   // New Hire Form tickets: create the hire in their club's Paychex company.
   sendToPaychex: (id, data) => api('/ticketing/' + id + '/paychex-worker', { method: 'POST', body: JSON.stringify(data) }),
+  sendFilesToPaychex: (id, attachmentIds) => api('/ticketing/' + id + '/paychex-files', { method: 'POST', body: JSON.stringify({ attachment_ids: attachmentIds }) }),
   get: (id) => api('/ticketing/' + id),
   create: (data) => api('/ticketing', { method: 'POST', body: JSON.stringify(data) }),
   update: (id, patch) => api('/ticketing/' + id, { method: 'PATCH', body: JSON.stringify(patch) }),

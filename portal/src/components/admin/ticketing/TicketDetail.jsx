@@ -171,7 +171,7 @@ export default function TicketDetail({ ticketId, onBack, onChanged }) {
       {/* New hire form: build the training packet PDF from the answers. */}
       {isNewHireType(type) && <NewHirePacketCard ticket={ticket} type={type} />}
       {/* New hire form: create their Paychex account (handlers only). */}
-      {isNewHireType(type) && can_handle && <NewHirePaychexCard ticket={ticket} type={type} onSent={() => load()} />}
+      {isNewHireType(type) && can_handle && <NewHirePaychexCard ticket={ticket} type={type} attachments={attachments} onSent={() => load()} />}
 
       {/* Answers */}
       <div className="bg-surface border border-border rounded-xl p-5">

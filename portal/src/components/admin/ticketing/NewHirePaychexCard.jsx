@@ -2,11 +2,51 @@ import { useState } from 'react'
 import { ticketing } from '../../../lib/api'
 import { packetFieldsFromTicket, CLUB_INFO } from '../../../lib/newHirePacket'
 
+// Files Paychex takes (the same list HR uploads allow). A zip is unpacked on
+// the server and each document inside is sent on its own.
+const PAYCHEX_FILE_RE = /\.(pdf|jpe?g|png|webp|heic|heif|docx?|xlsx?|txt|zip)$/i
+function paychexCanTake(a) {
+  return PAYCHEX_FILE_RE.test(a.file_name || '')
+}
+
+// Tick-list of the ticket's files to save to the hire's Paychex file.
+function FilePicker({ files, picked, onToggle, results }) {
+  if (!files.length) return null
+  return (
+    <ul className="mt-1 space-y-1">
+      {files.map(a => {
+        const r = results[a.id]
+        const sent = a.paychex_document_id || r?.ok
+        const ok = paychexCanTake(a)
+        return (
+          <li key={a.id} className="flex items-start gap-2 text-xs">
+            {sent ? (
+              <span className="mt-0.5 w-4 text-green-700" aria-hidden="true">✓</span>
+            ) : (
+              <input type="checkbox" className="mt-0.5 accent-wcs-red" checked={!!picked[a.id]} disabled={!ok}
+                onChange={() => onToggle(a.id)} aria-label={`Save ${a.file_name} to Paychex`} />
+            )}
+            <span className="min-w-0">
+              <span className={`break-all ${ok || sent ? 'text-text-primary' : 'text-text-muted'}`}>{a.file_name}</span>
+              {sent && <span className="text-green-700"> · in Paychex{r?.count > 1 ? ` (${r.count} files from the zip)` : ''}</span>}
+              {r?.ok && r.skipped?.length > 0 && <span className="block text-text-muted">Left out of the zip: {r.skipped.join(', ')}</span>}
+              {!sent && !ok && <span className="text-text-muted"> · Paychex can't take this file type</span>}
+              {r && !r.ok && <span className="block text-wcs-red">Not saved: {r.error}</span>}
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 // Shown to handlers on a New Hire Form ticket: creates the hire in their
 // club's Paychex company with just enough to open the account (name, email,
-// club, optional hire date). Fields start from the ticket's answers and can be
-// corrected before sending. Once sent, the card shows that it's done.
-export default function NewHirePaychexCard({ ticket, type, onSent }) {
+// club, optional hire date), and saves the paperwork attached to the ticket
+// to their new Paychex file. Fields start from the ticket's answers and can be
+// corrected before sending. Once sent, the card shows that it's done, and any
+// file not yet in Paychex can still be sent.
+export default function NewHirePaychexCard({ ticket, type, attachments = [], onSent }) {
   const fromTicket = packetFieldsFromTicket(type?.schema || [], ticket?.data || {})
   const clubKey = String(fromTicket.club || '').trim().toLowerCase()
   const [form, setForm] = useState({
@@ -23,12 +63,36 @@ export default function NewHirePaychexCard({ ticket, type, onSent }) {
     ? { paychex_worker_id: ticket.paychex_worker_id, paychex_pushed_at: ticket.paychex_pushed_at }
     : null)
 
+  // Every file on the ticket Paychex can take starts ticked.
+  const [picked, setPicked] = useState(() => Object.fromEntries(
+    attachments.filter(a => !a.paychex_document_id && paychexCanTake(a)).map(a => [a.id, true])))
+  const [results, setResults] = useState({})
+  const toggle = id => setPicked(p => ({ ...p, [id]: !p[id] }))
+  const pickedIds = attachments
+    .filter(a => picked[a.id] && !a.paychex_document_id && !results[a.id]?.ok && paychexCanTake(a))
+    .map(a => a.id)
+  const recordResults = files => setResults(r => ({ ...r, ...Object.fromEntries((files || []).filter(f => f.id).map(f => [f.id, f])) }))
+
   const set = (k, v) => { setForm(f => ({ ...f, [k]: v })); setMatches(null) }
+
+  async function sendFiles() {
+    setBusy(true); setError('')
+    try {
+      const r = await ticketing.sendFilesToPaychex(ticket.id, pickedIds)
+      recordResults(r.files)
+      onSent?.(r)
+    } catch (err) {
+      setError(err.message || 'Could not save the files to Paychex')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function send(force = false) {
     setBusy(true); setError('')
     try {
-      const r = await ticketing.sendToPaychex(ticket.id, { ...form, force })
+      const r = await ticketing.sendToPaychex(ticket.id, { ...form, force, attachment_ids: pickedIds })
+      recordResults(r.files)
       setDone(r)
       setMatches(null)
       onSent?.(r)
@@ -50,6 +114,22 @@ export default function NewHirePaychexCard({ ticket, type, onSent }) {
           They finish the rest (address, tax, direct deposit) in Paychex onboarding.
         </p>
         {done.email_error && <p className="text-xs text-amber-700 mt-1">{done.email_error}</p>}
+        {done.files?.some(f => !f.id && !f.ok) && (
+          <p className="text-xs text-amber-700 mt-1">The files were not saved to Paychex: {done.files.find(f => !f.id).error}. Try again below.</p>
+        )}
+        {attachments.length > 0 && (
+          <div className="mt-3">
+            <p className="text-[11px] font-semibold text-text-muted">Files on their Paychex file</p>
+            <FilePicker files={attachments} picked={picked} onToggle={toggle} results={results} />
+            {pickedIds.length > 0 && (
+              <button onClick={sendFiles} disabled={busy}
+                className="mt-2 px-3 py-1.5 text-xs font-semibold rounded-lg border border-border hover:bg-bg disabled:opacity-40">
+                {busy ? 'Saving…' : `Save ${pickedIds.length === 1 ? 'file' : `${pickedIds.length} files`} to Paychex`}
+              </button>
+            )}
+          </div>
+        )}
+        {error && <p className="mt-2 text-xs text-wcs-red">{error}</p>}
       </div>
     )
   }
@@ -62,7 +142,7 @@ export default function NewHirePaychexCard({ ticket, type, onSent }) {
     <div className="bg-surface border border-border rounded-xl p-5">
       <h3 className="text-sm font-bold text-text-primary">Send to Paychex</h3>
       <p className="text-xs text-text-muted mt-0.5">
-        Creates their Paychex account at the club below. Paychex then has them finish onboarding themselves.
+        Creates their Paychex account at the club below, then saves the ticked files to it. Paychex has them finish onboarding themselves.
       </p>
       <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label className="flex flex-col gap-1"><span className={label}>First name</span>
@@ -79,6 +159,13 @@ export default function NewHirePaychexCard({ ticket, type, onSent }) {
         <label className="flex flex-col gap-1"><span className={label}>Hire date (optional)</span>
           <input type="date" className={input} value={form.hireDate} onChange={e => set('hireDate', e.target.value)} /></label>
       </div>
+
+      {attachments.length > 0 && (
+        <div className="mt-3">
+          <p className="text-[11px] font-semibold text-text-muted">Also save to their Paychex file (they'll see these in Paychex; zips are unpacked)</p>
+          <FilePicker files={attachments} picked={picked} onToggle={toggle} results={results} />
+        </div>
+      )}
 
       {matches?.length > 0 && (
         <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">

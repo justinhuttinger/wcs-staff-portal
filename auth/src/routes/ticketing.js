@@ -16,7 +16,8 @@ const { notifiableMentionIds } = require('../services/ticketMentions')
 const { SHARE_TOKEN_BYTES, apiOrigin, buildShareUrl } = require('../lib/ticketShareLink')
 const ticketNotify = require('../services/ticketNotify')
 const { resolveRequestForTicket } = require('../services/saveTicketSync')
-const { getWorkers, createWorker, addWorkerCommunication } = require('../services/paychex')
+const { getWorkers, createWorker, addWorkerCommunication, uploadWorkerDocument, hiringDocumentCategory } = require('../services/paychex')
+const { filesForPaychex } = require('../services/paychexFiles')
 const { getPaychexBySlug } = require('../config/paychexLocations')
 const memoryCache = require('../services/memoryCache')
 const {
@@ -573,6 +574,57 @@ async function requireHandler(req, res, next) {
 // matches if someone with the same name is already in that company; the
 // caller re-sends with force: true to create them anyway.
 const NEW_HIRE_RE = /new[-\s]?hire/i
+
+// Save a ticket's attachments to the hire's Paychex file, under the hiring
+// paperwork category and visible to the employee (it's paperwork they filled
+// out). A zip is unpacked and each document inside is sent on its own.
+// Files already sent are skipped, so a retry never makes a duplicate. One
+// failure does not stop the rest; each attachment reports back.
+async function sendAttachmentsToPaychex(ticket, workerId, companyId, attachmentIds) {
+  const ids = [...new Set((attachmentIds || []).map(String))].slice(0, 25)
+  if (!ids.length) return []
+  const { data: rows, error } = await supabaseAdmin
+    .from('ticket_attachments')
+    .select('id, storage_path, file_name, content_type, size_bytes, paychex_document_id')
+    .eq('ticket_id', ticket.id)
+    .in('id', ids)
+  if (error) throw error
+
+  const category = await hiringDocumentCategory(companyId)
+  const results = []
+  for (const a of rows || []) {
+    const out = { id: a.id, file_name: a.file_name }
+    if (a.paychex_document_id) { results.push({ ...out, ok: true, already: true }); continue }
+    try {
+      const { data: blob, error: dlErr } = await supabaseAdmin.storage.from(BUCKET).download(a.storage_path)
+      if (dlErr) throw dlErr
+      const { files, skipped } = await filesForPaychex(a.file_name, Buffer.from(await blob.arrayBuffer()))
+      const docIds = []
+      for (const f of files) {
+        const { docId } = await uploadWorkerDocument(workerId, f.buffer, f.name, f.contentType, { category, workerVisible: true })
+        docIds.push(docId || 'uploaded')
+      }
+      const sent = { paychex_document_id: docIds.join(','), paychex_uploaded_at: new Date().toISOString() }
+      const { error: upErr } = await supabaseAdmin.from('ticket_attachments').update(sent).eq('id', a.id)
+      if (upErr) console.error('[Ticketing] Failed to record Paychex upload:', upErr.message)
+      results.push({ ...out, ok: true, ...sent, count: files.length, skipped })
+    } catch (err) {
+      console.error('[Ticketing] Paychex file upload failed:', err.message)
+      results.push({ ...out, ok: false, error: err.message })
+    }
+  }
+  return results
+}
+
+function filesComment(results) {
+  const sent = results.filter(r => r.ok && !r.already)
+    .map(r => (r.count > 1 ? `${r.file_name} (${r.count} files)` : r.file_name))
+  const failed = results.filter(r => !r.ok).map(r => r.file_name)
+  const parts = []
+  if (sent.length) parts.push(`Saved to their Paychex file: ${sent.join(', ')}.`)
+  if (failed.length) parts.push(`Not saved to Paychex: ${failed.join(', ')}.`)
+  return parts.join(' ')
+}
 router.post('/:id/paychex-worker', requireHandler, async (req, res) => {
   const ticket = req._ticket
   const type = req._type
@@ -625,17 +677,56 @@ router.post('/:id/paychex-worker', requireHandler, async (req, res) => {
     // So the hire shows up in HR documents without waiting out the cache.
     memoryCache.del(`paychex:workers:${company.companyId}`)
 
+    // Then the paperwork they picked goes into the new file. The worker
+    // exists either way; any file that fails can be sent again from the card.
+    let files = []
+    try {
+      files = await sendAttachmentsToPaychex(ticket, workerId, company.companyId, req.body.attachment_ids)
+    } catch (err) {
+      console.error('[Ticketing] Paychex file step failed:', err.message)
+      files = [{ ok: false, error: err.message }]
+    }
+
+    const note = [
+      `Added to Paychex at ${company.name} as ${value.firstName} ${value.lastName} (${value.email}).`,
+      emailError, filesComment(files),
+    ].filter(Boolean).join(' ')
     await supabaseAdmin.from('ticket_comments').insert({
       ticket_id: ticket.id,
       author_id: req.staff.id,
       system: true,
-      body: `Added to Paychex at ${company.name} as ${value.firstName} ${value.lastName} (${value.email}).${emailError ? ' ' + emailError : ''}`,
+      body: note,
     }).then(({ error: e }) => { if (e) console.error('[Ticketing] Paychex comment failed:', e.message) })
 
-    res.status(201).json({ ...pushed, club: company.name, email_error: emailError })
+    res.status(201).json({ ...pushed, club: company.name, email_error: emailError, files })
   } catch (err) {
     console.error('[Ticketing] Paychex worker create failed:', err.message)
     res.status(502).json({ error: 'Paychex did not accept the new hire: ' + err.message })
+  }
+})
+
+// POST /ticketing/:id/paychex-files — save more of the ticket's attachments
+// to the hire's Paychex file after they've been sent to Paychex (or retry one
+// that failed). Body: { attachment_ids: [] }.
+router.post('/:id/paychex-files', requireHandler, async (req, res) => {
+  const ticket = req._ticket
+  if (!ticket.paychex_worker_id || !ticket.paychex_company_id) {
+    return res.status(400).json({ error: 'Send this hire to Paychex first' })
+  }
+  if (!Array.isArray(req.body?.attachment_ids) || !req.body.attachment_ids.length) {
+    return res.status(400).json({ error: 'Pick at least one file' })
+  }
+  try {
+    const files = await sendAttachmentsToPaychex(ticket, ticket.paychex_worker_id, ticket.paychex_company_id, req.body.attachment_ids)
+    const note = filesComment(files)
+    if (note) {
+      await supabaseAdmin.from('ticket_comments').insert({ ticket_id: ticket.id, author_id: req.staff.id, system: true, body: note })
+        .then(({ error: e }) => { if (e) console.error('[Ticketing] Paychex comment failed:', e.message) })
+    }
+    res.json({ files })
+  } catch (err) {
+    console.error('[Ticketing] Paychex files failed:', err.message)
+    res.status(502).json({ error: 'Could not save files to Paychex: ' + err.message })
   }
 })
 
