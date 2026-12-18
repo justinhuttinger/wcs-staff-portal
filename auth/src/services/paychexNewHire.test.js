@@ -25,6 +25,9 @@ test('builds the Paychex worker and email bodies', () => {
   ])
   assert.equal(buildWorkerPayload({ firstName: 'J', lastName: 'D', hireDate: '2026-12-21' }, 1)[0].hireDate, '2026-12-21T00:00:00Z')
   assert.deepEqual(buildEmailPayload('a@b.co'), { type: 'EMAIL', usageType: 'PERSONAL', uri: 'a@b.co' })
+  // The email rides in the create request so Paychex sends the onboarding invite.
+  assert.deepEqual(buildWorkerPayload({ firstName: 'J', lastName: 'D', email: 'j@d.co' }, 2)[0].communications,
+    [{ type: 'EMAIL', usageType: 'PERSONAL', uri: 'j@d.co' }])
 })
 
 test('finds workers with the same name, including preferred first name', () => {

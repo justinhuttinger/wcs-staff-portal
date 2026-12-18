@@ -480,6 +480,14 @@ app.listen(PORT, () => {
     console.error('[facilityTopUp] failed to start:', err.message)
   }
 
+  // New-hire files queued for Paychex (the hire hadn't finished onboarding):
+  // sent once Paychex shows them active.
+  try {
+    require('./services/ticketPaychexFiles').start()
+  } catch (err) {
+    console.error('[PaychexFiles] failed to start:', err.message)
+  }
+
   // Nightly top-up for open-ended Group X series. These create real ABC
   // classes, so the job is rate-conscious. Opt out via GROUPX_TOPUP_DISABLED=1.
   try {
