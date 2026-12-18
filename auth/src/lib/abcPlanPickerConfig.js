@@ -5,12 +5,17 @@
 //
 // { tabs:  [{ name, label, hidden, start, end }],   // array order = tab order
 //   plans: [{ match, hidden, start, end }],
-//   clubs: { [clubNumber]: { tabs, plans } } }        // clubs with their own
+//   clubs: { [clubNumber]: { tabs, plans, categories } } }  // clubs with their own
+// categories: [{ name, active: 'on'|'off'|'dates', start, end, plans: [name] }]
+// in tab order. A club with categories gets exactly those tabs (WCS ABC 0.0.32+);
+// plans in none go to Other.
 // Dates are YYYY-MM-DD: shown from `start`, gone from `end` (the "remove on" day).
 
 const CONFIG_KEY = 'abc_plan_picker'
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 const MAX_RULES = 200
+// A category's switch: on (whatever the dates), off, or follow its dates.
+const ACTIVE = ['on', 'off', 'dates']
 
 function text(v, max) {
   return typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : ''
@@ -55,7 +60,35 @@ function normalizeSet(src, errors, prefix) {
     if (!rule.hidden && !rule.start && !rule.end) errors.push(`${where}: set a start or remove date, or hide it`)
     plans.push(rule)
   }
-  return { tabs, plans }
+  const categories = []
+  const catNames = new Set()
+  const planOwner = new Map()
+  for (const c of (Array.isArray(src.categories) ? src.categories : []).slice(0, MAX_RULES)) {
+    const name = text(c && c.name, 80)
+    if (!name) continue
+    const where = `${prefix}category "${name}"`
+    if (name.toLowerCase() === 'other') { errors.push(`${where}: "Other" is kept for unsorted plans; pick another name`); continue }
+    if (catNames.has(name.toLowerCase())) { errors.push(`${where} is listed twice`); continue }
+    catNames.add(name.toLowerCase())
+    const out = { name, active: ACTIVE.includes(c.active) ? c.active : 'on' }
+    out.start = date(c.start, 'start', errors, where)
+    out.end = date(c.end, 'end', errors, where)
+    if (out.start && out.end && out.end <= out.start) errors.push(`${where}: the remove date must be after the start date`)
+    out.plans = []
+    for (const n of (Array.isArray(c.plans) ? c.plans : []).slice(0, 500)) {
+      const plan = text(n, 200)
+      if (!plan) continue
+      const key = plan.toLowerCase()
+      if (planOwner.has(key)) {
+        if (planOwner.get(key) !== name) errors.push(`${prefix}"${plan}" is in both "${planOwner.get(key)}" and "${name}"`)
+        continue
+      }
+      planOwner.set(key, name)
+      out.plans.push(plan)
+    }
+    categories.push(out)
+  }
+  return { tabs, plans, categories }
 }
 
 // Returns { config, errors }. config is clean (trimmed, no blank rules, no
@@ -82,7 +115,7 @@ function resolveForClub(config, club) {
   if (!config) return null
   const own = club && config.clubs && config.clubs[String(club)]
   const set = own || config
-  return { tabs: set.tabs || [], plans: set.plans || [] }
+  return { tabs: set.tabs || [], plans: set.plans || [], categories: set.categories || [] }
 }
 
 function parseStored(value) {

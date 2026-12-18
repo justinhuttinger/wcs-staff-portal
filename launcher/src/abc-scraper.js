@@ -939,6 +939,49 @@ function pickerTabLabel(cfg, group) {
   return (tab && String(tab.label || '').trim()) || group
 }
 
+// Categories (Admin > WCS ABC Plans, per club): when a club has them, they
+// replace the tabs guessed from plan names. cfg.categories = [{ name, active:
+// 'on' | 'off' | 'dates', start, end, plans: [plan name, ...] }], in tab order.
+// A plan in no category goes to Other; a category that is off (or outside its
+// dates) takes its plans away. Term and payment still come from the name.
+function pickerHasCategories(cfg) {
+  return !!(cfg && Array.isArray(cfg.categories) && cfg.categories.length)
+}
+
+function pickerCategoryLive(cat, day) {
+  if (!cat || cat.active === 'off') return false
+  if (cat.active === 'on') return true
+  return pickerRuleLive({ start: cat.start, end: cat.end }, day)
+}
+
+function pickerPlanKey(name) {
+  return String(name || '').replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+function pickerCategorize(plans, cfg, day) {
+  const byPlan = new Map()
+  for (const cat of cfg.categories) {
+    for (const n of cat.plans || []) if (!byPlan.has(pickerPlanKey(n))) byPlan.set(pickerPlanKey(n), cat)
+  }
+  const out = []
+  for (const p of plans) {
+    const cat = byPlan.get(pickerPlanKey(p.name))
+    if (!cat) out.push(Object.assign({}, p, { group: 'Other' }))
+    else if (pickerCategoryLive(cat, day)) out.push(Object.assign({}, p, { group: cat.name }))
+  }
+  return out
+}
+
+// Tab names in order: the club's categories, else the admin's tab list.
+function pickerOrder(cfg) {
+  return pickerHasCategories(cfg) ? cfg.categories.map(c => c.name) : pickerTypes(cfg)
+}
+
+// Plans staff can pick today, each in its tab.
+function pickerPlans(plans, cfg, day) {
+  return pickerHasCategories(cfg) ? pickerCategorize(plans, cfg, day) : pickerFilter(plans, cfg, day)
+}
+
 // Plans staff can pick today: a plan goes when its tab, or any plan rule whose
 // text is in its name, is hidden or outside its dates.
 function pickerFilter(plans, cfg, day) {
@@ -1093,8 +1136,8 @@ function updatePlanPicker() {
   const cfg = pickerCfg
   const abcOptions = [...select.options].filter(o => o.value)
   if (onPlanScreen) reportPlanList(abcOptions.map(o => o.text.replace(/\s+/g, ' ').trim()))
-  const tabOrder = pickerTypes(cfg)
-  const plans = pickerFilter(abcOptions.map((o, i) => Object.assign(parsePlanName(o.text, tabOrder), { id: o.value, idx: i })), cfg, pickerDay())
+  const tabOrder = pickerOrder(cfg)
+  const plans = pickerPlans(abcOptions.map((o, i) => Object.assign(parsePlanName(o.text, pickerTypes(cfg)), { id: o.value, idx: i })), cfg, pickerDay())
   if (!plans.length) return
   const current = select.selectedIndex >= 0 && select.options[select.selectedIndex].value
     ? select.options[select.selectedIndex].text.trim() : ''
