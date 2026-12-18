@@ -4,6 +4,7 @@
 // whoever is picked, whichever portal login they use.
 import { useEffect, useMemo, useState } from 'react'
 import { trainingApi } from './trainingApi'
+import LinkCell from './LinkCell'
 import { addRecent, ago, filterPeople, forgetRecent, initials, loadRecent } from './who'
 
 export default function WhoIsTraining({ me, onPick, onCancel }) {
@@ -33,6 +34,10 @@ export default function WhoIsTraining({ me, onPick, onCancel }) {
       onPick(r.trainee)
     } catch (e) { setErr(e.message); setBusy('') }
   }
+  // Managers can make someone's personal link here without starting their training.
+  const canLink = !!me.can_manage
+  const linkChanged = (p) => (t) => setPeople(ps => ps.map(x => ((x.employee_id || x.trainee_id) === (p.employee_id || p.trainee_id) ? { ...x, trainee_id: t.id, has_link: t.has_link } : x)))
+  const traineeIdFor = (p) => async () => (await trainingApi.pickTrainee(club, p.employee_id)).trainee.id
   // A recent pick from this computer: no lookup needed.
   const pickRecent = (t) => { addRecent(t); onPick({ id: t.id, name: t.name, club_number: t.club_number }) }
 
@@ -44,6 +49,7 @@ export default function WhoIsTraining({ me, onPick, onCancel }) {
             <div className="tp-eyebrow">Training</div>
             <h2 className="tr-who__title">Who&rsquo;s training?</h2>
             <p className="tr-muted">Pick the person using Training now. Their scores and progress follow them, whoever&rsquo;s signed in.</p>
+            {canLink && <p className="tr-muted tr-small">Sending someone their own link instead? Press <b>Make link</b> on their row. It doesn&rsquo;t start their training here.</p>}
           </div>
           {onCancel && <button type="button" className="tp-btn" onClick={onCancel}>Back</button>}
         </div>
@@ -80,12 +86,17 @@ export default function WhoIsTraining({ me, onPick, onCancel }) {
         ) : (
           <ul className="tr-people">
             {shown.map(p => (
-              <li key={p.employee_id || p.trainee_id}>
-                <button type="button" disabled={!!busy || !p.employee_id} onClick={() => choose(p)}>
+              <li key={p.employee_id || p.trainee_id} className={canLink ? 'has-link' : undefined}>
+                <button type="button" className="tr-people__pick" disabled={!!busy || !p.employee_id} onClick={() => choose(p)}>
                   <span className="tp-av">{initials(p.name)}</span>
                   <span className="tr-people__n"><b>{p.name}</b><small>{p.position || (p.not_in_abc ? 'No longer in ABC' : 'Team member')}</small></span>
                   <small className="tr-muted">{p.last_active_at ? `Trained ${ago(p.last_active_at).toLowerCase()}` : 'New'}</small>
                 </button>
+                {canLink && (p.trainee_id || p.employee_id) && (
+                  <div className="tr-people__link">
+                    <LinkCell t={{ id: p.trainee_id, name: p.name, has_link: !!p.has_link }} onChanged={linkChanged(p)} getId={traineeIdFor(p)} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>

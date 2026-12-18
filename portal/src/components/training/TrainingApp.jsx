@@ -17,6 +17,7 @@ import WhoIsTraining from './WhoIsTraining'
 import CallStudio from './calls/CallStudio'
 import TeamPanel from './TeamPanel'
 import MissionBoard from './MissionBoard'
+import PastCall from './calls/PastCall'
 import { openPracticeWindow, practiceWindowUrl, initials, ago } from './who'
 import './training.css'
 
@@ -76,7 +77,10 @@ function Kpis({ missions, calls }) {
 }
 
 function RecentCalls({ calls, onCalls }) {
-  const done = calls.filter(c => c.status === 'graded').slice(0, 6)
+  const [all, setAll] = useState(false)
+  const [openId, setOpenId] = useState(null)
+  const graded = calls.filter(c => c.status === 'graded')
+  const done = all ? graded : graded.slice(0, 6)
   return (
     <div className="tp-card tr-list">
       <div className="tr-list__h"><b>Recent calls</b><button type="button" className="tr-link" onClick={onCalls}>Practice a call</button></div>
@@ -86,13 +90,20 @@ function RecentCalls({ calls, onCalls }) {
         <ul>
           {done.map(c => (
             <li key={c.id}>
-              <span className="tp-av">{initials(c.lead_name)}</span>
-              <span className="tr-grow"><b>{c.lead_name || 'Practice lead'}</b><small>{String(c.call_type || '').replace(/_/g, ' ')} · {c.difficulty} · {ago(c.created_at)}</small></span>
-              <span className={`tr-score tr-score--${c.score >= 80 ? 'good' : c.score >= 60 ? 'ok' : 'low'}`}>{c.score}</span>
+              <button type="button" className="tr-callrow" onClick={() => setOpenId(c.id)} title="See the full review">
+                <span className="tp-av">{initials(c.lead_name)}</span>
+                <span className="tr-grow"><b>{c.lead_name || 'Practice lead'}</b><small>{String(c.call_type || '').replace(/_/g, ' ')} · {c.difficulty} · {ago(c.created_at)}</small></span>
+                <span className={`tr-score tr-score--${c.score >= 80 ? 'good' : c.score >= 60 ? 'ok' : 'low'}`}>{c.score}</span>
+                <span className="tr-callrow__go">Review &rsaquo;</span>
+              </button>
             </li>
           ))}
         </ul>
       )}
+      {graded.length > 6 && (
+        <div className="tr-list__more"><button type="button" className="tr-link" onClick={() => setAll(a => !a)}>{all ? 'Show fewer' : `Show all ${graded.length}`}</button></div>
+      )}
+      {openId && <PastCall id={openId} onClose={() => setOpenId(null)} onPractice={() => { setOpenId(null); onCalls() }} />}
     </div>
   )
 }

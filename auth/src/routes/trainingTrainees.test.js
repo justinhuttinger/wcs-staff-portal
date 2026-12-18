@@ -112,6 +112,21 @@ test('people lists the club\'s ABC employees; other clubs are refused', async ()
   })
 })
 
+test('people shows managers who has a personal link, without starting anyone', async () => {
+  const store = fakeStore()
+  await withServer(store, async (call) => {
+    const t = await pick(call, 'e2')
+    assert.equal((await call('POST', `/trainees/${t.id}/link`)).status, 200)
+    const p = await call('GET', '/people?club=1001')
+    assert.equal(p.body.people.find(x => x.employee_id === 'e2').has_link, true)
+    assert.equal(p.body.people.find(x => x.employee_id === 'e1').has_link, false)
+    assert.equal(store.trainees.get(t.id).last_active_at, undefined)
+    // Front-desk staff don't see link status.
+    const fd = await call('GET', '/people?club=1001', { role: 'front_desk' })
+    assert.equal(fd.body.people.find(x => x.employee_id === 'e2').has_link, undefined)
+  })
+})
+
 test('picking the same person twice gives the same trainee', async () => {
   await withServer(fakeStore(), async (call) => {
     const a = await pick(call)

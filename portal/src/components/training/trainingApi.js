@@ -47,6 +47,7 @@ export const trainingApi = {
   // Practice sales calls with an AI voice lead (ElevenLabs).
   callsConfig: () => call('/calls/config'),
   calls: () => call('/calls'),
+  getCall: (id) => call(`/calls/${encodeURIComponent(id)}`),
   startCall: (body) => call('/calls/start', json('POST', body)),
   smsReply: (body) => call('/sms/reply', json('POST', body)),
   finishCall: (id, conversationId) => call(`/calls/${encodeURIComponent(id)}/finish`, json('POST', { conversation_id: conversationId })),

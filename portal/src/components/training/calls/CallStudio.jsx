@@ -37,7 +37,7 @@ function ScoreRing({ score }) {
   )
 }
 
-export function CallReview({ result, typeLabel, leadName, onAgain, onNew }) {
+export function CallReview({ result, typeLabel, leadName, onAgain, onNew, footer }) {
   const g = result.grade
   const short = result.status === 'too_short' || !g
   return (
@@ -69,8 +69,12 @@ export function CallReview({ result, typeLabel, leadName, onAgain, onNew }) {
       )}
       {result.transcript && <details className="tr-tr"><summary>Transcript</summary><pre>{result.transcript}</pre></details>}
       <div className="tr-review__foot">
-        <button type="button" className="tp-btn" onClick={onAgain}>Same lead again</button>
-        <button type="button" className="tp-btn tp-btn--red" onClick={onNew}>New lead</button>
+        {footer || (
+          <>
+            <button type="button" className="tp-btn" onClick={onAgain}>Same lead again</button>
+            <button type="button" className="tp-btn tp-btn--red" onClick={onNew}>New lead</button>
+          </>
+        )}
       </div>
     </div>
   )

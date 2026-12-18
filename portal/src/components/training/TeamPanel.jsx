@@ -4,52 +4,8 @@
 // manager is around. Making a new link turns the old one off.
 import { useCallback, useEffect, useState } from 'react'
 import { trainingApi } from './trainingApi'
-import { ago, initials, personalLinkUrl } from './who'
-
-function LinkCell({ t, onChanged }) {
-  const [url, setUrl] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [err, setErr] = useState('')
-
-  const make = async () => {
-    if (t.has_link && !window.confirm(`Make a new link for ${t.name}? Their current link will stop working.`)) return
-    setBusy(true); setErr('')
-    try {
-      const r = await trainingApi.makeLink(t.id)
-      setUrl(personalLinkUrl(r.link))
-      onChanged({ ...t, has_link: true })
-    } catch (e) { setErr(e.message) }
-    setBusy(false)
-  }
-  const off = async () => {
-    if (!window.confirm(`Turn off ${t.name}'s link? It stops working straight away.`)) return
-    setBusy(true); setErr('')
-    try { await trainingApi.linkOff(t.id); setUrl(''); onChanged({ ...t, has_link: false }) } catch (e) { setErr(e.message) }
-    setBusy(false)
-  }
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1600) } catch { /* select it by hand */ }
-  }
-
-  if (url) {
-    return (
-      <div className="tr-linkbox">
-        <input className="tp-input" readOnly value={url} onFocus={e => e.target.select()} aria-label={`${t.name}'s link`} />
-        <button type="button" className="tp-btn tp-btn--dark" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
-        <small className="tr-muted">Send it to {t.name.split(' ')[0]} only. Anyone with it can train as them. It shows once.</small>
-      </div>
-    )
-  }
-  return (
-    <div className="tr-linkacts">
-      {t.has_link && <span className="tp-chip tp-chip--green">Link on</span>}
-      <button type="button" className="tp-btn" disabled={busy} onClick={make}>{t.has_link ? 'New link' : 'Make link'}</button>
-      {t.has_link && <button type="button" className="tr-link" disabled={busy} onClick={off}>Turn off</button>}
-      {err && <small className="tr-err">{err}</small>}
-    </div>
-  )
-}
+import { ago, initials } from './who'
+import LinkCell from './LinkCell'
 
 export default function TeamPanel({ clubs, initialClub }) {
   const [club, setClub] = useState(initialClub || clubs[0]?.club_number || '')
