@@ -388,6 +388,7 @@ function TypeEditor({ type, locations, ageRules, plans, onClose, onSaved }) {
     promo_callout: type.promo_callout || '',
     promo_callout_enabled: !!type.promo_callout_enabled,
     next_month_dues: type.next_month_dues ?? null,
+    promo_display_price: type.promo_display_price ?? '',
     allow_secondary_members: !!type.allow_secondary_members,
     active: type.active ?? true,
   }))
@@ -407,15 +408,17 @@ function TypeEditor({ type, locations, ageRules, plans, onClose, onSaved }) {
     const monthly = plans.filter(p => p.active).flatMap(p => [p.monthly_amount_ach, p.monthly_amount]).map(Number).filter(n => Number.isFinite(n) && n > 0)
     return monthly.length ? Math.min(...monthly) : null
   }, [plans])
-  // Same rule as the join page: exact next-month dues, else "half"/"free" in the wording.
+  // Same rule as the join page: promo card price, then exact next-month dues,
+  // else "half"/"free" in the wording.
   const dealPrice = useMemo(() => {
     if (!isPromo || preview == null) return null
+    if (d.promo_display_price != null && d.promo_display_price !== '') return Number(d.promo_display_price)
     if (d.next_month_dues != null && d.next_month_dues !== '') return Number(d.next_month_dues)
     const text = `${d.promo_code} ${d.promo_callout} ${d.type_label}`
     if (/half/i.test(text)) return Math.round(preview * 50) / 100
     if (/free/i.test(text)) return 0
     return null
-  }, [isPromo, preview, d.next_month_dues, d.promo_code, d.promo_callout, d.type_label])
+  }, [isPromo, preview, d.promo_display_price, d.next_month_dues, d.promo_code, d.promo_callout, d.type_label])
 
   async function save() {
     setSaving(true); setError(null)
@@ -437,6 +440,7 @@ function TypeEditor({ type, locations, ageRules, plans, onClose, onSaved }) {
         promo_callout: (d.promo_callout || '').trim() || null,
         promo_callout_enabled: !!d.promo_callout_enabled && !!(d.promo_callout || '').trim(),
         next_month_dues: isPromo && d.next_month_dues != null && d.next_month_dues !== '' ? Math.max(0, Number(d.next_month_dues) || 0) : null,
+        promo_display_price: isPromo && d.promo_display_price != null && d.promo_display_price !== '' ? Math.max(0, Number(d.promo_display_price) || 0) : null,
         allow_secondary_members: !!d.allow_secondary_members,
         active: !!d.active,
       }
@@ -495,6 +499,16 @@ function TypeEditor({ type, locations, ageRules, plans, onClose, onSaved }) {
                     <label className="block"><Lbl>Ends (optional)</Lbl><input type="datetime-local" value={d.promo_ends_at} onChange={e => set('promo_ends_at', e.target.value)} className={inputCls} /></label>
                   </div>
                   {d.promo_code && <p className="text-[11px] text-text-muted">Add <span className="font-mono text-text-primary">?promo={d.promo_code}</span> to the club's join page link to show this card.</p>}
+
+                  <div className="rounded-lg border border-border bg-bg px-3 py-2.5">
+                    <div className="max-w-[200px]">
+                      <TextInput label="Promo price on card ($)" type="number" value={d.promo_display_price} onChange={v => set('promo_display_price', v)} placeholder="0.27" hint="Optional" />
+                    </div>
+                    <p className="text-[11px] text-text-muted mt-1">
+                      Shows the regular monthly price crossed out, then this price. Under $1 shows as cents (0.27 = 27¢).
+                      Display only: the ABC plan has to charge this amount itself. Leave blank to use the wording ("half" or "free").
+                    </p>
+                  </div>
 
                   <div className="rounded-lg border border-border bg-bg px-3 py-2.5">
                     <Toggle checked={d.next_month_dues != null} onChange={on => set('next_month_dues', on ? '0' : null)} label="Set their next month's dues in ABC" />
