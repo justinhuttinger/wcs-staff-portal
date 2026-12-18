@@ -5,7 +5,7 @@
 // HR > (pick a person) > Compensation package starts from one of these. Each
 // line item is the company's standard term for that position:
 //
-//   locked   : true  -> shown as fixed; a manager clicks "Unlock" to change it
+//   locked   : true  -> shown as fixed; a manager clicks "Edit" to change it
 //                       for this one person.
 //   included : true  -> on the package by default. false = "not applied": the
 //                       line is there, ready to switch on, but off to start.
@@ -110,15 +110,15 @@ const TEMPLATES = [
         details: 'Paid for consults, floor shifts, meetings and trainings: any time not spent in a paid session.',
         locked: true,
       }),
-      { key: 'session_rate', label: '1-on-1 session (60 min)', type: 'flat', amount: null, unit: 'session delivered', details: 'Paid each pay period for every 60-minute session completed in that pay period.', locked: false, included: false },
-      { key: 'session_30_rate', label: '1-on-1 session (30 min)', type: 'flat', amount: null, unit: '30-minute session delivered', details: 'Paid each pay period for every 30-minute session completed in that pay period.', locked: false, included: false },
-      { key: 'partner_rate', label: 'Partner training', type: 'flat', amount: null, unit: 'partner session delivered', details: 'Paid each pay period for every partner session (two clients) completed in that pay period. Per session, not per client.', locked: false, included: false },
-      { key: 'small_group_rate', label: 'Small group training', type: 'flat', amount: null, unit: 'small group session delivered', details: 'Paid each pay period for every small group session completed in that pay period. Per session, not per client.', locked: false, included: false },
+      { key: 'session_rate', label: '1-on-1 session (60 min)', type: 'flat', amount: null, unit: 'session serviced', details: 'Paid each pay period for every 60-minute session serviced in that pay period.', locked: false, included: false },
+      { key: 'session_30_rate', label: '1-on-1 session (30 min)', type: 'flat', amount: null, unit: '30-minute session serviced', details: 'Paid each pay period for every 30-minute session serviced in that pay period.', locked: false, included: false },
+      { key: 'partner_rate', label: 'Partner training', type: 'flat', amount: null, unit: 'partner session serviced', details: 'Paid each pay period for every partner session (two clients) serviced in that pay period. Per session, not per client.', locked: false, included: false },
+      { key: 'small_group_rate', label: 'Small group training', type: 'flat', amount: null, unit: 'small group session serviced', details: 'Paid each pay period for every small group session serviced in that pay period. Per session, not per client.', locked: false, included: false },
       {
         key: 'session_scale', label: 'Session sliding scale', type: 'tiered', amount: null,
-        unit: 'session', period: 'pay period',
+        unit: 'session serviced', period: 'pay period',
         tiers: [{ from: 1, rate: null }, { from: 10, rate: null }, { from: 20, rate: null }],
-        details: 'The rate for the highest tier you reach in a pay period applies to every session you completed in that pay period.',
+        details: 'The rate for the highest tier you reach in a pay period applies to every session you serviced in that pay period.',
         locked: false, included: false,
       },
       commission.ptSales(false),

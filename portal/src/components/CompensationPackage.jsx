@@ -15,7 +15,7 @@ import SignaturePad from './SignaturePad'
 //
 // 1. Pick the position type (front desk, standard, PT, manager, Group X).
 // 2. The template's standard terms load as line items. Each is locked to the
-//    standard until the manager clicks Unlock, and each (except base pay) can
+//    standard until the manager clicks Edit, and each (except base pay) can
 //    be switched off to leave it off this person's package.
 //    Hourly wages start at the Oregon minimum wage for the club and effective
 //    date, and warn (but allow) going below it.
@@ -227,6 +227,12 @@ export function PackageDocument({ html }) {
 // Sliding scale editor: "from N sessions, $X each". The rate of the highest
 // tier reached applies to every session in the period.
 // ---------------------------------------------------------------------------
+function pluralUnit(unit) {
+  const [first, ...rest] = String(unit).split(' ')
+  const plural = /(s|x|ch|sh)$/i.test(first) ? `${first}es` : `${first}s`
+  return [plural, ...rest].join(' ')
+}
+
 function TierEditor({ item, onChange }) {
   const tiers = item.tiers || []
   const setTier = (i, patch) => onChange({ tiers: tiers.map((t, n) => (n === i ? { ...t, ...patch } : t)) })
@@ -239,7 +245,7 @@ function TierEditor({ item, onChange }) {
     <div className="space-y-2">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <label className="block"><span className="text-[11px] font-semibold text-text-muted">Counted per</span>
-          <input className={INPUT + ' mt-1'} value={item.unit || ''} onChange={e => onChange({ unit: e.target.value })} placeholder="session" /></label>
+          <input className={INPUT + ' mt-1'} value={item.unit || ''} onChange={e => onChange({ unit: e.target.value })} placeholder="session serviced" /></label>
         <label className="block"><span className="text-[11px] font-semibold text-text-muted">Over each</span>
           <select className={INPUT + ' mt-1'} value={item.period || 'pay period'} onChange={e => onChange({ period: e.target.value })}>
             {['pay period', 'week', 'month', 'quarter'].map(p => <option key={p} value={p}>{p}</option>)}
@@ -247,7 +253,7 @@ function TierEditor({ item, onChange }) {
       </div>
       <div className="rounded-lg border border-border overflow-hidden">
         <div className="grid grid-cols-[1fr_1fr_2.25rem] gap-2 px-3 py-1.5 bg-bg text-[11px] font-semibold text-text-muted uppercase tracking-wider">
-          <span>From ({unit}s in the {item.period || 'pay period'})</span><span>Pays (each)</span><span />
+          <span>From ({pluralUnit(unit)} in the {item.period || 'pay period'})</span><span>Pays (each)</span><span />
         </div>
         {tiers.map((t, i) => {
           const next = tiers[i + 1]
@@ -258,7 +264,7 @@ function TierEditor({ item, onChange }) {
                 <input className={INPUT} inputMode="numeric" value={t.from ?? ''} onChange={e => setTier(i, { from: e.target.value.replace(/\D/g, '') })} aria-label={`Tier ${i + 1} starts at`} />
                 <span className="text-xs text-text-muted whitespace-nowrap">{range}</span>
               </div>
-              <input className={INPUT} inputMode="decimal" value={t.rate ?? ''} onChange={e => setTier(i, { rate: e.target.value })} placeholder="$ per session" aria-label={`Tier ${i + 1} rate`} />
+              <input className={INPUT} inputMode="decimal" value={t.rate ?? ''} onChange={e => setTier(i, { rate: e.target.value })} placeholder="$ per session serviced" aria-label={`Tier ${i + 1} rate`} />
               <button type="button" onClick={() => onChange({ tiers: tiers.filter((_, n) => n !== i) })} disabled={tiers.length <= 1}
                 className="p-1.5 rounded-md text-text-muted hover:text-red-600 hover:bg-bg disabled:opacity-30" aria-label={`Remove tier ${i + 1}`}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18 18 6M6 6l12 12" /></svg>
@@ -274,7 +280,7 @@ function TierEditor({ item, onChange }) {
 
 function TierSummary({ item }) {
   const tiers = (item.tiers || []).filter(t => toNum(t.rate) != null)
-  if (!tiers.length) return <p className="text-xs text-text-muted">No tier rates set yet. Unlock to fill them in.</p>
+  if (!tiers.length) return <p className="text-xs text-text-muted">No tier rates set yet. Click Edit to fill them in.</p>
   return (
     <p className="text-xs text-text-primary">
       {tiers.map((t, i) => {
@@ -282,7 +288,7 @@ function TierSummary({ item }) {
         const range = next ? `${t.from}–${Number(next.from) - 1}` : `${t.from}+`
         return <span key={i} className="inline-block mr-3"><b>{range}</b>: {usd(toNum(t.rate), 2)} each</span>
       })}
-      <span className="text-text-muted">per {item.unit || 'session'}, by {item.period || 'pay period'}</span>
+      <span className="text-text-muted">per {item.unit || 'session'}, counted each {item.period || 'pay period'}</span>
     </p>
   )
 }
@@ -323,11 +329,13 @@ function LineItem({ item, minWage, onChange, onRemove }) {
         <div className={`flex-1 min-w-0 ${item.included ? '' : 'opacity-60'}`}>
           {editing ? (
             <div className="space-y-2">
-              <div className="grid grid-cols-1 sm:grid-cols-[1fr_9rem] gap-2">
+              <div className={`grid grid-cols-1 gap-2 ${item.custom ? 'sm:grid-cols-[1fr_9rem]' : ''}`}>
                 <input className={INPUT} value={item.label} onChange={e => set({ label: e.target.value })} placeholder="Line item name" aria-label="Line item name" />
-                <select className={INPUT} value={item.type} onChange={e => changeType(e.target.value)} aria-label="Pay type" disabled={!item.custom}>
-                  {Object.entries(TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                </select>
+                {item.custom && (
+                  <select className={INPUT} value={item.type} onChange={e => changeType(e.target.value)} aria-label="Pay type">
+                    {Object.entries(TYPE_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                )}
               </div>
               {item.type === 'tiered' ? (
                 <TierEditor item={item} onChange={set} />
@@ -336,7 +344,7 @@ function LineItem({ item, minWage, onChange, onRemove }) {
                   <input className={INPUT + (belowMin ? ' !border-amber-500' : '')} inputMode="decimal" value={item.amount ?? ''} onChange={e => set({ amount: e.target.value })} placeholder={amountLabel} aria-label={amountLabel} />
                   {(item.type === 'flat' || item.type === 'percent') && (
                     <input className={INPUT} value={item.unit || ''} onChange={e => set({ unit: e.target.value })}
-                      placeholder={item.type === 'flat' ? 'per… (e.g. session delivered)' : 'of… (e.g. package value)'} aria-label="Unit" />
+                      placeholder={item.type === 'flat' ? 'per… (e.g. session serviced)' : 'of… (e.g. package value)'} aria-label="Unit" />
                   )}
                 </div>
               )}
@@ -375,15 +383,15 @@ function LineItem({ item, minWage, onChange, onRemove }) {
               type="button"
               onClick={() => onChange({ ...item, locked: !item.locked })}
               className={`flex items-center gap-1 px-2 py-1 rounded-md text-xs font-semibold ${unlocked ? 'text-amber-700 bg-amber-50' : 'text-text-muted hover:bg-bg'}`}
-              title={unlocked ? 'Lock this line' : 'Unlock to edit this line for this person'}
+              title={unlocked ? 'Save this line' : 'Edit this line for this person'}
               aria-pressed={unlocked}
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-3.5 h-3.5" aria-hidden="true">
                 {unlocked
-                  ? <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 1 1 9 0v3.75M3.75 21.75h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H3.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />
-                  : <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" />}
+                  ? <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                  : <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Z" />}
               </svg>
-              {unlocked ? 'Lock' : 'Unlock'}
+              {unlocked ? 'Save' : 'Edit'}
             </button>
           )}
         </div>
@@ -673,7 +681,7 @@ export default function CompensationPackageBuilder({ worker, user, locationSlug,
         <div className="flex items-end justify-between gap-3">
           <div>
             <p className={LABEL}>Pay &amp; commission</p>
-            <p className="text-xs text-text-muted">Tick a line to apply it, untick to leave it off. Locked lines are the standard; unlock one to change it for this person.</p>
+            <p className="text-xs text-text-muted">Tick a line to apply it, untick to leave it off. Lines show the standard terms; click Edit to change one for this person, then Save.</p>
           </div>
           <button type="button" className={BTN} onClick={addItem}>+ Add line</button>
         </div>

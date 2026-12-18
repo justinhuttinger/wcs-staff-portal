@@ -172,13 +172,20 @@ function formatAmount(item) {
 }
 
 /** Sliding-scale rows for print: [{ range: '10-19 sessions', rate: '$28.00' }]. */
+/** "session serviced" -> "sessions serviced"; "class" -> "classes". */
+function pluralUnit(unit) {
+  const [first, ...rest] = String(unit).split(' ')
+  const plural = /(s|x|ch|sh)$/i.test(first) ? `${first}es` : `${first}s`
+  return [plural, ...rest].join(' ')
+}
+
 function tierRows(item) {
   const tiers = (item.tiers || []).filter(t => t.rate != null)
-  const unit = item.unit || 'session'
+  const unit = pluralUnit(item.unit || 'session')
   return tiers.map((t, i) => {
     const next = tiers[i + 1]
     const range = next ? (next.from - 1 > t.from ? `${t.from}-${next.from - 1}` : `${t.from}`) : `${t.from}+`
-    return { range: `${range} ${unit}s`, rate: `${usd(t.rate, 2)} each` }
+    return { range: `${range} ${unit}`, rate: `${usd(t.rate, 2)} each` }
   })
 }
 
@@ -282,7 +289,7 @@ function buildPackageHTML(pkg, { logoUrl } = {}) {
   const rows = included.map(i => {
     if (i.type === 'tiered') {
       const scale = tierRows(i).map(t => `<tr><td>${e(t.range)}</td><td>${e(t.rate)}</td></tr>`).join('')
-      return `<tr><td class="what">${e(i.label)}</td><td class="rate"><span class="fig">Scale</span><span class="per">per ${e(i.unit || 'session')}, by ${e(i.period || 'pay period')}</span></td><td class="det"><table class="tiers"><tbody>${scale}</tbody></table>${i.details ? `<p>${e(i.details)}</p>` : ''}</td></tr>`
+      return `<tr><td class="what">${e(i.label)}</td><td class="rate"><span class="fig">Scale</span><span class="per">per ${e(i.unit || 'session')}, counted each ${e(i.period || 'pay period')}</span></td><td class="det"><table class="tiers"><tbody>${scale}</tbody></table>${i.details ? `<p>${e(i.details)}</p>` : ''}</td></tr>`
     }
     const r = rateParts(i)
     return `<tr><td class="what">${e(i.label)}</td><td class="rate">${
@@ -333,5 +340,6 @@ function isEmail(v) {
 }
 
 module.exports = {
+  pluralUnit,
   normalizePackage, buildPackageHTML, formatAmount, tierRows, packageFileName, escapeHtml, isEmail,
 }

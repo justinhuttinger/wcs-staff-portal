@@ -113,7 +113,7 @@ test('sliding scale: complete, ascending tiers when switched on', () => {
   scale.tiers = [{ from: 1, rate: 25 }, { from: 10, rate: 28 }, { from: 20, rate: '30' }]
   const saved = item(normalizePackage(baseInput({ role_type: 'personal_trainer', items })).value.items, 'session_scale')
   assert.deepEqual(saved.tiers, [{ from: 1, rate: 25 }, { from: 10, rate: 28 }, { from: 20, rate: 30 }])
-  assert.deepEqual(tierRows(saved).map(r => r.range), ['1-9 sessions', '10-19 sessions', '20+ sessions'])
+  assert.deepEqual(tierRows(saved).map(r => r.range), ['1-9 sessions serviced', '10-19 sessions serviced', '20+ sessions serviced'])
 })
 
 test('custom lines are kept and flagged', () => {
@@ -156,7 +156,7 @@ test('the PDF HTML prints only switched-on lines, the scale, and escapes user te
   assert.ok(html.includes('Eve &lt;script&gt;'))
   assert.ok(html.includes('Big &lt;b&gt;bonus'))
   assert.ok(!html.includes('Partner training'))
-  assert.ok(html.includes('10+ sessions'))
+  assert.ok(html.includes('10+ sessions serviced'))
   assert.ok(html.includes('$28.00 each'))
   assert.ok(html.includes('Salem'))
 })
