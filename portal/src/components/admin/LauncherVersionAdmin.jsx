@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { api } from '../../lib/api'
+import WcsAbcInstalls from './WcsAbcInstalls'
 
 const CURRENT_RELEASE_DEFAULT = ''
 
@@ -27,6 +28,7 @@ export default function LauncherVersionAdmin() {
     <div className="space-y-8">
       <VersionPin kind="launcher" />
       <VersionPin kind="abc" />
+      <WcsAbcInstalls />
     </div>
   )
 }

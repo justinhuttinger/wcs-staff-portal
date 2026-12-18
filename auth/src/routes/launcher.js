@@ -18,6 +18,8 @@ const { Router } = require('express')
 const { supabaseAdmin } = require('../services/supabase')
 const authenticate = require('../middleware/auth')
 const { requireRole } = require('../middleware/role')
+const { clubByNumber } = require('../config/clubs')
+const { CONFIG_KEY: PICKER_KEY, normalizePickerConfig, parseStored } = require('../lib/abcPlanPickerConfig')
 
 const router = Router()
 
@@ -132,10 +134,157 @@ router.get('/abc-version', async (req, res) => {
   }
 })
 
+// --- WCS ABC (open, optional launcher key) -----------------------------------
+
+function launcherKeyOk(req, res) {
+  const requiredKey = process.env.LAUNCHER_KEY
+  if (requiredKey && req.get('x-launcher-key') !== requiredKey) {
+    res.status(401).json({ error: 'Bad launcher key' })
+    return false
+  }
+  return true
+}
+
+// POST /abc-heartbeat — WCS ABC's version check-in (abc-heartbeat.js).
+router.post('/abc-heartbeat', async (req, res) => {
+  try {
+    if (!launcherKeyOk(req, res)) return
+    const installId = str(req.body.install_id, 100)
+    if (!installId) return res.status(400).json({ error: 'install_id required' })
+    const { error } = await supabaseAdmin.from('wcs_abc_installs').upsert({
+      install_id: installId,
+      hostname: str(req.body.hostname, 200),
+      location: str(req.body.location, 100),
+      app_version: str(req.body.app_version, 50),
+      last_seen_at: new Date().toISOString(),
+    }, { onConflict: 'install_id' })
+    if (error) throw error
+    res.json({ ok: true })
+  } catch (err) {
+    console.error('[Launcher] abc-heartbeat error:', err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// GET /abc-plan-picker — the plan picker settings (null = built-in rules).
+router.get('/abc-plan-picker', async (req, res) => {
+  try {
+    if (!launcherKeyOk(req, res)) return
+    res.json({ config: await loadPickerConfig() })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// POST /abc-plan-list — the plan names WCS ABC saw at a club, for the preview.
+router.post('/abc-plan-list', async (req, res) => {
+  try {
+    if (!launcherKeyOk(req, res)) return
+    const club = clubByNumber(String(req.body.club || ''))
+    if (!club) return res.status(400).json({ error: 'Unknown club' })
+    const names = (Array.isArray(req.body.names) ? req.body.names : [])
+      .map(n => str(n, 200)).filter(Boolean).slice(0, 500)
+    if (!names.length) return res.status(400).json({ error: 'names required' })
+    const { error } = await supabaseAdmin.from('abc_club_plan_lists').upsert({
+      club_number: club.clubNumber, names, seen_at: new Date().toISOString(),
+    }, { onConflict: 'club_number' })
+    if (error) throw error
+    res.json({ ok: true })
+  } catch (err) {
+    console.error('[Launcher] abc-plan-list error:', err.message)
+    res.status(500).json({ error: err.message })
+  }
+})
+
+async function loadPickerConfig() {
+  const { data, error } = await supabaseAdmin
+    .from('app_config').select('value').eq('key', PICKER_KEY).maybeSingle()
+  if (error) throw error
+  return parseStored(data?.value)
+}
+
+// The newest WCS ABC on the update feed (the abc.yml electron-updater reads).
+// Cached 5 minutes; null if the feed can't be read.
+const ABC_FEED_URL = 'https://downloads.westcoaststrength.com/abc/abc.yml'
+let latestAbc = { version: null, at: 0 }
+async function latestAbcVersion() {
+  if (Date.now() - latestAbc.at < 5 * 60 * 1000) return latestAbc.version
+  let version = null
+  try {
+    const ctl = new AbortController()
+    const timer = setTimeout(() => ctl.abort(), 5000)
+    try {
+      const r = await fetch(ABC_FEED_URL, { signal: ctl.signal })
+      if (r.ok) version = (/^version:\s*['"]?([\d.]+)/m.exec(await r.text()) || [])[1] || null
+    } finally { clearTimeout(timer) }
+  } catch {}
+  latestAbc = { version, at: Date.now() }
+  return version
+}
+
 // --- Admin -------------------------------------------------------------------
 
 router.use(authenticate)
 router.use(requireRole('admin'))
+
+// --- WCS ABC admin ------------------------------------------------------------
+
+// GET /abc-installs — every WCS ABC that has checked in, plus the newest
+// release on the update feed.
+router.get('/abc-installs', async (req, res) => {
+  try {
+    const [{ data, error }, latest] = await Promise.all([
+      supabaseAdmin.from('wcs_abc_installs').select('*').order('last_seen_at', { ascending: false }).limit(2000),
+      latestAbcVersion(),
+    ])
+    if (error) throw error
+    res.json({ installs: data || [], latest_version: latest })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// DELETE /abc-installs/:installId — drop a retired PC from the count.
+router.delete('/abc-installs/:installId', async (req, res) => {
+  try {
+    const { error } = await supabaseAdmin.from('wcs_abc_installs').delete().eq('install_id', req.params.installId)
+    if (error) throw error
+    res.json({ success: true })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// GET /abc-plan-picker/settings — the settings and each club's plan list.
+router.get('/abc-plan-picker/settings', async (req, res) => {
+  try {
+    const [config, lists] = await Promise.all([
+      loadPickerConfig(),
+      supabaseAdmin.from('abc_club_plan_lists').select('club_number, names, seen_at'),
+    ])
+    if (lists.error) throw lists.error
+    res.json({ config, plan_lists: lists.data || [] })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+// PUT /abc-plan-picker/settings — body { config }. Every WCS ABC picks it up
+// within 5 minutes (sooner on its next restart).
+router.put('/abc-plan-picker/settings', async (req, res) => {
+  try {
+    const { config, errors } = normalizePickerConfig(req.body && req.body.config)
+    if (errors.length) return res.status(400).json({ error: errors.join('\n'), errors })
+    const { error } = await supabaseAdmin.from('app_config').upsert(
+      { key: PICKER_KEY, value: JSON.stringify(config), updated_at: new Date().toISOString() },
+      { onConflict: 'key' },
+    )
+    if (error) throw error
+    res.json({ config })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
 
 // GET /installs — every known machine, newest check-in first.
 router.get('/installs', async (req, res) => {
