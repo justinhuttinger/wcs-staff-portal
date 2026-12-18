@@ -1,8 +1,8 @@
 // WCS ABC: plan picker settings and plan list.
 //
-// Settings (Admin > WCS ABC Plan Picker in the portal: tab order and names,
-// hidden plans, start and end dates) come from the open
-// GET /launcher/abc-plan-picker, so changing them needs no WCS ABC release.
+// Settings (Admin > WCS ABC Plans in the portal: tab order and names, hidden
+// plans, start and end dates, for all clubs or one club) come from the open
+// GET /launcher/abc-plan-picker?club=, so changing them needs no WCS ABC release.
 // The last good copy is kept in the data dir: a PC that can't reach the API
 // keeps applying the same rules (an ended promo stays hidden) and doesn't fall
 // back to showing everything.
@@ -55,7 +55,7 @@ function setup(log = () => {}) {
   // (the picker's built-in rules).
   ipcMain.handle('abc-plan-picker:get', async () => {
     try {
-      const res = await fetchWithTimeout(`${API_URL}/launcher/abc-plan-picker`, { headers: headers(false) })
+      const res = await fetchWithTimeout(`${API_URL}/launcher/abc-plan-picker?club=${encodeURIComponent(clubNumber())}`, { headers: headers(false) })
       if (res.ok) {
         const body = await res.json()
         const config = (body && body.config) || null

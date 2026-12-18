@@ -4,7 +4,8 @@
 // launcher/src/abc-scraper.js (pickerFilter and friends).
 //
 // { tabs:  [{ name, label, hidden, start, end }],   // array order = tab order
-//   plans: [{ match, hidden, start, end }] }
+//   plans: [{ match, hidden, start, end }],
+//   clubs: { [clubNumber]: { tabs, plans } } }        // clubs with their own
 // Dates are YYYY-MM-DD: shown from `start`, gone from `end` (the "remove on" day).
 
 const CONFIG_KEY = 'abc_plan_picker'
@@ -32,17 +33,14 @@ function dateWindow(rule, out, errors, where) {
   return out
 }
 
-// Returns { config, errors }. config is clean (trimmed, no blank rules, no
-// duplicate tab names); errors lists what the admin must fix before saving.
-function normalizePickerConfig(input) {
-  const errors = []
-  const src = input && typeof input === 'object' ? input : {}
+// One set of settings (all clubs, or one club's own): { tabs, plans }.
+function normalizeSet(src, errors, prefix) {
   const tabs = []
   const seen = new Set()
   for (const t of (Array.isArray(src.tabs) ? src.tabs : []).slice(0, MAX_RULES)) {
     const name = text(t && t.name, 80)
     if (!name) continue
-    const where = `Tab "${name}"`
+    const where = `${prefix}tab "${name}"`
     if (name.toLowerCase() === 'other') { errors.push(`${where}: "Other" is always last and can't be set`); continue }
     if (seen.has(name.toLowerCase())) { errors.push(`${where} is listed twice`); continue }
     seen.add(name.toLowerCase())
@@ -52,12 +50,39 @@ function normalizePickerConfig(input) {
   for (const p of (Array.isArray(src.plans) ? src.plans : []).slice(0, MAX_RULES)) {
     const match = text(p && p.match, 200)
     if (!match) continue
-    const where = `Plan rule "${match}"`
+    const where = `${prefix}plan rule "${match}"`
     const rule = dateWindow(p, { match }, errors, where)
     if (!rule.hidden && !rule.start && !rule.end) errors.push(`${where}: set a start or remove date, or hide it`)
     plans.push(rule)
   }
-  return { config: { tabs, plans }, errors }
+  return { tabs, plans }
+}
+
+// Returns { config, errors }. config is clean (trimmed, no blank rules, no
+// duplicate tab names); errors lists what the admin must fix before saving.
+// config.clubs: { [clubNumber]: { tabs, plans } } for clubs with their own
+// settings; every other club uses the top-level tabs and plans.
+// clubName(number) labels a club in error messages.
+function normalizePickerConfig(input, clubName = (n) => n) {
+  const errors = []
+  const src = input && typeof input === 'object' ? input : {}
+  const config = normalizeSet(src, errors, 'All clubs: ')
+  const clubs = {}
+  const srcClubs = src.clubs && typeof src.clubs === 'object' ? src.clubs : {}
+  for (const [num, set] of Object.entries(srcClubs).slice(0, 100)) {
+    if (!/^\d{1,10}$/.test(num) || !set || typeof set !== 'object') continue
+    clubs[num] = normalizeSet(set, errors, `${clubName(num)}: `)
+  }
+  config.clubs = clubs
+  return { config, errors }
+}
+
+// The settings one club's WCS ABC applies: its own if it has them.
+function resolveForClub(config, club) {
+  if (!config) return null
+  const own = club && config.clubs && config.clubs[String(club)]
+  const set = own || config
+  return { tabs: set.tabs || [], plans: set.plans || [] }
 }
 
 function parseStored(value) {
@@ -70,4 +95,4 @@ function parseStored(value) {
   }
 }
 
-module.exports = { CONFIG_KEY, normalizePickerConfig, parseStored }
+module.exports = { CONFIG_KEY, normalizePickerConfig, parseStored, resolveForClub }
