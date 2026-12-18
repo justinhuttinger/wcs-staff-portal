@@ -17,7 +17,8 @@ const { SHARE_TOKEN_BYTES, apiOrigin, buildShareUrl } = require('../lib/ticketSh
 const ticketNotify = require('../services/ticketNotify')
 const { resolveRequestForTicket } = require('../services/saveTicketSync')
 const { getWorkers, createWorker, addWorkerCommunication, uploadWorkerDocument, hiringDocumentCategory } = require('../services/paychex')
-const { filesForPaychex } = require('../services/paychexFiles')
+const { filesForPaychex, isZip } = require('../services/paychexFiles')
+const { combineZipToPdf, combinedName, combineNote } = require('../services/zipToPdf')
 const { getPaychexBySlug } = require('../config/paychexLocations')
 const memoryCache = require('../services/memoryCache')
 const {
@@ -841,6 +842,41 @@ router.post('/:id/comments', async (req, res) => {
   }
 })
 
+// Make the combined PDF for a zip attachment and store it as its own
+// attachment beside the zip (same ticket, same comment). Returns the new row,
+// or the existing one if this zip was already combined.
+async function combineZipAttachment(zipRow, buffer, staffId) {
+  const { data: existing } = await supabaseAdmin.from('ticket_attachments')
+    .select('*').eq('source_attachment_id', zipRow.id).maybeSingle()
+  if (existing) return existing
+
+  if (!buffer) {
+    const { data: blob, error } = await supabaseAdmin.storage.from(BUCKET).download(zipRow.storage_path)
+    if (error) throw error
+    buffer = Buffer.from(await blob.arrayBuffer())
+  }
+  const result = await combineZipToPdf(buffer)
+  const name = combinedName(zipRow.file_name).slice(0, 200)
+  const rand = Math.random().toString(36).slice(2, 8)
+  const storagePath = `${zipRow.ticket_id}/${Date.now()}-${rand}-${name}`
+  const { error: upErr } = await supabaseAdmin.storage.from(BUCKET)
+    .upload(storagePath, result.pdf, { contentType: 'application/pdf', upsert: false })
+  if (upErr) throw upErr
+  const { data, error } = await supabaseAdmin.from('ticket_attachments').insert({
+    ticket_id: zipRow.ticket_id,
+    comment_id: zipRow.comment_id || null,
+    storage_path: storagePath,
+    file_name: name,
+    content_type: 'application/pdf',
+    size_bytes: result.pdf.length,
+    uploaded_by: staffId,
+    source_attachment_id: zipRow.id,
+    combine_note: combineNote(result),
+  }).select().single()
+  if (error) throw error
+  return data
+}
+
 // POST /ticketing/:id/attachments — upload a file. The submitter may attach to
 // their own ticket (covers file fields on submit); handlers may attach to any
 // ticket they handle. Optional field_id / comment_id tag the file.
@@ -873,10 +909,51 @@ router.post('/:id/attachments', uploadSingle, async (req, res) => {
     }).select().single()
     if (error) throw error
     const url = await signAttachment(storagePath)
-    res.status(201).json({ attachment: publicAttachment(req, data, { url, uploader_name: req.staff.display_name || 'You' }) })
+
+    // A zip also gets one combined PDF of what's inside, so nobody has to
+    // download and unpack it. If that fails the zip is still saved.
+    let combined = null
+    let combineError = null
+    if (isZip(safeName)) {
+      try {
+        const row = await combineZipAttachment(data, req.file.buffer, req.staff.id)
+        combined = publicAttachment(req, row, { url: await signAttachment(row.storage_path), uploader_name: req.staff.display_name || 'You' })
+      } catch (err) {
+        console.error('[Ticketing] zip combine failed:', err.message)
+        combineError = err.message
+      }
+    }
+
+    res.status(201).json({
+      attachment: publicAttachment(req, data, { url, uploader_name: req.staff.display_name || 'You' }),
+      combined,
+      combine_error: combineError,
+    })
   } catch (err) {
     console.error('[Ticketing] upload attachment failed:', err.message)
     res.status(500).json({ error: 'Failed to upload file' })
+  }
+})
+
+// POST /ticketing/attachments/:id/combine — make the combined PDF for a zip
+// uploaded before this existed (or retry one that failed). Same people who
+// may attach to the ticket.
+router.post('/attachments/:id/combine', async (req, res) => {
+  try {
+    const { data: att } = await supabaseAdmin.from('ticket_attachments').select('*').eq('id', req.params.id).maybeSingle()
+    if (!att) return res.status(404).json({ error: 'Attachment not found' })
+    if (!isZip(att.file_name)) return res.status(400).json({ error: 'Only a zip can be combined' })
+    const { data: ticket } = await supabaseAdmin.from('tickets').select('*').eq('id', att.ticket_id).maybeSingle()
+    if (!ticket) return res.status(404).json({ error: 'Ticket not found' })
+    const type = await getType(ticket.type_id)
+    if (!canHandleType(req.staff, type) && ticket.submitter_id !== req.staff.id) {
+      return res.status(403).json({ error: 'Not allowed on this ticket' })
+    }
+    const row = await combineZipAttachment(att, null, req.staff.id)
+    res.status(201).json({ attachment: publicAttachment(req, row, { url: await signAttachment(row.storage_path) }) })
+  } catch (err) {
+    console.error('[Ticketing] combine failed:', err.message)
+    res.status(422).json({ error: err.message || 'Could not combine the zip' })
   }
 })
 

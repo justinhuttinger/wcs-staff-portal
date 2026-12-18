@@ -63,9 +63,11 @@ export default function NewHirePaychexCard({ ticket, type, attachments = [], onS
     ? { paychex_worker_id: ticket.paychex_worker_id, paychex_pushed_at: ticket.paychex_pushed_at }
     : null)
 
-  // Every file on the ticket Paychex can take starts ticked.
+  // Every file on the ticket Paychex can take starts ticked, except a zip
+  // that already has its combined PDF: the one PDF goes instead.
+  const combinedZips = new Set(attachments.map(a => a.source_attachment_id).filter(Boolean))
   const [picked, setPicked] = useState(() => Object.fromEntries(
-    attachments.filter(a => !a.paychex_document_id && paychexCanTake(a)).map(a => [a.id, true])))
+    attachments.filter(a => !a.paychex_document_id && paychexCanTake(a) && !combinedZips.has(a.id)).map(a => [a.id, true])))
   const [results, setResults] = useState({})
   const toggle = id => setPicked(p => ({ ...p, [id]: !p[id] }))
   const pickedIds = attachments

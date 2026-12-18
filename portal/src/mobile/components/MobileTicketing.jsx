@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react'
 import MobileHeader from './MobileHeader'
 import MobileLoading from './MobileLoading'
 import { ticketing, googleChat } from '../../lib/api'
+import ZipCombine from '../../components/admin/ticketing/ZipCombine'
 import { connectGoogleChat } from '../../lib/googleChatConnect'
 import DynamicFields, { DynamicAnswers } from '../../components/admin/ticketing/DynamicFields'
 import { STATUSES, STATUS_BY_KEY, fmtDate, fmtBytes, buildSubmission, summarizeErrors, findMissingRequired } from '../../components/admin/ticketing/shared'
@@ -174,7 +175,7 @@ function Detail({ id, onBack }) {
         <DynamicAnswers schema={type?.schema || []} data={ticket.data || {}} />
         {submitAtt.length > 0 && (
           <ul className="mt-3 space-y-1.5">
-            {submitAtt.map(a => <AttRow key={a.id} att={a} canShare={can_handle} />)}
+            {submitAtt.map(a => <AttRow key={a.id} att={a} canShare={can_handle} attachments={attachments} canCombine={can_handle || is_submitter} onChanged={load} />)}
           </ul>
         )}
       </div>
@@ -218,7 +219,7 @@ function Detail({ id, onBack }) {
   )
 }
 
-function AttRow({ att, canShare = false }) {
+function AttRow({ att, canShare = false, attachments = [], canCombine = false, onChanged }) {
   // Same public-link control as the desktop detail view: mint once, paste
   // anywhere, revoke when done. See TicketDetail's AttachmentRow.
   const [shareUrl, setShareUrl] = useState(att.share_url || null)
@@ -260,6 +261,7 @@ function AttRow({ att, canShare = false }) {
           </button>
         )}
       </div>
+      <ZipCombine att={att} attachments={attachments} canCombine={canCombine} onDone={onChanged} />
       {shareUrl && (
         <div className="mt-1 flex items-center gap-2">
           <code className="flex-1 min-w-0 truncate text-[11px] text-text-muted bg-bg/60 border border-border rounded px-2 py-1">{shareUrl}</code>
