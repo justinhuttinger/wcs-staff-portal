@@ -24,7 +24,12 @@ test('reads the hire from the ticket answers by label', () => {
   const f = packetFieldsFromTicket(SCHEMA, {
     f_0uruhjzo: ' Jordan ', f_6x14z32h: 'Sample', f_1mcr1kjp: 'Keizer', f_sn1o5zzl: 'Front Desk',
   })
-  assert.deepStrictEqual(f, { firstName: 'Jordan', lastName: 'Sample', club: 'Keizer', position: 'Front Desk', startDate: '' })
+  assert.deepStrictEqual(f, { firstName: 'Jordan', lastName: 'Sample', club: 'Keizer', position: 'Front Desk', startDate: '', email: '' })
+})
+
+test('reads an email answer when the form has one', () => {
+  const f = packetFieldsFromTicket([...SCHEMA, { id: 'f_em', type: 'short_text', label: 'Email Address' }], { f_em: ' jo@example.com ' })
+  assert.strictEqual(f.email, 'jo@example.com')
 })
 
 test('formats an ISO start date the way the cover shows it', () => {

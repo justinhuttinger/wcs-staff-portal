@@ -206,6 +206,20 @@ async function uploadWorkerDocument(workerId, buffer, fileName, contentType = 'a
   return { docId: data?.content?.[0]?.docId || null }
 }
 
+/**
+ * Create a new worker in a Paychex company. Paychex creates it IN_PROGRESS;
+ * the hire completes the rest in Paychex onboarding. `workers` is the array
+ * body from paychexNewHire.buildWorkerPayload. Returns Paychex's response.
+ */
+async function createWorker(companyId, workers) {
+  return paychexPost(`/companies/${companyId}/workers`, JSON.stringify(workers))
+}
+
+/** Add a communication (email) to a worker. */
+async function addWorkerCommunication(workerId, communication) {
+  return paychexPost(`/workers/${workerId}/communications`, JSON.stringify(communication))
+}
+
 module.exports = {
   getAccessToken,
   getCompanies,
@@ -213,4 +227,6 @@ module.exports = {
   getWorkerDocuments,
   getWorkerDocument,
   uploadWorkerDocument,
+  createWorker,
+  addWorkerCommunication,
 }
