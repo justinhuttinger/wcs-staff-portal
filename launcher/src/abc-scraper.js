@@ -854,7 +854,9 @@ const PLAN_MAIN_TYPES = ['Single', 'Family', 'Youth', 'PIF Single', 'PIF Youth',
 const ABC_BILLING_CC = '2FA840F9B8C4199FE040010A88015549'
 const ABC_BILLING_EFT = '2FA840F9B8C3199FE040010A88015549'
 
-function parsePlanName(name) {
+// extraTypes: tab names added in Admin > WCS ABC Plan Picker, treated like the
+// built-in types (their own tab even without CC/ACH).
+function parsePlanName(name, extraTypes) {
   const raw = String(name || '').replace(/\s+/g, ' ').trim()
   const parts = raw.replace(/^\d+\.\s*/, '').split(/\s+-\s+/).map(p => p.trim()).filter(Boolean)
   const plan = { name: raw, sameDay: false, type: '', term: '', pay: '', group: 'Other' }
@@ -865,9 +867,13 @@ function parsePlanName(name) {
   plan.type = parts.shift() || ''
   plan.term = parts.join(' - ')
   if (/^donation$/i.test(plan.term)) { plan.term = plan.type; plan.type = 'Donation' }
-  const main = PLAN_MAIN_TYPES.find(t => t.toLowerCase() === plan.type.toLowerCase())
+  const main = PLAN_MAIN_TYPES.concat(extraTypes || []).find(t => t.toLowerCase() === plan.type.toLowerCase())
   if (main) {
     plan.group = main
+  } else if (plan.pay && plan.term) {
+    // A type we don't know that still bills by card or bank is a promo
+    // ("6. 27c to Join - Single - 1 Year - CC"): its own tab, no code change.
+    plan.group = plan.type
   } else {
     // One-off plans (Gympass, Staff, Corp paid, PT non-member): list by name.
     plan.term = raw.replace(/^[.\dZ]+\.?\s*-?\s*/i, '').trim() || raw
@@ -885,17 +891,65 @@ function termSortKey(term) {
 // The choices left at a step: distinct values of `key` among `plans`, in a
 // sensible order (Type: ABC's own numbering, i.e. first appearance; Term:
 // length; Pay: card first).
-function planChoices(plans, key) {
+// tabOrder: tab names in the admin's order; tabs it doesn't list follow in
+// ABC order, and Other is always last.
+function planChoices(plans, key, tabOrder) {
   const seen = []
   for (const p of plans) if (!seen.includes(p[key])) seen.push(p[key])
   if (key === 'group') {
-    return seen.sort((a, b) => (a === 'Other') - (b === 'Other'))
+    const order = (tabOrder || []).map(t => String(t).toLowerCase())
+    const rank = (g, i) => g === 'Other' ? 1e9 : (order.includes(g.toLowerCase()) ? order.indexOf(g.toLowerCase()) : 1e6 + i)
+    return seen.map((v, i) => ({ v, r: rank(v, i) })).sort((a, b) => a.r - b.r).map(x => x.v)
   }
   if (key === 'term') {
     return seen.map((v, i) => ({ v, i })).sort((a, b) => (termSortKey(a.v) - termSortKey(b.v)) || (a.i - b.i)).map(x => x.v)
   }
   if (key === 'pay') return seen.sort((a, b) => ['CC', 'ACH', ''].indexOf(a) - ['CC', 'ACH', ''].indexOf(b))
   return seen
+}
+
+// --- Plan picker settings (Admin > WCS ABC Plan Picker) ---------------------
+// cfg = { tabs: [{ name, label, hidden, start, end }], plans: [{ match, hidden,
+// start, end }] }, or null for the built-in rules. Dates are YYYY-MM-DD on this
+// PC's calendar: shown from `start`, gone from `end` (the "remove on" day).
+function pickerDay(date) {
+  const d = date || new Date()
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')
+}
+
+function pickerRuleLive(rule, day) {
+  if (!rule || rule.hidden) return false
+  if (rule.start && day < rule.start) return false
+  if (rule.end && day >= rule.end) return false
+  return true
+}
+
+function pickerTab(cfg, group) {
+  const g = String(group || '').toLowerCase()
+  return ((cfg && cfg.tabs) || []).find(t => t && String(t.name || '').toLowerCase() === g) || null
+}
+
+// Tab names the admin added, for parsePlanName.
+function pickerTypes(cfg) {
+  return ((cfg && cfg.tabs) || []).map(t => t && String(t.name || '').trim()).filter(Boolean)
+}
+
+function pickerTabLabel(cfg, group) {
+  const tab = pickerTab(cfg, group)
+  return (tab && String(tab.label || '').trim()) || group
+}
+
+// Plans staff can pick today: a plan goes when its tab, or any plan rule whose
+// text is in its name, is hidden or outside its dates.
+function pickerFilter(plans, cfg, day) {
+  if (!cfg) return plans
+  const rules = (cfg.plans || []).filter(r => r && String(r.match || '').trim())
+  return plans.filter(p => {
+    const tab = pickerTab(cfg, p.group)
+    if (tab && !pickerRuleLive(tab, day)) return false
+    const name = String(p.name || '').toLowerCase()
+    return rules.every(r => !name.includes(String(r.match).trim().toLowerCase()) || pickerRuleLive(r, day))
+  })
 }
 
 function eaeDoc(re) {
@@ -989,6 +1043,36 @@ const PAY_ICONS = {
   ACH: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5M4.5 10v8M9.5 10v8M14.5 10v8M19.5 10v8M3 20h18"/></svg>',
 }
 
+// Settings from the portal (main process: abc-plan-picker.js). The picker
+// waits for the first answer, up to PICKER_CFG_WAIT_MS, so a promo that has
+// ended never flashes up before its rule arrives.
+const PICKER_CFG_REFRESH_MS = 5 * 60 * 1000
+const PICKER_CFG_WAIT_MS = 6000
+let pickerCfg = null
+let pickerCfgLoaded = false
+let pickerCfgAskedAt = 0
+let pickerListSent = ''
+
+function refreshPickerConfig() {
+  if (!pickerCfgAskedAt) pickerCfgAskedAt = Date.now()
+  ipcRenderer.invoke('abc-plan-picker:get').then((res) => {
+    pickerCfg = (res && res.config) || null
+  }).catch(() => {}).finally(() => { pickerCfgLoaded = true })
+}
+
+function pickerCfgReady() {
+  return pickerCfgLoaded || (pickerCfgAskedAt && Date.now() - pickerCfgAskedAt > PICKER_CFG_WAIT_MS)
+}
+
+// Tell the portal which plans this club has (once per distinct list), for the
+// admin page's preview.
+function reportPlanList(names) {
+  const key = names.join('\n')
+  if (key === pickerListSent) return
+  pickerListSent = key
+  try { ipcRenderer.send('abc-plan-list', names) } catch (e) {}
+}
+
 // The picker. On the plan screen (/eae.spr) it replaces ABC's plan box
 // outright. On the agreement form (/eae/*.spr) ABC's Plan tab shows the plan
 // dropdowns again: we hide that box and show "Plan: <name>  Change plan",
@@ -1005,7 +1089,12 @@ function updatePlanPicker() {
     if (box.style.display !== 'none' && !box._wcsShowAbc) box.style.display = 'none'
     return
   }
-  const plans = [...select.options].filter(o => o.value).map((o, i) => Object.assign(parsePlanName(o.text), { id: o.value, idx: i }))
+  if (!pickerCfgReady()) return
+  const cfg = pickerCfg
+  const abcOptions = [...select.options].filter(o => o.value)
+  if (onPlanScreen) reportPlanList(abcOptions.map(o => o.text.replace(/\s+/g, ' ').trim()))
+  const tabOrder = pickerTypes(cfg)
+  const plans = pickerFilter(abcOptions.map((o, i) => Object.assign(parsePlanName(o.text, tabOrder), { id: o.value, idx: i })), cfg, pickerDay())
   if (!plans.length) return
   const current = select.selectedIndex >= 0 && select.options[select.selectedIndex].value
     ? select.options[select.selectedIndex].text.trim() : ''
@@ -1094,7 +1183,7 @@ function updatePlanPicker() {
     let question = null
     for (const [key, baseName, baseLabel] of STEPS.concat([['id', 'Plan', 'Pick the plan']])) {
       if (key in state.picks) { pool = pool.filter(p => p[key] === state.picks[key]); continue }
-      const options = planChoices(pool, key)
+      const options = planChoices(pool, key, tabOrder)
       if (options.length <= 1) { auto[key] = options[0]; continue }
       const [name, label] = stepText(key, baseName, baseLabel)
       question = { key, name, label, options }
@@ -1120,7 +1209,7 @@ function updatePlanPicker() {
       let val = ''
       if (isDone) {
         const v = key in state.picks ? state.picks[key] : auto[key]
-        val = key === 'pay' ? (v ? PAY_LABELS[v] : 'None') : (v || '-')
+        val = key === 'pay' ? (v ? PAY_LABELS[v] : 'None') : key === 'group' && v ? pickerTabLabel(cfg, v) : (v || '-')
         if (key === 'group' && state.sameDay) val = 'Same Day · ' + val
       } else if (isNow) {
         val = 'Choose below'
@@ -1164,6 +1253,7 @@ function updatePlanPicker() {
       }
       let text = value
       if (question.key === 'pay') text = PAY_LABELS[value] || value
+      if (question.key === 'group') text = pickerTabLabel(cfg, value)
       if (question.key === 'id') text = (plans.find(p => p.id === value) || {}).name || value
       tile.appendChild(make('span', 'tname', text))
       const sub = subFor(question.key, value)
@@ -2596,6 +2686,8 @@ window.addEventListener('DOMContentLoaded', () => {
     refreshClubMemo()
     setInterval(refreshClubMemo, MEMO_REFRESH_MS)
     setInterval(updateClubHomeMemo, 1000)
+    refreshPickerConfig()
+    setInterval(refreshPickerConfig, PICKER_CFG_REFRESH_MS)
     // Electronic Agreement Entry: plan picker + plan-locked billing
     setInterval(() => {
       // Sell PT: Services tab button + recurring service picker

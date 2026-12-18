@@ -26,6 +26,7 @@ import MembershipCategoriesAdmin from './admin/MembershipCategoriesAdmin'
 import SharedCredentialsAdmin from './admin/SharedCredentialsAdmin'
 import LauncherVersionAdmin from './admin/LauncherVersionAdmin'
 import LauncherInstallsAdmin from './admin/LauncherInstallsAdmin'
+import WcsAbcPlanPickerAdmin from './admin/WcsAbcPlanPickerAdmin'
 import PortalRefreshAdmin from './admin/PortalRefreshAdmin'
 import AuditLogAdmin from './admin/AuditLogAdmin'
 import PtSchedulerView from './admin/PtSchedulerView'
@@ -82,7 +83,7 @@ const CATEGORIES = [
   { title: 'Staff & HR', keys: ['staff', 'import', 'employee-roster', 'roles-v2', 'paychex'] },
   { title: 'Portal Setup', keys: ['clubs', 'tiles', 'appearance', 'layouts', 'config', 'drive-folders', 'forms', 'ticketing', 'action-links', 'references', 'portal-refresh'] },
   { title: 'Reports & KPIs', keys: ['kpi-goals', 'challenge-report', 'report-visibility', 'trends-12mo', 'speed-to-lead-audit', 'business-hours-stl', 'revenue-backfill', 'payroll-commissions'] },
-  { title: 'Members & Sales', keys: ['online-join', 'vip-referrals', 'tour-checkin', 'membership-skip', 'membership-categories', 'insurance-programs', 'referral-rewards', 'save-offers', 'audit-toggles', 'vendor-price-list', 'till-settings', 'lapsed-checkins', 'checkin-celebrations', 'member-app', 'member-notifications'] },
+  { title: 'Members & Sales', keys: ['online-join', 'wcs-abc-plans', 'vip-referrals', 'tour-checkin', 'membership-skip', 'membership-categories', 'insurance-programs', 'referral-rewards', 'save-offers', 'audit-toggles', 'vendor-price-list', 'till-settings', 'lapsed-checkins', 'checkin-celebrations', 'member-app', 'member-notifications'] },
   { title: 'Integrations & Sync', keys: ['sync', 'abc-sync', 'club-integrations', 'club-info', 'custom-fields', 'google-connections', 'shared-credentials'] },
   { title: 'Logs & Messaging', keys: ['webhooks', 'sms', 'audit-log'] },
   { title: 'Kiosk & Devices', keys: ['staff-app', 'kiosk-installs', 'launcher-version', 'print-devices', 'print-automations'] },
@@ -174,6 +175,7 @@ export default function AdminPanel({ onBack, isElectron, onLocationChange, userR
         {activeSection === 'insurance-programs' && <InsuranceProgramsAdmin />}
         {activeSection === 'shared-credentials' && <SharedCredentialsAdmin />}
         {activeSection === 'launcher-version' && <LauncherVersionAdmin />}
+        {activeSection === 'wcs-abc-plans' && <WcsAbcPlanPickerAdmin />}
         {activeSection === 'kiosk-installs' && <LauncherInstallsAdmin />}
         {activeSection === 'print-devices' && <AdminPrintDevicesTab />}
         {activeSection === 'print-automations' && <AdminPrintAutomationsTab />}

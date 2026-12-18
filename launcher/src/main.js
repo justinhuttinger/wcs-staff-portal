@@ -390,6 +390,10 @@ app.on('ready', async () => {
   // WCS ABC: "See Calendar" window (club tours + Day Ones, no sign-in).
   if (IS_ABC_ONLY) require('./club-calendar').setup(log, mainWindow)
   if (IS_ABC_ONLY) require('./club-memo').setup(log)
+  // WCS ABC: plan picker settings from the portal + this club's plan list.
+  if (IS_ABC_ONLY) require('./abc-plan-picker').setup(log)
+  // WCS ABC: version check-in for Admin > Force Update.
+  if (IS_ABC_ONLY) require('./abc-heartbeat').start(log)
 
   // Don't open at sign-in. Older builds registered a login item, so actively
   // turn it off: this removes that entry (HKCU Run key on Windows, Login

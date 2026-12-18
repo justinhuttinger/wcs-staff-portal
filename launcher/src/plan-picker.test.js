@@ -12,8 +12,10 @@ const code = [
   grab(/function parsePlanName\([\s\S]*?\r?\n}\r?\n/),
   grab(/function termSortKey\([\s\S]*?\r?\n}\r?\n/),
   grab(/function planChoices\([\s\S]*?\r?\n}\r?\n/),
+  grab(/function pickerDay\([\s\S]*?(?=function eaeDoc\()/),
 ].join('\n')
-const { parsePlanName, planChoices } = new Function(code + 'return { parsePlanName, planChoices }')()
+const launcher = new Function(code + 'return { parsePlanName, planChoices, termSortKey, pickerDay, pickerRuleLive, pickerTab, pickerTypes, pickerTabLabel, pickerFilter }')()
+const { parsePlanName, planChoices, pickerTypes, pickerTabLabel, pickerFilter, pickerDay } = launcher
 
 // Salem's live plan list, 2026-11-17.
 const SALEM = [
@@ -66,6 +68,17 @@ test('one-off plans fall under Other, listed by name', () => {
   }), ['Other: Gympass - Wellhub', 'Other: STAFF', 'Other: CORP. PAID - NO ABC BILLING', 'Other: PT - NON-MEMBER PARTICIPANT'])
 })
 
+test('a promo type that bills by card or bank gets its own tab', () => {
+  const p = parsePlanName('6. 27c to Join - Single - 1 Year - CC')
+  assert.deepEqual([p.group, p.term, p.pay, p.sameDay], ['27c to Join', 'Single - 1 Year', 'CC', false])
+  const q = parsePlanName('6. 27c to Join - Family - Month to Month - ACH')
+  assert.deepEqual([q.group, q.term, q.pay], ['27c to Join', 'Family - Month to Month', 'ACH'])
+  const withPromo = SALEM.slice(0, 30).concat(['6. 27c to Join - Single - 1 Year - ACH', '6. 27c to Join - Single - 1 Year - CC'], SALEM.slice(30))
+    .map(n => parsePlanName(n)).filter(p => !p.sameDay)
+  assert.deepEqual(planChoices(withPromo, 'group'),
+    ['Single', 'Family', 'Youth', 'Active and Fit', 'Insurance', '27c to Join', 'PIF Single', 'PIF Youth', 'Donation', 'Other'])
+})
+
 test('type step keeps ABC order with Other last', () => {
   const regular = plans.filter(p => !p.sameDay)
   assert.deepEqual(planChoices(regular, 'group'),
@@ -96,4 +109,68 @@ test('access-level plan types are real plan types', () => {
   const main = eval(/const PLAN_MAIN_TYPES = (\[[^\n]*\])/.exec(src)[1])
   for (const g of groups) assert.ok(main.includes(g), g)
   assert.deepEqual(planChoices(plans.filter(p => p.group === 'Active and Fit'), 'term'), ['All Access', 'Limited'])
+})
+
+// --- Settings from Admin > WCS ABC Plan Picker ------------------------------
+
+const PROMO = ['6. 27c to Join - Single - 1 Year - ACH', '6. 27c to Join - Single - 1 Year - CC', '6. 27c to Join - Family - 1 Year - CC']
+const withPromo = SALEM.concat(PROMO)
+const parseAll = (cfg) => withPromo.map((n, i) => Object.assign(parsePlanName(n, pickerTypes(cfg)), { id: 'p' + i }))
+const tabsOn = (cfg, day) => planChoices(pickerFilter(parseAll(cfg), cfg, day).filter(p => !p.sameDay), 'group', pickerTypes(cfg))
+
+test('no settings: same tabs as before', () => {
+  assert.deepEqual(tabsOn(null, '2026-12-18'),
+    ['Single', 'Family', 'Youth', 'Active and Fit', 'Insurance', 'PIF Single', 'PIF Youth', 'Donation', '27c to Join', 'Other'])
+})
+
+test('tab order, names and an added type follow the settings', () => {
+  const cfg = { tabs: [{ name: '27c to Join', label: '27¢ to Join!' }, { name: 'Single' }, { name: 'Gympass' }] }
+  const tabs = tabsOn(cfg, '2026-12-18')
+  assert.deepEqual(tabs.slice(0, 3), ['27c to Join', 'Single', 'Gympass'])
+  assert.equal(tabs[tabs.length - 1], 'Other')
+  assert.equal(pickerTabLabel(cfg, '27c to Join'), '27¢ to Join!')
+  assert.equal(pickerTabLabel(cfg, 'Family'), 'Family')
+  // Gympass is a tab now, so it left Other.
+  assert.equal(parsePlanName('9. Gympass - Wellhub', pickerTypes(cfg)).group, 'Gympass')
+})
+
+test('a tab shows from its start date and is gone on its end date', () => {
+  const cfg = { tabs: [{ name: '27c to Join', start: '2026-12-20', end: '2027-01-01' }] }
+  assert.ok(!tabsOn(cfg, '2026-12-19').includes('27c to Join'))
+  assert.ok(tabsOn(cfg, '2026-12-20').includes('27c to Join'))
+  assert.ok(tabsOn(cfg, '2026-12-31').includes('27c to Join'))
+  assert.ok(!tabsOn(cfg, '2027-01-01').includes('27c to Join'))
+})
+
+test('a hidden tab is gone whatever the date', () => {
+  assert.ok(!tabsOn({ tabs: [{ name: 'Donation', hidden: true }] }, '2026-12-18').includes('Donation'))
+})
+
+test('plan rules match part of the name and keep their own dates', () => {
+  const cfg = { plans: [{ match: '27c to join - family', end: '2026-12-25' }, { match: 'z - staff', hidden: true }] }
+  const names = (day) => pickerFilter(parseAll(cfg), cfg, day).map(p => p.name)
+  assert.ok(names('2026-12-24').includes('6. 27c to Join - Family - 1 Year - CC'))
+  assert.ok(!names('2026-12-25').includes('6. 27c to Join - Family - 1 Year - CC'))
+  assert.ok(names('2026-12-25').includes('6. 27c to Join - Single - 1 Year - CC'))
+  assert.ok(!names('2026-12-18').includes('Z - STAFF'))
+  // A blank rule matches nothing.
+  assert.equal(pickerFilter(parseAll({ plans: [{ match: ' ', hidden: true }] }), { plans: [{ match: ' ', hidden: true }] }, '2026-12-18').length, withPromo.length)
+})
+
+test('dates are the PC calendar day', () => {
+  assert.equal(pickerDay(new Date(2027, 0, 5, 23, 59)), '2027-01-05')
+})
+
+test("the portal's copy of the rules matches the launcher's", async () => {
+  const portal = await import('../../portal/src/lib/abcPlanPicker.js')
+  for (const k of Object.keys(launcher)) {
+    assert.equal(String(portal[k]), String(launcher[k]), k + ' differs between abc-scraper.js and portal/src/lib/abcPlanPicker.js')
+  }
+  const main = eval(/const PLAN_MAIN_TYPES = (\[[^\n]*\])/.exec(src)[1])
+  assert.deepEqual(portal.PLAN_MAIN_TYPES, main)
+  const cfg = { tabs: [{ name: '27c to Join', label: '27¢', end: '2027-01-01' }], plans: [{ match: 'staff', hidden: true }] }
+  const prev = portal.previewTabs(withPromo, cfg, '2026-12-18')
+  assert.equal(prev.regular[0].label, '27¢')
+  assert.deepEqual(prev.hidden.map(p => p.name), ['Z - STAFF'])
+  assert.deepEqual(portal.previewTabs(withPromo, cfg, '2027-01-01').regular.map(t => t.group).includes('27c to Join'), false)
 })
