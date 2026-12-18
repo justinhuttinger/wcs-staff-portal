@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../lib/api'
+import { loadAbcPlanList } from './OnlineJoinAbcPicker'
 import { CLUBS, CLUB_NAME_BY_NUMBER } from '../../config/locations'
 import { pickerCategoryLive, pickerDay, pickerPlanKey, previewTabs, seedCategories } from '../../lib/abcPlanPicker'
 
@@ -9,7 +10,8 @@ import { pickerCategoryLive, pickerDay, pickerPlanKey, previewTabs, seedCategori
 // an On / Scheduled / Off switch (Scheduled follows its start and remove-on
 // dates). A club without categories yet starts from the automatic tabs (from
 // plan names). Saved settings reach WCS ABC 0.0.32+ within 5 minutes.
-// The club's plan list is what WCS ABC last saw on its plan screen.
+// The club's plan list is what WCS ABC last saw on its plan screen. Until a PC
+// has reported one, the page starts from ABC's plan list API for the club.
 
 const inputCls = 'px-2 py-1.5 rounded-md border border-border bg-bg text-sm text-text-primary focus:outline-none focus:border-wcs-red'
 const label = 'text-[10px] uppercase tracking-wide text-text-muted font-semibold'
@@ -64,6 +66,7 @@ export default function WcsAbcPlanPickerAdmin() {
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const [apiLists, setApiLists] = useState({}) // club -> { names } | { loading } | { error }
 
   useEffect(() => {
     api('/launcher/abc-plan-picker/settings')
@@ -78,8 +81,25 @@ export default function WcsAbcPlanPickerAdmin() {
       .catch(e => setError(e.message || 'Failed to load'))
   }, [])
 
-  const names = useMemo(() => (lists.find(l => l.club_number === club) || {}).names || [], [lists, club])
+  const pcNames = useMemo(() => (lists.find(l => l.club_number === club) || {}).names || [], [lists, club])
   const listSeen = (lists.find(l => l.club_number === club) || {}).seen_at
+  const apiList = apiLists[club]
+  const fromApi = !pcNames.length && !!apiList?.names?.length
+  const names = useMemo(() => pcNames.length ? pcNames : (apiList?.names || []), [pcNames, apiList])
+
+  // No list from a PC yet: ask ABC's plan API for the club's plans instead.
+  useEffect(() => {
+    if (!loaded || !club || pcNames.length || apiLists[club]) return
+    setApiLists(m => ({ ...m, [club]: { loading: true } }))
+    loadAbcPlanList(club)
+      .then(rows => {
+        const seen = new Set()
+        const list = rows.map(r => String(r.name || '').replace(/\s+/g, ' ').trim())
+          .filter(n => n && !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase()))
+        setApiLists(m => ({ ...m, [club]: { names: list } }))
+      })
+      .catch(e => setApiLists(m => ({ ...m, [club]: { error: e.message || 'Could not load plans from ABC' } })))
+  }, [loaded, club, pcNames.length, apiLists])
 
   // Load the club: its saved categories, else start from the automatic tabs.
   useEffect(() => {
@@ -193,8 +213,7 @@ export default function WcsAbcPlanPickerAdmin() {
           }} className={inputCls + ' min-w-[200px] font-semibold'}>
             {CLUBS.map(c => {
               const has = (cfg.clubs[c.clubNumber]?.categories || []).length
-              const list = lists.some(l => l.club_number === c.clubNumber)
-              return <option key={c.clubNumber} value={c.clubNumber}>{c.name}{has ? '' : list ? ' (automatic)' : ' (no plan list yet)'}</option>
+              return <option key={c.clubNumber} value={c.clubNumber}>{c.name}{has ? '' : ' (automatic)'}</option>
             })}
           </select>
         </label>
@@ -205,7 +224,15 @@ export default function WcsAbcPlanPickerAdmin() {
 
       {names.length === 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800">
-          No plan list from {clubName} yet. It arrives the first time someone at {clubName} opens WCS ABC's "Select an Agreement Plan" screen (WCS ABC 0.0.30 or later). Reload this page after that.
+          {apiList?.loading ? `Loading ${clubName}'s plans from ABC…`
+            : apiList?.error ? `Couldn't load ${clubName}'s plans from ABC (${apiList.error}). They also arrive the first time someone at ${clubName} opens WCS ABC's "Select an Agreement Plan" screen; reload this page after that.`
+            : `No plans found for ${clubName}. They arrive the first time someone at ${clubName} opens WCS ABC's "Select an Agreement Plan" screen; reload this page after that.`}
+        </div>
+      )}
+
+      {fromApi && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800">
+          Plans loaded from ABC's plan list. WCS ABC replaces this with exactly what {clubName}'s front desk sees the first time someone there opens the plan screen. Any plan ABC's list missed will show under Other until you sort it.
         </div>
       )}
 
