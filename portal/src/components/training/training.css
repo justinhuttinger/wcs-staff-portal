@@ -78,7 +78,7 @@
 .tr-mini { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .tr-mini > i { width: 80px; }
 .tr-linkacts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.tr-linkbox { display: grid; grid-template-columns: minmax(180px, 280px) auto; gap: 6px 8px; align-items: center; }
+.tr-linkbox { display: grid; grid-template-columns: minmax(180px, 280px) auto auto; gap: 6px 8px; align-items: center; }
 .tr-linkbox small { grid-column: 1 / -1; font-size: 11px; }
 
 /* ── who's training ── */
@@ -97,9 +97,18 @@
 .tr-who__bar { display: flex; gap: 8px; margin-bottom: 10px; }
 .tr-who__bar .tp-input { height: 44px; font-size: 15px; }
 .tr-people { list-style: none; margin: 0 -10px; padding: 0; max-height: 52vh; overflow-y: auto; }
-.tr-people button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; text-align: left; }
-.tr-people button:hover:not(:disabled) { background: color-mix(in srgb, var(--color-wcs-red) 6%, transparent); }
-.tr-people button:disabled { opacity: .55; }
+.tr-people li.has-link { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding-right: 10px; border-radius: 12px; }
+.tr-people li.has-link:hover { background: color-mix(in srgb, var(--color-wcs-red) 4%, transparent); }
+.tr-people li.has-link .tr-people__pick { flex: 1; min-width: 220px; width: auto; }
+.tr-people li.has-link .tr-people__pick:hover:not(:disabled) { background: none; }
+.tr-people__link { display: flex; justify-content: flex-end; }
+.tr-people__link .tr-linkbox { padding: 0 0 8px 52px; }
+.tr-people__link:has(.tr-linkbox) { flex-basis: 100%; justify-content: flex-start; }
+.tr-people .tr-people__link button { width: auto; padding: 0 12px; display: inline-flex; border-radius: 10px; }
+.tr-people .tr-people__link .tr-link { padding: 0; }
+.tr-people .tr-people__pick { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; text-align: left; }
+.tr-people .tr-people__pick:hover:not(:disabled) { background: color-mix(in srgb, var(--color-wcs-red) 6%, transparent); }
+.tr-people .tr-people__pick:disabled { opacity: .55; }
 .tr-people__n { flex: 1; display: flex; flex-direction: column; }
 .tr-people__n b { font-size: 15px; color: var(--color-text-primary); }
 .tr-people__n small { font-size: 12px; color: var(--color-text-muted); }
@@ -237,3 +246,17 @@
 @media (max-width: 640px) {
   .tm-sum { grid-template-columns: 1fr; }
 }
+
+/* recent calls → full review */
+.tr-list li:has(.tr-callrow) { padding: 0; }
+.tr-callrow { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 18px; cursor: pointer; }
+.tr-callrow:hover { background: color-mix(in srgb, var(--color-wcs-red) 5%, transparent); }
+.tr-callrow:focus-visible { outline: 2px solid var(--color-wcs-red); outline-offset: -2px; }
+.tr-callrow .tr-grow { flex: 1; min-width: 0; }
+.tr-callrow__go { font-size: 12px; font-weight: 700; color: var(--color-text-muted); white-space: nowrap; }
+.tr-callrow:hover .tr-callrow__go { color: var(--color-wcs-red); }
+.tr-list__more { padding: 10px 18px; border-top: 1px solid var(--color-border); text-align: center; }
+.tr-modal { position: fixed; inset: 0; z-index: 80; background: rgb(0 0 0 / .5); display: grid; place-items: center; padding: 24px; overflow-y: auto; }
+.tr-modal__card { position: relative; width: min(640px, 100%); max-height: calc(100vh - 48px); overflow-y: auto; padding: 22px 24px; }
+.tr-modal__x { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 99px; border: 0; background: color-mix(in srgb, var(--color-text-muted) 12%, transparent); color: var(--color-text-primary); font-size: 20px; line-height: 1; cursor: pointer; }
+.tr-modal__when { margin-bottom: 6px; text-transform: capitalize; }

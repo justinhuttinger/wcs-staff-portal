@@ -118,6 +118,14 @@ test('start -> processing -> graded, once; someone else gets a 404', async () =>
     const list = await call('GET', '/calls')
     assert.equal(list.body.calls.length, 1)
     assert.equal(list.body.calls[0].transcript, undefined)
+    // Opening a past call gives the whole review back, to its owner only.
+    const one = await call('GET', `/calls/${id}`)
+    assert.equal(one.status, 200)
+    assert.equal(one.body.call.score, 72)
+    assert.match(one.body.call.transcript, /^PROSPECT: Hello\?/)
+    assert.ok(one.body.call.grade.stage_scores)
+    assert.equal((await call('GET', `/calls/${id}`, undefined, 'u2')).status, 404)
+    assert.equal((await call('GET', '/calls/nope')).status, 404)
   })
 })
 

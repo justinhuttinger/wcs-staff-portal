@@ -276,6 +276,16 @@ function createTrainingRouter({ store, guards = [], voice = null, sms = null, sc
     } catch (err) { fail(res, err) }
   })
 
+  // One past call with its full review and transcript (Recent calls → open).
+  router.get('/calls/:id', async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'call not found' })
+    try {
+      const call = await store.getCall(req.params.id)
+      if (!call || !owns(req, call)) return res.status(404).json({ error: 'call not found' })
+      res.json({ call: callView(call) })
+    } catch (err) { fail(res, err) }
+  })
+
   // ---- Who is training ----
   // In-memory daily text-reply budget for personal links (resets on restart,
   // which only ever loosens it).
@@ -312,13 +322,17 @@ function createTrainingRouter({ store, guards = [], voice = null, sms = null, sc
       if (!(await clubAllowed(req, club))) return res.status(404).json({ error: 'Club not found' })
       const [emps, trainees] = await Promise.all([store.employees(club), store.listTrainees([club])])
       const byEmp = new Map(trainees.filter(t => t.abc_employee_id).map(t => [t.abc_employee_id, t]))
+      // Managers also see who has a personal link, so they can make one from the picker.
+      const lead = isLead(req.staff)
+      const linkOf = (t) => (lead ? { has_link: !!(t && t.link_created_at) } : {})
       const people = (emps || []).filter(e => e.full_name).map(e => ({
         employee_id: e.employee_id, name: e.full_name, position: e.position || null,
         trainee_id: byEmp.get(e.employee_id)?.id || null, last_active_at: byEmp.get(e.employee_id)?.last_active_at || null,
+        ...linkOf(byEmp.get(e.employee_id)),
       }))
       const listed = new Set(people.map(p => p.employee_id))
       for (const t of trainees) {
-        if (!t.abc_employee_id || !listed.has(t.abc_employee_id)) people.push({ employee_id: t.abc_employee_id, name: t.name, position: null, trainee_id: t.id, last_active_at: t.last_active_at, not_in_abc: true })
+        if (!t.abc_employee_id || !listed.has(t.abc_employee_id)) people.push({ employee_id: t.abc_employee_id, name: t.name, position: null, trainee_id: t.id, last_active_at: t.last_active_at, not_in_abc: true, ...linkOf(t) })
       }
       people.sort((a, b) => a.name.localeCompare(b.name))
       res.json({ people })
