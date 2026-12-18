@@ -6,6 +6,7 @@
 let cachedToken = null
 let tokenExpiresAt = 0
 
+const memoryCache = require('./memoryCache')
 const TOKEN_URL = 'https://api.paychex.com/auth/oauth/v2/token'
 const API_BASE = 'https://api.paychex.com'
 
@@ -177,13 +178,15 @@ const DOC_CATEGORY_PERFORMANCE = '15'
  *
  * Returns { docId } — Paychex's id for the new document.
  */
-async function uploadWorkerDocument(workerId, buffer, fileName, contentType = 'application/pdf') {
+async function uploadWorkerDocument(workerId, buffer, fileName, contentType = 'application/pdf', opts = {}) {
   const token = await getAccessToken()
+  const category = opts.category || DOC_CATEGORY_PERFORMANCE
+  const workerVisible = !!opts.workerVisible
 
   const form = new FormData()
   form.append('file', new Blob([buffer], { type: contentType }), fileName)
   form.append('metadata', new Blob(
-    [JSON.stringify({ category: DOC_CATEGORY_PERFORMANCE, workerVisible: false })],
+    [JSON.stringify({ category, workerVisible })],
     { type: 'application/json' },
   ))
 
@@ -207,6 +210,36 @@ async function uploadWorkerDocument(workerId, buffer, fileName, contentType = 'a
 }
 
 /**
+ * The document category to file hiring paperwork under: the company's
+ * onboarding / new hire category if it has one, else a general personnel one,
+ * else Performance (the one HR documents already use). Categories are the same
+ * at every club, so the answer is cached for a day.
+ */
+const HIRING_CATEGORY_PATTERNS = [/onboard|new.?hire|hiring/i, /personnel|employ|general|hr\b|other/i]
+async function hiringDocumentCategory(companyId) {
+  const key = 'paychex:doccategory:hiring'
+  const cached = memoryCache.get(key)
+  if (cached) return cached
+  let chosen = DOC_CATEGORY_PERFORMANCE
+  try {
+    const data = await paychexGet(`/companies/${companyId}/documentcategories`)
+    const cats = (data?.content || []).map(c => ({
+      id: String(c.categoryId ?? c.documentCategoryId ?? c.id ?? ''),
+      name: String(c.name ?? c.categoryName ?? c.description ?? ''),
+    })).filter(c => c.id)
+    for (const re of HIRING_CATEGORY_PATTERNS) {
+      const hit = cats.find(c => re.test(c.name))
+      if (hit) { chosen = hit.id; break }
+    }
+  } catch (err) {
+    console.error('[Paychex] Could not read document categories:', err.message)
+    return chosen // don't cache a fallback that came from an error
+  }
+  memoryCache.set(key, chosen, 24 * 60 * 60 * 1000)
+  return chosen
+}
+
+/**
  * Create a new worker in a Paychex company. Paychex creates it IN_PROGRESS;
  * the hire completes the rest in Paychex onboarding. `workers` is the array
  * body from paychexNewHire.buildWorkerPayload. Returns Paychex's response.
@@ -221,6 +254,7 @@ async function addWorkerCommunication(workerId, communication) {
 }
 
 module.exports = {
+  hiringDocumentCategory,
   getAccessToken,
   getCompanies,
   getWorkers,

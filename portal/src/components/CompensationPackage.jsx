@@ -4,7 +4,7 @@ import {
   getCompensationPackages,
   createCompensationPackage,
   emailCompensationPackage,
-  fetchCompensationPackagePdf,
+  fetchCompensationPackagePdf, saveCompensationPackageToPaychex,
   previewCompensationPackage,
   getCompensationPackageHtml,
   saveBlobAs,
@@ -121,6 +121,7 @@ export function PackageActions({ pkg, defaultEmail, onEmailed }) {
   const [to, setTo] = useState(pkg.employee_email || defaultEmail || '')
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState(pkg.emailed_to ? { to: pkg.emailed_to, at: pkg.emailed_at } : null)
+  const [inPaychex, setInPaychex] = useState(pkg.paychex_document_id ? { at: pkg.paychex_uploaded_at } : null)
 
   async function run(kind, fn) {
     setBusy(kind); setError('')
@@ -129,6 +130,10 @@ export function PackageActions({ pkg, defaultEmail, onEmailed }) {
 
   const download = () => run('download', async () => saveBlobAs(await fetchCompensationPackagePdf(pkg.id), pdfName(pkg)))
   const print = () => run('print', async () => printBlob(await fetchCompensationPackagePdf(pkg.id)))
+  const toPaychex = () => run('paychex', async () => {
+    const r = await saveCompensationPackageToPaychex(pkg.id)
+    setInPaychex({ at: r.paychex_uploaded_at })
+  })
   const send = () => run('email', async () => {
     const r = await emailCompensationPackage(pkg.id, { to: to.trim(), message: message.trim() })
     setSent({ to: r.emailed_to, at: r.emailed_at })
@@ -148,7 +153,15 @@ export function PackageActions({ pkg, defaultEmail, onEmailed }) {
         <button type="button" className={BTN} onClick={() => setShowEmail(v => !v)} disabled={!!busy} aria-expanded={showEmail}>
           Email
         </button>
+        {pkg.worker_id && !inPaychex && (
+          <button type="button" className={BTN} onClick={toPaychex} disabled={!!busy} title="Save this PDF to their Paychex file (HR only, not shown to them)">
+            {busy === 'paychex' ? 'Saving…' : 'Save to Paychex'}
+          </button>
+        )}
       </div>
+      {inPaychex && (
+        <p className="text-xs text-green-700">Saved to their Paychex file{inPaychex.at ? ` on ${formatDate(inPaychex.at)}` : ''}</p>
+      )}
       {sent && !showEmail && (
         <p className="text-xs text-text-muted">Emailed to {sent.to}{sent.at ? ` on ${formatDate(sent.at)}` : ''}</p>
       )}
