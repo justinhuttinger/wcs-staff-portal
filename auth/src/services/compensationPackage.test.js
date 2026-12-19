@@ -4,7 +4,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { TEMPLATES, getTemplate, minimumWageFor } = require('../config/compensationTemplates')
 const {
-  normalizePackage, buildPackageHTML, formatAmount, tierRows, packageFileName, isEmail,
+  normalizePackage, buildPackageHTML, formatAmount, tierRows, packageFileName, isEmail, parseCcList, pickWorkerEmail,
 } = require('./compensationPackage')
 
 // A template's items as the form sends them, with the minimum wage filled in.
@@ -166,4 +166,23 @@ test('file name and email checks', () => {
   assert.ok(isEmail('a@b.co'))
   assert.ok(!isEmail('a@b'))
   assert.ok(!isEmail('a@b.co, c@d.co'))
+})
+
+test('CC list: commas or spaces, valid emails only, no repeat of To, at most 5', () => {
+  assert.deepEqual(parseCcList('a@b.co, c@d.co; a@b.co', 'x@y.co').list, ['a@b.co', 'c@d.co'])
+  assert.deepEqual(parseCcList('x@y.co a@b.co', 'X@y.co').list, ['a@b.co'])
+  assert.deepEqual(parseCcList('', 'x@y.co').list, [])
+  assert.match(parseCcList('a@b.co, nope', 'x@y.co').error, /nope/)
+  assert.match(parseCcList('1@a.co 2@a.co 3@a.co 4@a.co 5@a.co 6@a.co', 'x@y.co').error, /5/)
+})
+
+test('picks the personal email from Paychex communications', () => {
+  const comms = [
+    { type: 'PHONE', usageType: 'PERSONAL', dialNumber: '5551234' },
+    { type: 'EMAIL', usageType: 'BUSINESS', uri: 'work@wcs.com' },
+    { type: 'EMAIL', usageType: 'PERSONAL', uri: 'me@gmail.com' },
+  ]
+  assert.equal(pickWorkerEmail(comms), 'me@gmail.com')
+  assert.equal(pickWorkerEmail(comms.slice(0, 2)), 'work@wcs.com')
+  assert.equal(pickWorkerEmail([]), null)
 })

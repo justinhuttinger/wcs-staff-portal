@@ -339,7 +339,35 @@ function isEmail(v) {
   return typeof v === 'string' && v.length <= 200 && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(v.trim())
 }
 
+/**
+ * The CC line typed on the Email step: emails separated by commas,
+ * semicolons or spaces. Returns { list } or { error }. Drops the To address
+ * and repeats; at most 5.
+ */
+function parseCcList(raw, to) {
+  const parts = String(raw || '').split(/[\s,;]+/).map(x => x.trim()).filter(Boolean)
+  const bad = parts.find(x => !isEmail(x))
+  if (bad) return { error: `"${bad}" is not a valid email address` }
+  const seen = new Set([String(to || '').toLowerCase()])
+  const list = []
+  for (const x of parts) {
+    const k = x.toLowerCase()
+    if (seen.has(k)) continue
+    seen.add(k)
+    list.push(x)
+  }
+  if (list.length > 5) return { error: 'CC up to 5 people' }
+  return { list }
+}
+
+/** The address to send a package to from a worker's Paychex communications. */
+function pickWorkerEmail(comms) {
+  const emails = (comms || []).filter(c => (c.type === 'EMAIL' || c.communicationType === 'EMAIL') && isEmail(c.uri || c.emailAddress))
+  const pick = emails.find(c => c.usageType === 'PERSONAL') || emails.find(c => c.usageType === 'BUSINESS') || emails[0]
+  return pick ? (pick.uri || pick.emailAddress) : null
+}
+
 module.exports = {
-  pluralUnit,
+  pluralUnit, parseCcList, pickWorkerEmail,
   normalizePackage, buildPackageHTML, formatAmount, tierRows, packageFileName, escapeHtml, isEmail,
 }

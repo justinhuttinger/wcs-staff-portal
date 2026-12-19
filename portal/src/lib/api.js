@@ -2531,10 +2531,15 @@ export async function getCompensationPackageHtml(id) {
   return api('/compensation-packages/' + encodeURIComponent(id) + '/html')
 }
 
-export async function emailCompensationPackage(id, { to, message }) {
+export async function emailCompensationPackage(id, { to, cc, message }) {
   return api('/compensation-packages/' + encodeURIComponent(id) + '/email', {
-    method: 'POST', body: JSON.stringify({ to, message }),
+    method: 'POST', body: JSON.stringify({ to, cc, message }),
   })
+}
+
+// Who the Email step starts with: their email from Paychex, and you for CC.
+export async function getCompensationPackageRecipient(id) {
+  return api('/compensation-packages/' + encodeURIComponent(id) + '/recipient')
 }
 
 // The rendered package PDF as a Blob, for saving, printing or viewing.
